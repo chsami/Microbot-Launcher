@@ -417,6 +417,29 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.elements['runelite-loader-action'].textContent).toBe('Open RuneLite');
     });
 
+    test('while Open RuneLite gets the latest Microbot, the card says so and keeps its buttons', async () => {
+        let progress;
+        let finishOpen;
+        const card = loadCard([{ visible: true, state: 'added', opener: 'open', starts: '~/Downloads/RuneLite.AppImage', mode: 'runelite' }]);
+        card.runeliteLoader.onProgress.mock.calls[0] && (progress = card.runeliteLoader.onProgress.mock.calls[0][0]);
+        card.runeliteLoader.open.mockImplementation(() => new Promise((resolve) => (finishOpen = resolve)));
+        await flush();
+
+        card.elements['runelite-loader-action'].click();
+        progress({ text: 'Getting the latest Microbot…' });
+
+        expect(card.elements['runelite-loader-hint'].textContent).toBe('Getting the latest Microbot…');
+        expect(card.elements['runelite-loader-action'].textContent).toBe('Open RuneLite');
+        expect(card.elements['runelite-loader-action'].disabled).toBe(true);
+        expect(card.elements['runelite-loader-remove'].hidden).toBe(false);
+
+        finishOpen({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+        await flush();
+
+        expect(card.elements['runelite-loader-hint'].textContent).toBe('RuneLite is starting. Microbot will be in the sidebar.');
+        expect(card.elements['runelite-loader-starts-label'].textContent).toBe('Starts ~/Downloads/RuneLite.AppImage');
+    });
+
     test('the switch cannot be used without access', async () => {
         const card = loadCard([{ visible: false }]);
         await flush();

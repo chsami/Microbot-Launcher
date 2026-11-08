@@ -106,7 +106,8 @@ describe('runelite-loader', () => {
         cli = {
             install: { code: 0, stdout: 'Microbot was added to RuneLite.\n' },
             status: { code: 0, stdout: JSON.stringify({ installed: true, settingsPath: '/home/p/.runelite/settings.json', launchMode: 'JVM', signedIn: true, agentVersion: '1.0.0', agentSha256: JAR_SHA }) },
-            remove: { code: 0, stdout: 'Microbot was removed from RuneLite.\n' }
+            remove: { code: 0, stdout: 'Microbot was removed from RuneLite.\n' },
+            prefetch: { code: 0, stdout: 'Microbot is up to date.\n' }
         };
         children = [];
         managedJdk = { javaPath: () => path.join(dir, 'jdk', 'bin', 'java'), install: jest.fn() };
@@ -132,6 +133,8 @@ describe('runelite-loader', () => {
                 setImmediate(() => respond(child, cli.status));
             } else if (args[2] === '--remove') {
                 setImmediate(() => respond(child, cli.remove));
+            } else if (args[2] === '--prefetch') {
+                if (cli.prefetch) setImmediate(() => respond(child, cli.prefetch));
             }
             return child;
         });
@@ -258,6 +261,8 @@ describe('runelite-loader', () => {
                 signedIn: true,
                 agentVersion: '1.0.0',
                 agentSha256: 'abc',
+                runtimeVersion: null,
+                updateReady: null,
                 willLoad: null,
                 enabled: true,
                 lastStart: null
@@ -782,7 +787,7 @@ describe('runelite-loader', () => {
 
             expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
 
-            const [command, args, options] = launchSpawn.mock.calls[0];
+            const [command, args, options] = launchSpawn.mock.calls.find(([, , o]) => o?.detached);
             expect(command).toBe('/snap/bin/runelite');
             expect(args).toEqual([]);
             expect(options).toMatchObject({ detached: true, stdio: 'ignore' });
@@ -798,7 +803,7 @@ describe('runelite-loader', () => {
 
             await Promise.all([loader.openRuneLite(), loader.openRuneLite()]);
 
-            expect(launchSpawn).toHaveBeenCalledTimes(1);
+            expect(launchSpawn.mock.calls.filter(([, , o]) => o?.detached)).toHaveLength(1);
         });
 
         test('not found asks the member to find it', async () => {
@@ -831,7 +836,7 @@ describe('runelite-loader', () => {
             expect(await ipcMain.invoke('runelite-loader:find')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.', opener: 'open', starts: '~/RuneLite.AppImage' });
 
             expect(JSON.parse(fs.readFileSync(settingsFile, 'utf8'))).toEqual({ launcherMode: 'runelite', runelitePath: chosen });
-            expect(launchSpawn.mock.calls[0][0]).toBe(chosen);
+            expect(launchSpawn.mock.calls.find(([, , o]) => o?.detached)[0]).toBe(chosen);
             expect(dialog.showOpenDialog.mock.calls[0][1]).toMatchObject({ properties: ['openFile'] });
         });
 
@@ -956,7 +961,8 @@ describe('runelite-loader', () => {
 
         test('RuneLite closing right after it started is logged with its exit code', async () => {
             let child;
-            const launching = jest.fn(() => {
+            const launching = jest.fn((command, args, options) => {
+                if (!options?.detached) return spawn(command, args, options);
                 child = new EventEmitter();
                 child.unref = jest.fn();
                 setImmediate(() => child.emit('spawn'));
@@ -1100,6 +1106,143 @@ describe('runelite-loader', () => {
             expect(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).runelitePath).toBe(file);
             expect(spawned.mock.calls.filter(([, , o]) => o?.detached)).toHaveLength(0);
             expect(fs.statSync(file).mode & 0o777).toBe(0o644);
+        });
+    });
+
+    describe('prefetch', () => {
+        const named = () => path.join(path.dirname(agentJar), 'agent-0a1b2c3d.jar');
+        const runeliteSettings = () => path.join(dir, 'runelite-settings.json');
+        const installedWithLine = () => {
+            fs.mkdirSync(path.dirname(agentJar), { recursive: true });
+            fs.writeFileSync(agentJar, JAR);
+            fs.writeFileSync(named(), JAR);
+            fs.writeFileSync(runeliteSettings(), JSON.stringify({ jvmArguments: [`-javaagent:${named()}`] }));
+            cli.status.stdout = JSON.stringify({ installed: true, settingsPath: runeliteSettings(), signedIn: true, willLoad: true, agentVersion: '1.0.0', agentSha256: JAR_SHA, runtimeVersion: '2.3.4', updateReady: false });
+        };
+        const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+        const withLaunch = () => {
+            const order = [];
+            const launchSpawn = jest.fn((command, args, options) => {
+                if (options?.detached) {
+                    order.push('runelite');
+                    const child = new EventEmitter();
+                    child.unref = jest.fn();
+                    setImmediate(() => child.emit('spawn'));
+                    return child;
+                }
+                if (args[2] === '--prefetch') order.push('prefetch');
+                return spawn(command, args, options);
+            });
+            return { launchSpawn, order };
+        };
+
+        test('runs after a successful install, with the jar the RuneLite line names and no token', async () => {
+            fs.mkdirSync(path.dirname(agentJar), { recursive: true });
+            fs.writeFileSync(named(), JAR);
+            fs.writeFileSync(runeliteSettings(), JSON.stringify({ jvmArguments: [`-javaagent:${named()}`] }));
+            cli.status.stdout = JSON.stringify({ installed: true, settingsPath: runeliteSettings(), signedIn: true, agentSha256: JAR_SHA });
+            const { loader, webContents } = setup();
+
+            expect((await loader.install()).state).toBe('added');
+
+            const [run] = runsOf('--prefetch');
+            expect(run.args).toEqual(['-jar', named(), '--prefetch']);
+            expect(run.stdinText).toBe('');
+            expect(children.indexOf(run)).toBeGreaterThan(children.indexOf(runsOf('--install')[0]));
+            expect(JSON.stringify(run.args)).not.toContain(TOKEN);
+            expect(webContents.send).toHaveBeenCalledWith('runelite-loader:progress', { text: 'Getting the latest Microbot…' });
+            expect(log.info).toHaveBeenCalledWith('Microbot prefetch: Microbot is up to date.');
+        });
+
+        test('after install without a readable line it uses the downloaded jar', async () => {
+            cli.status.stdout = JSON.stringify({ installed: true, settingsPath: null, signedIn: true, agentSha256: JAR_SHA });
+            const { loader } = setup();
+
+            await loader.install();
+
+            expect(runsOf('--prefetch')[0].args[1]).toBe(path.join(downloadsDir, 'agent-1.0.0.jar'));
+        });
+
+        test('a failed prefetch after install still reports the install as done', async () => {
+            cli.prefetch = { code: 1, stderr: "Microbot couldn't reach the server; try again.\n" };
+            const { loader } = setup();
+
+            expect(await loader.install()).toMatchObject({ state: 'added', message: 'Microbot was added to RuneLite.' });
+            expect(log.warn).toHaveBeenCalledWith("Microbot prefetch failed: Microbot couldn't reach the server; try again.");
+        });
+
+        test('runs right before Open RuneLite starts RuneLite', async () => {
+            installedWithLine();
+            const { launchSpawn, order } = withLaunch();
+            const { loader, webContents } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+            expect(await loader.openRuneLite()).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+
+            expect(order).toEqual(['prefetch', 'runelite']);
+            expect(runsOf('--prefetch')[0].args).toEqual(['-jar', named(), '--prefetch']);
+            expect(webContents.send).toHaveBeenCalledWith('runelite-loader:progress', { text: 'Getting the latest Microbot…' });
+        });
+
+        test('a failed prefetch still starts RuneLite and logs the sentence', async () => {
+            installedWithLine();
+            cli.prefetch = { code: 1, stderr: 'Sign in to Microbot again from RuneLite.\n' };
+            const { launchSpawn, order } = withLaunch();
+            const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+            expect((await loader.openRuneLite()).ok).toBe(true);
+            expect(order).toEqual(['prefetch', 'runelite']);
+            expect(log.warn).toHaveBeenCalledWith('Microbot prefetch failed: Sign in to Microbot again from RuneLite.');
+        });
+
+        test('an older agent without --prefetch is skipped quietly', async () => {
+            installedWithLine();
+            cli.prefetch = { code: 2, stderr: 'Unknown option --prefetch; see --help.\n' };
+            const { launchSpawn, order } = withLaunch();
+            const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+            expect((await loader.openRuneLite()).ok).toBe(true);
+            expect(order).toEqual(['prefetch', 'runelite']);
+            expect(log.info).toHaveBeenCalledWith('The installed Microbot agent cannot prefetch yet; skipped.');
+            expect(log.warn).not.toHaveBeenCalled();
+        });
+
+        test('a prefetch that hangs is cut off after 20 s and RuneLite starts', async () => {
+            jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+            try {
+                installedWithLine();
+                cli.prefetch = null;
+                const { launchSpawn, order } = withLaunch();
+                const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+                const opening = loader.openRuneLite();
+                for (let i = 0; i < 50 && !runsOf('--prefetch').length; i += 1) await flush();
+                expect(runsOf('--prefetch')).toHaveLength(1);
+                jest.advanceTimersByTime(19000);
+                await flush();
+                expect(order).toEqual(['prefetch']);
+                jest.advanceTimersByTime(1000);
+
+                expect((await opening).ok).toBe(true);
+                expect(order).toEqual(['prefetch', 'runelite']);
+                expect(runsOf('--prefetch')[0].kill).toHaveBeenCalled();
+                expect(log.warn).toHaveBeenCalledWith('Microbot prefetch failed: timed out');
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        test('nothing installed means no prefetch, RuneLite still starts', async () => {
+            const { launchSpawn, order } = withLaunch();
+            const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+            expect((await loader.openRuneLite()).ok).toBe(true);
+            expect(order).toEqual(['runelite']);
+            expect(runsOf('--prefetch')).toHaveLength(0);
+        });
+
+        test('reads runtimeVersion and updateReady', () => {
+            expect(parseStatus('{"installed":true,"runtimeVersion":"2.3.4","updateReady":true}')).toMatchObject({ runtimeVersion: '2.3.4', updateReady: true });
+            expect(parseStatus('{"installed":true}')).toMatchObject({ runtimeVersion: null, updateReady: null });
         });
     });
 });

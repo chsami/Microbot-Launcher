@@ -197,10 +197,13 @@
 
     let flashTimer = null;
 
+    let launchingFrom = null;
+
     const launchRuneLite = async (action) => {
         if (busy || !api()?.[action]) return;
         busy = true;
-        render({ ...latest, error: '' });
+        launchingFrom = { ...latest, error: '', flash: '' };
+        render(launchingFrom);
         let result;
         try {
             result = await api()[action]();
@@ -208,6 +211,8 @@
             result = { ok: false, error: TEXT.failed };
         }
         busy = false;
+        latest = launchingFrom;
+        launchingFrom = null;
         if (result?.cancelled) return render(latest);
         const opener = result?.opener || latest.opener;
         const starts = result?.starts || (opener === 'find' ? undefined : latest.starts);
@@ -238,7 +243,9 @@
             option.addEventListener('click', () => choose(option.dataset.mode));
         });
         api()?.onProgress?.((data) => {
-            if (busy && data?.text) render({ visible: true, state: 'working', progress: data.text, mode });
+            if (!busy || !data?.text) return;
+            if (launchingFrom) render({ ...launchingFrom, flash: data.text });
+            else render({ visible: true, state: 'working', progress: data.text, mode });
         });
         window.electron?.ipcRenderer?.receive('auth:changed', () => refresh());
         refresh();

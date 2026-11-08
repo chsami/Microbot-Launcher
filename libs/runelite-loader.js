@@ -12,6 +12,8 @@ const TOKEN_TIMEOUT_MS = 30000;
 const INSTALL_TIMEOUT_MS = 90000;
 const STATUS_TIMEOUT_MS = 20000;
 const REMOVE_TIMEOUT_MS = 60000;
+const PREFETCH_AFTER_INSTALL_MS = 60000;
+const PREFETCH_BEFORE_OPEN_MS = 20000;
 const MAX_AGENT_BYTES = 64 * 1024 * 1024;
 const MAX_OUTPUT_CHARS = 64 * 1024;
 const MAX_SENTENCE_CHARS = 300;
@@ -42,6 +44,7 @@ const MESSAGES = {
     added: 'Microbot was added to RuneLite.',
     removed: 'Microbot was removed from RuneLite.',
     starting: 'RuneLite is starting. Microbot will be in the sidebar.',
+    prefetching: 'Getting the latest Microbot…',
     notFound: "RuneLite wasn't found on this PC. Press Find RuneLite… to choose it.",
     launchFailed: 'RuneLite could not be started. Try opening it the usual way.',
     notRuneLite: "That file can't be started. Choose RuneLite itself."
@@ -480,7 +483,9 @@ module.exports = function setupRuneliteLoader(deps) {
         cleanDownloads(jar);
         const message = sentence(result.stdout) || MESSAGES.added;
         const status = await readStatus(java, jar);
-        return { access, status: status || { installed: true, agentSha256: access.agent.sha256, signedIn: true }, message };
+        await prefetch({ java, status, fallbackJar: jar, timeoutMs: PREFETCH_AFTER_INSTALL_MS });
+        const after = status ? (await readStatus(java, jar)) || status : null;
+        return { access, status: after || { installed: true, agentSha256: access.agent.sha256, signedIn: true }, message };
     };
 
     const removeNow = async () => {
@@ -538,7 +543,41 @@ module.exports = function setupRuneliteLoader(deps) {
         return promise;
     };
 
+    const installedAgentJar = async (java, status) => {
+        const known = status || (await (async () => {
+            const any = statusJar(null);
+            return any ? readStatus(java, any) : null;
+        })());
+        if (!known?.installed) return null;
+        return lineJar(known) || (agentJar && fs.existsSync(agentJar) ? agentJar : null);
+    };
+
+    const prefetch = async ({ java = null, status = null, fallbackJar = null, timeoutMs }) => {
+        try {
+            const runner = java || (await findJava({ install: false }));
+            if (!runner) return { skipped: true };
+            const jar = (await installedAgentJar(runner, status)) || fallbackJar;
+            if (!jar) return { skipped: true };
+            sendProgress(MESSAGES.prefetching);
+            const result = await runAgent(runner, jar, ['--prefetch'], { timeoutMs });
+            if (result.code === 0) {
+                log.info(`Microbot prefetch: ${sentence(result.stdout) || 'done'}`);
+                return { ok: true };
+            }
+            if (result.code === 2 && /unknown option|usage/i.test(result.stderr)) {
+                log.info('The installed Microbot agent cannot prefetch yet; skipped.');
+                return { skipped: true };
+            }
+            log.warn(`Microbot prefetch failed: ${result.timedOut ? 'timed out' : sentence(result.stderr) || describeRun(result, 'the prefetch')}`);
+            return { ok: false };
+        } catch (error) {
+            log.warn(`Microbot prefetch failed: ${error?.message || error}`);
+            return { ok: false };
+        }
+    };
+
     const startRuneLite = async (spec, { offerAllow = true } = {}) => {
+        await prefetch({ timeoutMs: PREFETCH_BEFORE_OPEN_MS });
         const result = await launch({
             spawn,
             spec,
@@ -679,6 +718,8 @@ function parseStatus(stdout) {
                 launchMode: typeof value.launchMode === 'string' ? value.launchMode : null,
                 signedIn: typeof value.signedIn === 'boolean' ? value.signedIn : null,
                 agentVersion: typeof value.agentVersion === 'string' ? value.agentVersion : null,
+                runtimeVersion: typeof value.runtimeVersion === 'string' ? value.runtimeVersion : null,
+                updateReady: typeof value.updateReady === 'boolean' ? value.updateReady : null,
                 agentSha256: typeof value.agentSha256 === 'string' ? value.agentSha256.trim().toLowerCase() : null,
                 willLoad: typeof value.willLoad === 'boolean' ? value.willLoad : null,
                 enabled: typeof value.enabled === 'boolean' ? value.enabled : true,
