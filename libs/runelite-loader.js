@@ -1,6 +1,6 @@
 const path = require('path');
 const crypto = require('crypto');
-const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
+const { makeFinder, launch, describeSpec, blockedSentence } = require('./runelite-launch.js');
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -57,7 +57,8 @@ module.exports = function setupRuneliteLoader(deps) {
     const env = deps.env || process.env;
     const home = deps.home || require('os').homedir();
     const dialog = deps.dialog || null;
-    const finder = deps.finder || makeFinder({ fs, platform, env, home });
+    const uid = deps.uid !== undefined ? deps.uid : typeof process.getuid === 'function' ? process.getuid() : null;
+    const finder = deps.finder || makeFinder({ fs, platform, env, home, uid });
 
     let operation = null;
     let progressText = '';
@@ -103,9 +104,21 @@ module.exports = function setupRuneliteLoader(deps) {
         return typeof value === 'string' ? value : null;
     };
 
+    const blockedInfo = (spec) => ({ opener: 'allow', starts: describeSpec(spec, home), blocked: blockedSentence(spec) });
+
     const runeliteInfo = () => {
         const spec = findRuneLite();
-        return spec ? { opener: 'open', starts: describeSpec(spec, home) } : { opener: 'find' };
+        if (!spec) return { opener: 'find' };
+        return spec.needsPermission ? blockedInfo(spec) : { opener: 'open', starts: describeSpec(spec, home) };
+    };
+
+    const ownedFile = (file) => {
+        try {
+            const stat = fs.statSync(file);
+            return platform !== 'win32' && uid !== null && path.isAbsolute(file) && stat.isFile() && stat.uid === uid;
+        } catch (error) {
+            return false;
+        }
     };
 
     const findRuneLite = () => {
@@ -525,7 +538,7 @@ module.exports = function setupRuneliteLoader(deps) {
         return promise;
     };
 
-    const startRuneLite = async (spec) => {
+    const startRuneLite = async (spec, { offerAllow = true } = {}) => {
         const result = await launch({
             spawn,
             spec,
@@ -541,6 +554,7 @@ module.exports = function setupRuneliteLoader(deps) {
         }
         const code = typeof result.error?.code === 'string' && /^[A-Z0-9_]{2,32}$/.test(result.error.code) ? result.error.code : 'unknown';
         log.warn(`Could not start RuneLite (${spec.source}): error code ${code}.`);
+        if (code === 'EACCES' && offerAllow && ownedFile(spec.command)) return { ok: false, ...blockedInfo(spec) };
         return { ok: false, error: MESSAGES.launchFailed };
     };
 
@@ -559,7 +573,30 @@ module.exports = function setupRuneliteLoader(deps) {
         once(async () => {
             const spec = findRuneLite();
             if (!spec) return { ok: false, opener: 'find', error: MESSAGES.notFound };
+            if (spec.needsPermission) return { ok: false, ...blockedInfo(spec) };
             return startRuneLite(spec);
+        });
+
+    const allowAndOpen = () =>
+        once(async () => {
+            const spec = findRuneLite();
+            if (!spec) return { ok: false, opener: 'find', error: MESSAGES.notFound };
+            const file = spec.command;
+            if (!ownedFile(file)) {
+                log.warn(`RuneLite (${spec.source}) is not this user's file, so it was not allowed to run.`);
+                return { ok: false, opener: 'open', starts: describeSpec(spec, home), error: MESSAGES.launchFailed };
+            }
+            try {
+                const mode = fs.statSync(file).mode & 0o7777;
+                if ((mode & 0o100) === 0) fs.chmodSync(file, mode | 0o100);
+                log.info(`Allowed RuneLite (${spec.source}) to run.`);
+            } catch (error) {
+                log.warn(`Could not allow RuneLite (${spec.source}) to run: error code ${typeof error?.code === 'string' ? error.code : 'unknown'}.`);
+                return { ok: false, ...blockedInfo(spec), error: MESSAGES.launchFailed };
+            }
+            const runnable = { ...spec };
+            delete runnable.needsPermission;
+            return { opener: 'open', starts: describeSpec(spec, home), ...(await startRuneLite(runnable, { offerAllow: false })) };
         });
 
     const pickerOptions = () => {
@@ -583,7 +620,8 @@ module.exports = function setupRuneliteLoader(deps) {
             } catch (error) {
                 log.warn(`Could not remember where RuneLite is: ${error?.message || error}`);
             }
-            return { ...(await startRuneLite(spec)), opener: 'open', starts: describeSpec(spec, home) };
+            if (spec.needsPermission) return { ok: false, ...blockedInfo(spec) };
+            return { opener: 'open', starts: describeSpec(spec, home), ...(await startRuneLite(spec)) };
         });
 
     const install = () => run('install', installNow);
@@ -600,6 +638,7 @@ module.exports = function setupRuneliteLoader(deps) {
     ipcMain.handle('runelite-loader:install', () => install());
     ipcMain.handle('runelite-loader:open', () => openRuneLite());
     ipcMain.handle('runelite-loader:find', () => findAndOpen());
+    ipcMain.handle('runelite-loader:allow', () => allowAndOpen());
     ipcMain.handle('runelite-loader:set-mode', async (_event, mode) => {
         if (!MODES.includes(mode)) return { error: 'Unknown view.', mode: readMode() };
         try {
@@ -612,7 +651,7 @@ module.exports = function setupRuneliteLoader(deps) {
     });
     ipcMain.handle('runelite-loader:remove', () => remove());
 
-    return { state, install, remove, checkAccess, mode: readMode, openRuneLite, findAndOpen };
+    return { state, install, remove, checkAccess, mode: readMode, openRuneLite, findAndOpen, allowAndOpen };
 };
 
 function parseAgent(agent) {

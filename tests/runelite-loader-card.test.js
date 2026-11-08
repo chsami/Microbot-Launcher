@@ -86,6 +86,24 @@ describe('Microbot in RuneLite card', () => {
         expect(cardView({ visible: true, state: 'switched-off', opener: 'find' })).toMatchObject({ secondary: 'Find RuneLite…', secondaryAction: 'find' });
     });
 
+    test('a RuneLite without permission to run offers Allow and open', () => {
+        const blocked = "RuneLite in Downloads isn't allowed to run yet.";
+        expect(cardView({ visible: true, state: 'added', opener: 'allow', starts: '~/Downloads/RuneLite.AppImage', blocked })).toMatchObject({
+            hint: blocked,
+            button: 'Allow and open',
+            action: 'allow',
+            starts: 'Starts ~/Downloads/RuneLite.AppImage',
+            change: true,
+            remove: true
+        });
+        expect(cardView({ visible: true, state: 'switched-off', opener: 'allow', blocked })).toMatchObject({
+            hint: 'Microbot is switched off in your RuneLite.',
+            note: blocked,
+            secondary: 'Allow and open',
+            secondaryAction: 'allow'
+        });
+    });
+
     test('update offers Update and removal', () => {
         expect(cardView({ visible: true, state: 'update', reason: 'new-version' })).toMatchObject({ button: 'Update', remove: true, hint: TEXT.newVersion });
         expect(cardView({ visible: true, state: 'update', reason: 'signed-out' })).toMatchObject({ button: 'Update', hint: TEXT.signedOut });
@@ -172,6 +190,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
     let openResult;
     let findResult;
+    let allowResult;
 
     function loadCard(states) {
         const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove'];
@@ -184,6 +203,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
             install: jest.fn(),
             remove: jest.fn(),
             open: jest.fn(async () => openResult),
+            allow: jest.fn(async () => allowResult),
             find: jest.fn(async () => findResult),
             setMode: jest.fn(async (mode) => ({ mode })),
             onProgress: jest.fn()
@@ -373,6 +393,28 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
         expect(card.runeliteLoader.find).toHaveBeenCalledTimes(1);
         expect(card.elements['runelite-loader-starts-label'].textContent).toBe('Starts ~/Games/RuneLite.AppImage');
+    });
+
+    test('an EACCES start turns the button into Allow and open, which then starts it', async () => {
+        const blocked = "RuneLite in Downloads isn't allowed to run yet.";
+        openResult = { ok: false, opener: 'allow', starts: '~/Downloads/RuneLite.AppImage', blocked };
+        allowResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.', opener: 'open', starts: '~/Downloads/RuneLite.AppImage' };
+        const card = loadCard([{ visible: true, state: 'added', opener: 'open', starts: '~/Downloads/RuneLite.AppImage', mode: 'runelite' }]);
+        await flush();
+
+        card.elements['runelite-loader-action'].click();
+        await flush();
+
+        expect(card.elements['runelite-loader-action'].textContent).toBe('Allow and open');
+        expect(card.elements['runelite-loader-hint'].textContent).toBe(blocked);
+        expect(card.elements['runelite-loader-error'].textContent).toBe('');
+
+        card.elements['runelite-loader-action'].click();
+        await flush();
+
+        expect(card.runeliteLoader.allow).toHaveBeenCalledTimes(1);
+        expect(card.elements['runelite-loader-hint'].textContent).toBe('RuneLite is starting. Microbot will be in the sidebar.');
+        expect(card.elements['runelite-loader-action'].textContent).toBe('Open RuneLite');
     });
 
     test('the switch cannot be used without access', async () => {

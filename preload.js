@@ -118,6 +118,7 @@ contextBridge.exposeInMainWorld('electron', {
         setMode: (mode) => ipcRenderer.invoke('runelite-loader:set-mode', mode),
         open: () => ipcRenderer.invoke('runelite-loader:open'),
         find: () => ipcRenderer.invoke('runelite-loader:find'),
+        allow: () => ipcRenderer.invoke('runelite-loader:allow'),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
     },
     ipcRenderer: {

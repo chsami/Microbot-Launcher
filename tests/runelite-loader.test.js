@@ -822,7 +822,7 @@ describe('runelite-loader', () => {
 
         test('Find RuneLite… remembers the chosen file and starts it', async () => {
             const chosen = path.join(dir, 'RuneLite.AppImage');
-            fs.writeFileSync(chosen, '');
+            fs.writeFileSync(chosen, '', { mode: 0o755 });
             fs.writeFileSync(settingsFile, JSON.stringify({ launcherMode: 'runelite' }));
             const { launchSpawn } = launchable();
             const dialog = { showOpenDialog: jest.fn(async () => ({ canceled: false, filePaths: [chosen] })) };
@@ -853,7 +853,7 @@ describe('runelite-loader', () => {
 
         test('unreadable launcher settings are not overwritten by the chosen path', async () => {
             const chosen = path.join(dir, 'RuneLite.AppImage');
-            fs.writeFileSync(chosen, '');
+            fs.writeFileSync(chosen, '', { mode: 0o755 });
             fs.writeFileSync(settingsFile, '{ broken');
             const { launchSpawn } = launchable();
             const dialog = { showOpenDialog: jest.fn(async () => ({ canceled: false, filePaths: [chosen] })) };
@@ -865,7 +865,7 @@ describe('runelite-loader', () => {
 
         test('the remembered path is used next time', async () => {
             const chosen = path.join(dir, 'RuneLite.AppImage');
-            fs.writeFileSync(chosen, '');
+            fs.writeFileSync(chosen, '', { mode: 0o755 });
             fs.writeFileSync(settingsFile, JSON.stringify({ runelitePath: chosen }));
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
@@ -969,6 +969,137 @@ describe('runelite-loader', () => {
 
             expect(log.warn).toHaveBeenCalledWith(expect.stringMatching(/^RuneLite \(appimage\) closed \d+\.\d s after starting, exit code 127\.$/));
             expect(logged()).not.toContain('Downloads');
+        });
+    });
+
+    describe('a RuneLite AppImage saved without permission to run', () => {
+        const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
+        let home;
+        let downloads;
+        const appImage = (name, mode, mtime) => {
+            const file = path.join(downloads, name);
+            fs.writeFileSync(file, '#!/bin/sh\n');
+            fs.chmodSync(file, mode);
+            fs.utimesSync(file, mtime, mtime);
+            return file;
+        };
+        const installed = () => {
+            fs.mkdirSync(path.dirname(agentJar), { recursive: true });
+            fs.writeFileSync(agentJar, JAR);
+        };
+        const launchSpawn = (behaviour = () => 'spawn') =>
+            jest.fn((command, args, options) => {
+                if (!options?.detached) return spawn(command, args, options);
+                const child = new EventEmitter();
+                child.unref = jest.fn();
+                const outcome = behaviour(command);
+                setImmediate(() => (outcome === 'spawn' ? child.emit('spawn') : child.emit('error', Object.assign(new Error(`spawn ${command} ${outcome}`), { code: outcome }))));
+                return child;
+            });
+        const options = (extra = {}) => ({ finder: undefined, platform: 'linux', home, env: { PATH: '', HOME: home }, uid, ...extra });
+
+        beforeEach(() => {
+            home = path.join(dir, 'home');
+            downloads = path.join(home, 'Downloads');
+            fs.mkdirSync(downloads, { recursive: true });
+        });
+
+        test('an executable AppImage wins over a newer one without permission', async () => {
+            installed();
+            const runnable = appImage('RuneLite.AppImage', 0o755, new Date(2026, 0, 1));
+            appImage('RuneLite (1).AppImage', 0o644, new Date(2026, 5, 1));
+            const spawned = launchSpawn();
+            const { loader } = setup(options({ spawn: spawned }));
+
+            expect(await loader.state()).toMatchObject({ state: 'added', opener: 'open', starts: '~/Downloads/RuneLite.AppImage' });
+            expect((await loader.openRuneLite()).ok).toBe(true);
+            expect(spawned.mock.calls.find(([, , o]) => o?.detached)[0]).toBe(runnable);
+        });
+
+        test('only a file without permission: the card asks to allow it, nothing is started', async () => {
+            installed();
+            appImage('RuneLite.AppImage', 0o644, new Date(2026, 0, 1));
+            const spawned = launchSpawn();
+            const { loader } = setup(options({ spawn: spawned }));
+
+            expect(await loader.state()).toMatchObject({
+                state: 'added',
+                opener: 'allow',
+                starts: '~/Downloads/RuneLite.AppImage',
+                blocked: "RuneLite in Downloads isn't allowed to run yet."
+            });
+            expect(await loader.openRuneLite()).toMatchObject({ ok: false, opener: 'allow' });
+            expect(spawned.mock.calls.filter(([, , o]) => o?.detached)).toHaveLength(0);
+        });
+
+        test('Allow and open sets u+x on that one file and starts it', async () => {
+            installed();
+            const file = appImage('RuneLite.AppImage', 0o644, new Date(2026, 0, 1));
+            const other = appImage('notes.txt', 0o644, new Date(2026, 0, 1));
+            const spawned = launchSpawn();
+            const { ipcMain } = setup(options({ spawn: spawned }));
+
+            expect(await ipcMain.invoke('runelite-loader:allow')).toEqual({
+                ok: true,
+                message: 'RuneLite is starting. Microbot will be in the sidebar.',
+                opener: 'open',
+                starts: '~/Downloads/RuneLite.AppImage'
+            });
+
+            expect(fs.statSync(file).mode & 0o777).toBe(0o744);
+            expect(fs.statSync(other).mode & 0o777).toBe(0o644);
+            expect(spawned.mock.calls.find(([, , o]) => o?.detached)[0]).toBe(file);
+            expect(log.info).toHaveBeenCalledWith('Allowed RuneLite (appimage) to run.');
+        });
+
+        test("a file owned by someone else is never offered or changed", async () => {
+            installed();
+            const file = appImage('RuneLite.AppImage', 0o644, new Date(2026, 0, 1));
+            const { loader } = setup(options({ uid: uid + 1 }));
+
+            expect(await loader.state()).toMatchObject({ state: 'added', opener: 'find' });
+            expect(await loader.allowAndOpen()).toMatchObject({ ok: false, opener: 'find' });
+            expect(fs.statSync(file).mode & 0o777).toBe(0o644);
+        });
+
+        test('EACCES at start shows the allow state instead of the plain sentence', async () => {
+            installed();
+            appImage('RuneLite.AppImage', 0o755, new Date(2026, 0, 1));
+            const { loader } = setup(options({ spawn: launchSpawn(() => 'EACCES') }));
+
+            expect(await loader.openRuneLite()).toEqual({
+                ok: false,
+                opener: 'allow',
+                starts: '~/Downloads/RuneLite.AppImage',
+                blocked: "RuneLite in Downloads isn't allowed to run yet."
+            });
+        });
+
+        test('EACCES again after allowing gives the plain sentence, so it does not loop', async () => {
+            installed();
+            appImage('RuneLite.AppImage', 0o644, new Date(2026, 0, 1));
+            const { loader } = setup(options({ spawn: launchSpawn(() => 'EACCES') }));
+
+            expect(await loader.allowAndOpen()).toMatchObject({ ok: false, error: 'RuneLite could not be started. Try opening it the usual way.' });
+        });
+
+        test('EACCES on a file the user does not own gives the plain sentence', async () => {
+            const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+            const { loader } = setup({ spawn: launchSpawn(() => 'EACCES'), finder: { find: () => spec, fromPath: () => null } });
+
+            expect(await loader.openRuneLite()).toEqual({ ok: false, error: 'RuneLite could not be started. Try opening it the usual way.' });
+        });
+
+        test('a picked file without permission is remembered and offered to allow', async () => {
+            const file = appImage('RuneLite.AppImage', 0o644, new Date(2026, 0, 1));
+            const dialog = { showOpenDialog: jest.fn(async () => ({ canceled: false, filePaths: [file] })) };
+            const spawned = launchSpawn();
+            const { loader } = setup(options({ dialog, spawn: spawned }));
+
+            expect(await loader.findAndOpen()).toMatchObject({ ok: false, opener: 'allow', blocked: "RuneLite in Downloads isn't allowed to run yet." });
+            expect(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).runelitePath).toBe(file);
+            expect(spawned.mock.calls.filter(([, , o]) => o?.detached)).toHaveLength(0);
+            expect(fs.statSync(file).mode & 0o777).toBe(0o644);
         });
     });
 });

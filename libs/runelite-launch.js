@@ -116,7 +116,7 @@ function parseDesktopEntry(text) {
     return fields;
 }
 
-function makeFinder({ fs, platform, env = {}, home }) {
+function makeFinder({ fs, platform, env = {}, home, uid = typeof process.getuid === 'function' ? process.getuid() : null }) {
     const exists = (file) => {
         try {
             return fs.existsSync(file);
@@ -140,6 +140,19 @@ function makeFinder({ fs, platform, env = {}, home }) {
         } catch (error) {
             return false;
         }
+    };
+
+    const ownedByUser = (file) => {
+        try {
+            return uid !== null && fs.statSync(file).uid === uid;
+        } catch (error) {
+            return false;
+        }
+    };
+
+    const blockedSpec = (file, source) => {
+        if (!ownedByUser(file)) return null;
+        return { command: file, args: [], source, label: file, needsPermission: true };
     };
 
     const list = (directory) => {
@@ -213,7 +226,7 @@ function makeFinder({ fs, platform, env = {}, home }) {
                 const words = splitExec(fields.Exec);
                 if (!words.length) continue;
                 const command = words[0].includes('/') ? words[0] : onPath([words[0]]);
-                if (!command || !exists(command)) continue;
+                if (!command || !isExecutable(command)) continue;
                 return { command, args: words.slice(1), source: 'desktop', label: path.posix.join(dir, name) };
             }
         }
@@ -237,11 +250,12 @@ function makeFinder({ fs, platform, env = {}, home }) {
                 }
             });
         });
-        if (!candidates.length) return null;
-        const newest = candidates
-            .map((file) => ({ file, time: fs.statSync(file).mtimeMs || 0 }))
-            .sort((a, b) => b.time - a.time)[0].file;
-        return { command: newest, args: [], source: 'appimage', label: newest };
+        const newest = (files) =>
+            files.map((file) => ({ file, time: fs.statSync(file).mtimeMs || 0 })).sort((a, b) => b.time - a.time)[0]?.file || null;
+        const runnable = newest(candidates.filter(isExecutable));
+        if (runnable) return { command: runnable, args: [], source: 'appimage', label: runnable };
+        const blocked = newest(candidates.filter(ownedByUser));
+        return blocked ? blockedSpec(blocked, 'appimage') : null;
     };
 
     const search = () => {
@@ -258,6 +272,7 @@ function makeFinder({ fs, platform, env = {}, home }) {
         if (typeof file !== 'string' || !file || !exists(file)) return null;
         if (platform === 'darwin' && /\.app\/?$/i.test(file)) return { command: 'open', args: ['-a', file], source: 'chosen', label: file };
         if (!isFile(file)) return null;
+        if (platform !== 'win32' && !isExecutable(file)) return blockedSpec(file, 'chosen');
         return { command: file, args: [], source: 'chosen', label: file };
     };
 
@@ -318,4 +333,9 @@ function describeSpec(spec, home) {
     return target;
 }
 
-module.exports = { FLATPAK_ID, cleanEnv, splitExec, parseDesktopEntry, makeFinder, launch, describeSpec };
+function blockedSentence(spec) {
+    const folder = path.basename(path.dirname(spec.command));
+    return `RuneLite in ${folder} isn't allowed to run yet.`;
+}
+
+module.exports = { FLATPAK_ID, cleanEnv, splitExec, parseDesktopEntry, makeFinder, launch, describeSpec, blockedSentence };

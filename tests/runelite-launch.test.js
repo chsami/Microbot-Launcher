@@ -15,7 +15,7 @@ function fakeFs(entries) {
         statSync: (file) => {
             const value = files.get(file);
             if (!value) throw Object.assign(new Error(`ENOENT ${file}`), { code: 'ENOENT' });
-            return { isFile: () => !value.dir, isDirectory: () => Boolean(value.dir), mode: value.mode ?? 0o755, mtimeMs: value.mtime || 0 };
+            return { isFile: () => !value.dir, isDirectory: () => Boolean(value.dir), mode: value.mode ?? 0o755, mtimeMs: value.mtime || 0, uid: value.uid ?? 1000 };
         },
         readdirSync: (dir) => {
             const sep = dir.includes('\\') ? '\\' : '/';
@@ -89,7 +89,7 @@ describe('finding RuneLite', () => {
             '/opt/runelite/RuneLite.AppImage': exe,
             [`${HOME}/Downloads/RuneLite.AppImage`]: exe
         };
-        const find = (entries, env = linuxEnv) => makeFinder({ fs: fakeFs(entries), platform: 'linux', env, home: HOME }).find(null);
+        const find = (entries, env = linuxEnv, uid = 1000) => makeFinder({ fs: fakeFs(entries), platform: 'linux', env, home: HOME, uid }).find(null);
         const without = (...keys) => Object.fromEntries(Object.entries(everything).filter(([key]) => !keys.some((k) => key.startsWith(k))));
 
         test('flatpak first', () => {
@@ -147,6 +147,32 @@ describe('finding RuneLite', () => {
             })).toMatchObject({ command: `${HOME}/Applications/runelite-2.7.AppImage`, args: [], source: 'appimage' });
         });
 
+        test('executable AppImages win over newer ones without permission', () => {
+            expect(find({
+                [`${HOME}/Downloads/RuneLite.AppImage`]: { mode: 0o755, mtime: 100 },
+                [`${HOME}/Downloads/RuneLite (1).AppImage`]: { mode: 0o644, mtime: 900, uid: 1000 }
+            }, linuxEnv, 1000)).toEqual({ command: `${HOME}/Downloads/RuneLite.AppImage`, args: [], source: 'appimage', label: `${HOME}/Downloads/RuneLite.AppImage` });
+        });
+
+        test('only AppImages without permission: the newest one the user owns, marked', () => {
+            expect(find({
+                [`${HOME}/Downloads/RuneLite.AppImage`]: { mode: 0o644, mtime: 100, uid: 1000 },
+                [`${HOME}/Downloads/RuneLite (1).AppImage`]: { mode: 0o644, mtime: 900, uid: 1000 },
+                '/opt/RuneLite.AppImage': { mode: 0o644, mtime: 999, uid: 0 }
+            }, linuxEnv, 1000)).toMatchObject({ command: `${HOME}/Downloads/RuneLite (1).AppImage`, needsPermission: true });
+        });
+
+        test('one without permission that belongs to someone else is not offered', () => {
+            expect(find({ '/opt/RuneLite.AppImage': { mode: 0o644, uid: 0 } }, linuxEnv, 1000)).toBeNull();
+        });
+
+        test('a .desktop file pointing at a file without permission is skipped', () => {
+            expect(find({
+                [`${HOME}/.local/share/applications/rl.desktop`]: '[Desktop Entry]\nName=RuneLite\nExec=/opt/x/RuneLite.AppImage\n',
+                '/opt/x/RuneLite.AppImage': { mode: 0o644 }
+            })).toBeNull();
+        });
+
         test('an AppImage in ~/Downloads is found', () => {
             expect(find({ [`${HOME}/Downloads/RuneLite.AppImage`]: exe })).toMatchObject({ command: `${HOME}/Downloads/RuneLite.AppImage`, source: 'appimage' });
         });
@@ -177,6 +203,13 @@ describe('finding RuneLite', () => {
         test('a chosen .app on macOS opens with open -a', () => {
             const finder = makeFinder({ fs: fakeFs({ '/Volumes/Games/RuneLite.app': { dir: true } }), platform: 'darwin', env: {}, home: '/Users/z' });
             expect(finder.find('/Volumes/Games/RuneLite.app')).toMatchObject({ command: 'open', args: ['-a', '/Volumes/Games/RuneLite.app'] });
+        });
+
+        test('a remembered file without permission is kept, marked, if the user owns it', () => {
+            const finder = makeFinder({ fs: fakeFs({ '/home/z/rl.AppImage': { mode: 0o644, uid: 1000 } }), platform: 'linux', env: linuxEnv, home: '/home/z', uid: 1000 });
+            expect(finder.find('/home/z/rl.AppImage')).toMatchObject({ command: '/home/z/rl.AppImage', needsPermission: true });
+            const other = makeFinder({ fs: fakeFs({ '/home/z/rl.AppImage': { mode: 0o644, uid: 0 } }), platform: 'linux', env: linuxEnv, home: '/home/z', uid: 1000 });
+            expect(other.fromPath('/home/z/rl.AppImage')).toBeNull();
         });
 
         test('a folder is not a program', () => {

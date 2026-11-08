@@ -14,6 +14,7 @@
         switchedOff: 'Microbot is switched off in your RuneLite.',
         turnOn: 'Turn Microbot on',
         find: 'Find RuneLite…',
+        allow: 'Allow and open',
         working: 'Working...',
         failed: 'Something went wrong. Try again in a minute.'
     };
@@ -41,10 +42,12 @@
             hint: '',
             note: ''
         };
-        const find = view.opener === 'find';
+        const action = ['find', 'allow'].includes(view.opener) ? view.opener : 'open';
+        const find = action === 'find';
+        const blocked = action === 'allow' ? view.blocked || '' : '';
         const opener = {
-            text: find ? TEXT.find : TEXT.open,
-            action: find ? 'find' : 'open',
+            text: TEXT[action],
+            action,
             starts: !find && view.starts ? `Starts ${view.starts}` : '',
             change: !find
         };
@@ -52,7 +55,7 @@
         if (view.state === 'added') {
             return {
                 ...base,
-                hint: view.flash || TEXT.added,
+                hint: view.flash || blocked || TEXT.added,
                 note: view.note === 'not-ready' ? TEXT.notReady : '',
                 button: opener.text,
                 action: opener.action,
@@ -65,6 +68,7 @@
             return {
                 ...base,
                 hint: view.flash || TEXT.switchedOff,
+                note: blocked,
                 button: TEXT.turnOn,
                 action: 'install',
                 secondary: opener.text,
@@ -207,9 +211,10 @@
         if (result?.cancelled) return render(latest);
         const opener = result?.opener || latest.opener;
         const starts = result?.starts || (opener === 'find' ? undefined : latest.starts);
-        if (!result?.ok) return render({ ...latest, opener, starts, error: result?.error || TEXT.failed });
+        const blocked = opener === 'allow' ? result?.blocked || latest.blocked : undefined;
+        if (!result?.ok) return render({ ...latest, opener, starts, blocked, error: result?.error || (opener === 'allow' ? '' : TEXT.failed) });
         clearTimeout(flashTimer);
-        render({ ...latest, opener, starts, error: '', flash: result.message });
+        render({ ...latest, opener, starts, blocked, error: '', flash: result.message });
         flashTimer = setTimeout(() => {
             if (latest.flash) render({ ...latest, flash: '' });
         }, FLASH_MS);
@@ -217,7 +222,7 @@
 
     const press = () => {
         const action = $('runelite-loader-action')?.dataset.action;
-        if (action === 'open' || action === 'find') launchRuneLite(action);
+        if (['open', 'find', 'allow'].includes(action)) launchRuneLite(action);
         else act('install');
     };
 
@@ -225,7 +230,7 @@
         $('runelite-loader-action')?.addEventListener('click', press);
         $('runelite-loader-open')?.addEventListener('click', () => {
             const action = $('runelite-loader-open').dataset.action;
-            if (action === 'open' || action === 'find') launchRuneLite(action);
+            if (['open', 'find', 'allow'].includes(action)) launchRuneLite(action);
         });
         $('runelite-loader-change')?.addEventListener('click', () => launchRuneLite('find'));
         $('runelite-loader-remove')?.addEventListener('click', () => act('remove'));
