@@ -14,12 +14,13 @@ const STATUS_TIMEOUT_MS = 20000;
 const REMOVE_TIMEOUT_MS = 60000;
 const PREFETCH_AFTER_INSTALL_MS = 60000;
 const PREFETCH_BEFORE_OPEN_MS = 20000;
-const MAX_AGENT_BYTES = 64 * 1024 * 1024;
+const MAX_AGENT_BYTES = 16 * 1024 * 1024;
 const MAX_OUTPUT_CHARS = 64 * 1024;
 const MAX_SENTENCE_CHARS = 300;
 const AGENT_JAVA_MAJOR = 17;
-const VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
-const SHA_PATTERN = /^[a-f0-9]{64}$/;
+const AGENT_VERSION_PATTERN = /^[0-9]{1,6}(\.[0-9]{1,6}){1,3}$/;
+const SHA_PATTERN = /^[0-9a-f]{64}$/;
+const OLDER_AGENT_PATTERN = /unknown option|usage/i;
 const AGENT_FILE_PATTERN = /^agent-.+\.jar(?:\..+\.part)?$/;
 const TOKEN_TEXT = /mbc_[A-Za-z0-9_-]+/g;
 const INSTALLED_JAR_PATTERN = /^agent(?:-[0-9a-f]{8})?\.jar$/;
@@ -564,7 +565,7 @@ module.exports = function setupRuneliteLoader(deps) {
                 log.info(`Microbot prefetch: ${sentence(result.stdout) || 'done'}`);
                 return { ok: true };
             }
-            if (result.code === 2 && /unknown option|usage/i.test(result.stderr)) {
+            if (result.code === 2 && OLDER_AGENT_PATTERN.test(result.stderr)) {
                 log.info('The installed Microbot agent cannot prefetch yet; skipped.');
                 return { skipped: true };
             }
@@ -699,7 +700,7 @@ function parseAgent(agent) {
     const sha = String(agent.sha256 ?? '').trim().toLowerCase();
     const size = Number(agent.size);
     const url = agent.url === undefined || agent.url === null ? AGENT_PATH : String(agent.url);
-    if (!VERSION_PATTERN.test(version) || !SHA_PATTERN.test(sha)) return null;
+    if (!AGENT_VERSION_PATTERN.test(version) || !SHA_PATTERN.test(sha)) return null;
     if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_AGENT_BYTES) return null;
     if (!/^\/(?![/\\])[^\s\\]*$/.test(url)) return null;
     return { version, sha256: sha, size, path: url };
@@ -720,6 +721,8 @@ function parseStatus(stdout) {
                 agentVersion: typeof value.agentVersion === 'string' ? value.agentVersion : null,
                 runtimeVersion: typeof value.runtimeVersion === 'string' ? value.runtimeVersion : null,
                 updateReady: typeof value.updateReady === 'boolean' ? value.updateReady : null,
+                agentUpdateReady: typeof value.agentUpdateReady === 'boolean' ? value.agentUpdateReady : null,
+                pendingAgentVersion: typeof value.pendingAgentVersion === 'string' ? value.pendingAgentVersion : null,
                 agentSha256: typeof value.agentSha256 === 'string' ? value.agentSha256.trim().toLowerCase() : null,
                 willLoad: typeof value.willLoad === 'boolean' ? value.willLoad : null,
                 enabled: typeof value.enabled === 'boolean' ? value.enabled : true,
@@ -783,3 +786,5 @@ module.exports.parseAgent = parseAgent;
 module.exports.parseStatus = parseStatus;
 module.exports.sentence = sentence;
 module.exports.MESSAGES = MESSAGES;
+module.exports.PATTERNS = { agentVersion: AGENT_VERSION_PATTERN, sha256: SHA_PATTERN, olderAgent: OLDER_AGENT_PATTERN };
+module.exports.LIMITS = { agentMaxBytes: MAX_AGENT_BYTES, sentenceMaxChars: MAX_SENTENCE_CHARS };

@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "endpoint": "GET /api/loader/manifest",
+  "testKey": {
+    "about": "RFC 8032 section 7.1 test 1. A test key only: no release agent trusts it.",
+    "algorithm": "Ed25519",
+    "seedHex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "pkcs8Base64": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g",
+    "publicKeySpkiBase64": "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+    "keyId": "06e3fd8fda29bb60"
+  },
+  "envelopeSchema": {
+    "manifest": "string",
+    "signature": "string",
+    "keyId": "string",
+    "algorithm": "enum:signatureAlgorithms"
+  },
+  "envelope": {
+    "manifest": "eyJ2ZXJzaW9uIjoxLCJpc3N1ZWRBdCI6IjIwMjYtMTEtMDhUMTI6MDA6MDBaIiwiZXhwaXJlc0F0IjoiMjAyNi0xMS0xNVQxMjowMDowMFoiLCJzdWJqZWN0IjoiNDAxOWFhZWEzYzNkZDIyNmExNjA0Y2IzN2ZhNGU2NTIiLCJyZWxlYXNlSWQiOiI2ZjFjMmQzZS00YjVhLTRjNmQtOGU3Zi05MGExYjJjM2Q0ZTUiLCJtaW5BZ2VudFZlcnNpb24iOiIwLjQuMCIsInJ1bnRpbWUiOnsidmVyc2lvbiI6IjAuMTAuMCIsInVybCI6Imh0dHBzOi8vbWljcm9ib3QuY2xvdWQvYXBpL2xvYWRlci9ydW50aW1lLzAuMTAuMCIsInNoYTI1NiI6IjE0ZjEzYjk5NDU4ZGQ2YTU2OWNkNDgyZjEzMzhiMTUzZWFkNDJkNmM0ZWE1MDE0NDEyZjY2M2NiYmJkZDQyYzQiLCJzaXplIjoyNDg5MTE3fSwicGx1Z2lucyI6W3siaW50ZXJuYWxOYW1lIjoid2Fsa2VyIiwibmFtZSI6IldhbGtlciIsImRlc2NyaXB0aW9uIjoiV2Fsa3MgeW91IHRvIGEgcGxhY2UgeW91IG5hbWUuIiwidGFncyI6WyJ3YWxraW5nIiwidHJhdmVsIl0sInZlcnNpb24iOiIxLjIuMCIsImF1dGhvcnMiOlsiY2hzYW1pIl0sImRpc2FibGUiOmZhbHNlLCJzaGEyNTYiOiJkMzI4OTQyMDFhMjQ1Nzk1MDFmOWQwNDE2MTY4ZDVkNjMyMjM2YThmN2RkZmNlZjkwMTE3YWVlMmVjMzZhM2JjIiwidXJsIjoiaHR0cHM6Ly9taWNyb2JvdC5jbG91ZC9hcGkvbG9hZGVyL3BsdWdpbi93YWxrZXIvMS4yLjAiLCJzaXplIjo0ODIxMSwibG9hZGVyIjp0cnVlfSx7ImludGVybmFsTmFtZSI6ImRlYXRoLW9mZmljZSIsIm5hbWUiOiJEZWF0aCBPZmZpY2UiLCJkZXNjcmlwdGlvbiI6IkFmdGVyIHlvdXIgZmlyc3QgZGVhdGgsIGdvZXMgdGhyb3VnaCB0aGUgZ3JhdmVzdG9uZSBpbnRyb2R1Y3Rpb24uIiwidGFncyI6WyJkZWF0aCIsIm5ldyBhY2NvdW50Il0sInZlcnNpb24iOiIxLjAuMSIsImF1dGhvcnMiOlsiY2hzYW1pIl0sImRpc2FibGUiOnRydWUsInNoYTI1NiI6ImUwZjM0ZDYwYzkzMzBhYWQxNTI4OTAwYjcyYzI0MTJiNjA2ZjU5MTI4OGQ2ZWZlMjhlOTNjZThlODU1ZDA3OGYiLCJ1cmwiOiJodHRwczovL21pY3JvYm90LmNsb3VkL2FwaS9sb2FkZXIvcGx1Z2luL2RlYXRoLW9mZmljZS8xLjAuMSIsInNpemUiOjMwMTE3LCJsb2FkZXIiOnRydWV9XSwiZGVueSI6W3sidHlwZSI6InJ1bmVsaXRlIiwidmVyc2lvbiI6IjEuMTAuNDAiLCJyZWFzb24iOiJMb2dpbiBzY3JlZW4gcGF0Y2ggbWlzc2VzIn0seyJ0eXBlIjoiaW5qZWN0ZWQtY2xpZW50IiwidmVyc2lvbiI6IjQxNjA1NzczOTkyLjMwNyJ9LHsidHlwZSI6ImFnZW50IiwidmVyc2lvbiI6IjAuNC4xIiwicmVhc29uIjoiU2VsZi11cGRhdGUgbG9vcCJ9XSwiYWdlbnQiOnsidmVyc2lvbiI6IjAuNS4wIiwic2hhMjU2IjoiZTQ4MTEyN2NhMGJhYjk5MmNjODkwYjllZjExOTczNjY0NDQ1Y2ZjYWEzZTYwZjQzNmQ0YjQ0YmFjNGFmNWM4ZCIsInNpemUiOjEwOTM0MjEsInVybCI6Imh0dHBzOi8vbWljcm9ib3QuY2xvdWQvYXBpL2xvYWRlci9hZ2VudC8wLjUuMCJ9fQ==",
+    "signature": "31nSVn8vKZ2YDcF6j27+5GPTq/Ahj7BDZgdRny+92jYpY/Y7Ek9aNHkOS+glL1ZZCJq7w8ftfH59KAEOusDNDA==",
+    "keyId": "06e3fd8fda29bb60",
+    "algorithm": "Ed25519"
+  },
+  "payloadSchema": {
+    "version": "integer",
+    "issuedAt": "string",
+    "expiresAt": "string",
+    "subject": "string",
+    "releaseId": "string",
+    "minAgentVersion": "pattern:agentVersion",
+    "runtime": {
+      "version": "pattern:version",
+      "url": "string",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer"
+    },
+    "plugins": [
+      {
+        "internalName": "pattern:pluginInternalName",
+        "name?": "string",
+        "description?": "string",
+        "tags?": [
+          "string"
+        ],
+        "version": "pattern:version",
+        "minClientVersion?": "pattern:version",
+        "authors?": [
+          "string"
+        ],
+        "iconUrl?": "string",
+        "cardUrl?": "string",
+        "disable": "boolean",
+        "addedAt?": "string",
+        "sha256": "pattern:sha256",
+        "url": "string",
+        "size?": "positive-integer",
+        "loader": "boolean"
+      }
+    ],
+    "deny": [
+      {
+        "type": "enum:denyTypes",
+        "version": "string",
+        "reason?": "string"
+      }
+    ],
+    "agent?": {
+      "version": "pattern:agentVersion",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer",
+      "url": "string"
+    }
+  },
+  "rules": [
+    "base64 of envelope.manifest is the payload's exact bytes, and envelope.signature is the Ed25519 signature over those bytes",
+    "keyId is the first 16 lower-case hex characters of the sha256 of the public key's SubjectPublicKeyInfo DER",
+    "minAgentVersion is not newer than agent.version",
+    "deny has no entry of type agent with agent.version",
+    "agent.url is an absolute https URL"
+  ],
+  "payload": {
+    "version": 1,
+    "issuedAt": "2026-11-08T12:00:00Z",
+    "expiresAt": "2026-11-15T12:00:00Z",
+    "subject": "4019aaea3c3dd226a1604cb37fa4e652",
+    "releaseId": "6f1c2d3e-4b5a-4c6d-8e7f-90a1b2c3d4e5",
+    "minAgentVersion": "0.4.0",
+    "runtime": {
+      "version": "0.10.0",
+      "url": "https://microbot.cloud/api/loader/runtime/0.10.0",
+      "sha256": "14f13b99458dd6a569cd482f1338b153ead42d6c4ea5014412f663cbbbdd42c4",
+      "size": 2489117
+    },
+    "plugins": [
+      {
+        "internalName": "walker",
+        "name": "Walker",
+        "description": "Walks you to a place you name.",
+        "tags": [
+          "walking",
+          "travel"
+        ],
+        "version": "1.2.0",
+        "authors": [
+          "chsami"
+        ],
+        "disable": false,
+        "sha256": "d32894201a24579501f9d0416168d5d632236a8f7ddfcef90117aee2ec36a3bc",
+        "url": "https://microbot.cloud/api/loader/plugin/walker/1.2.0",
+        "size": 48211,
+        "loader": true
+      },
+      {
+        "internalName": "death-office",
+        "name": "Death Office",
+        "description": "After your first death, goes through the gravestone introduction.",
+        "tags": [
+          "death",
+          "new account"
+        ],
+        "version": "1.0.1",
+        "authors": [
+          "chsami"
+        ],
+        "disable": true,
+        "sha256": "e0f34d60c9330aad1528900b72c2412b606f591288d6efe28e93ce8e855d078f",
+        "url": "https://microbot.cloud/api/loader/plugin/death-office/1.0.1",
+        "size": 30117,
+        "loader": true
+      }
+    ],
+    "deny": [
+      {
+        "type": "runelite",
+        "version": "1.10.40",
+        "reason": "Login screen patch misses"
+      },
+      {
+        "type": "injected-client",
+        "version": "41605773992.307"
+      },
+      {
+        "type": "agent",
+        "version": "0.4.1",
+        "reason": "Self-update loop"
+      }
+    ],
+    "agent": {
+      "version": "0.5.0",
+      "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+      "size": 1093421,
+      "url": "https://microbot.cloud/api/loader/agent/0.5.0"
+    }
+  },
+  "agentIgnored": [
+    {
+      "why": "agent version with a suffix",
+      "agent": {
+        "version": "0.5.0-rc1",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "https://microbot.cloud/api/loader/agent/0.5.0-rc1"
+      }
+    },
+    {
+      "why": "agent version with one part",
+      "agent": {
+        "version": "6",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "https://microbot.cloud/api/loader/agent/6"
+      }
+    },
+    {
+      "why": "upper-case sha256",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "E481127CA0BAB992CC890B9EF11973664445CFCAA3E60F436D4B44BAC4AF5C8D",
+        "size": 1093421,
+        "url": "https://microbot.cloud/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "size 0",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 0,
+        "url": "https://microbot.cloud/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "larger than agentMaxBytes",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 16777217,
+        "url": "https://microbot.cloud/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "plain http",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "http://microbot.cloud/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "relative url",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "url with user info",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "https://user@microbot.cloud/api/loader/agent/0.5.0"
+      }
+    },
+    {
+      "why": "no url",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421
+      }
+    },
+    {
+      "why": "not an object",
+      "agent": "0.5.0"
+    }
+  ]
+}

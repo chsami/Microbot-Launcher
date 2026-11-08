@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "endpoint": "GET /api/loader/access",
+  "auth": "Authorization: Bearer <dashboard JWT> or X-Microbot-Client-Token: <clientToken>",
+  "agentUrl": "/api/loader/agent",
+  "availableSchema": {
+    "available": "boolean",
+    "agent": {
+      "version": "pattern:agentVersion",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer",
+      "url": "string"
+    }
+  },
+  "unavailableSchema": {
+    "available": "boolean",
+    "reason": "enum:accessUnavailableReasons",
+    "message": "string"
+  },
+  "examples": {
+    "available": {
+      "available": true,
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421,
+        "url": "/api/loader/agent"
+      }
+    },
+    "notInAudience": {
+      "available": false,
+      "reason": "not-in-audience",
+      "message": "Microbot for your own RuneLite is not available for your account yet."
+    },
+    "inactive": {
+      "available": false,
+      "reason": "not-in-audience",
+      "message": "Your Microbot account is not active, so Microbot can't be added to RuneLite."
+    },
+    "noRelease": {
+      "available": false,
+      "reason": "no-release",
+      "message": "Microbot for RuneLite isn't released yet, so try again later."
+    }
+  },
+  "unauthorized": {
+    "status": 401,
+    "body": {
+      "message": "Sign in to use Microbot Loader.",
+      "code": "unauthorized"
+    }
+  }
+}

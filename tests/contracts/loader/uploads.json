@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "header": "X-Content-SHA256",
+  "contentTypes": [
+    "application/java-archive",
+    "application/octet-stream"
+  ],
+  "statuses": {
+    "201": "stored now",
+    "200": "already stored with the same bytes",
+    "409": "already stored with other bytes; versions are immutable"
+  },
+  "runtime": {
+    "path": "/api/loader/runtime/{version}",
+    "versionPattern": "version",
+    "sha256HeaderRequired": false,
+    "conflictCode": "runtime-exists",
+    "invalidCode": "invalid-runtime",
+    "schema": {
+      "version": "pattern:version",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer",
+      "url": "string"
+    },
+    "example": {
+      "version": "0.10.0",
+      "url": "https://microbot.cloud/api/loader/runtime/0.10.0",
+      "sha256": "14f13b99458dd6a569cd482f1338b153ead42d6c4ea5014412f663cbbbdd42c4",
+      "size": 2489117
+    }
+  },
+  "agent": {
+    "path": "/api/loader/agent/{version}",
+    "versionPattern": "agentVersion",
+    "sha256HeaderRequired": true,
+    "conflictCode": "agent-exists",
+    "invalidCode": "invalid-agent",
+    "schema": {
+      "version": "pattern:agentVersion",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer"
+    },
+    "example": {
+      "version": "0.5.0",
+      "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+      "size": 1093421
+    }
+  },
+  "plugin": {
+    "path": "/api/loader/plugin/{internalName}/{version}",
+    "namePattern": "pluginInternalName",
+    "versionPattern": "version",
+    "sha256HeaderRequired": true,
+    "conflictCode": "plugin-exists",
+    "invalidCode": "invalid-plugin",
+    "schema": {
+      "internalName": "pattern:pluginInternalName",
+      "version": "pattern:version",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer",
+      "url": "string"
+    },
+    "example": {
+      "internalName": "walker",
+      "version": "1.2.0",
+      "sha256": "d32894201a24579501f9d0416168d5d632236a8f7ddfcef90117aee2ec36a3bc",
+      "size": 48211,
+      "url": "https://microbot.cloud/api/loader/plugin/walker/1.2.0"
+    }
+  },
+  "errorSchema": {
+    "message": "string",
+    "code": "string"
+  },
+  "errorExamples": [
+    {
+      "status": 409,
+      "body": {
+        "message": "This agent version is already stored with different bytes; versions are immutable, publish a new version.",
+        "code": "agent-exists"
+      }
+    },
+    {
+      "status": 400,
+      "body": {
+        "message": "Send the body's SHA-256 as 64 hex characters in X-Content-SHA256.",
+        "code": "invalid-sha256"
+      }
+    }
+  ],
+  "refusedPaths": [
+    {
+      "why": "agent version with a suffix",
+      "path": "/api/loader/agent/0.5.0-rc1",
+      "status": 400,
+      "code": "invalid-agent"
+    },
+    {
+      "why": "agent version with one part",
+      "path": "/api/loader/agent/6",
+      "status": 400,
+      "code": "invalid-agent"
+    },
+    {
+      "why": "upper-case plugin name",
+      "path": "/api/loader/plugin/WalkerPlugin/1.0.0",
+      "status": 400,
+      "code": "invalid-plugin"
+    },
+    {
+      "why": "Windows reserved plugin name",
+      "path": "/api/loader/plugin/con/1.0.0",
+      "status": 400,
+      "code": "invalid-plugin"
+    },
+    {
+      "why": "Windows reserved plugin name com1",
+      "path": "/api/loader/plugin/com1/1.0.0",
+      "status": 400,
+      "code": "invalid-plugin"
+    },
+    {
+      "why": "runtime version starting with a dot",
+      "path": "/api/loader/runtime/.1",
+      "status": 400,
+      "code": "invalid-runtime"
+    }
+  ]
+}

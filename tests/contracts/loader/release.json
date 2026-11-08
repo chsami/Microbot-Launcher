@@ -1,0 +1,431 @@
+{
+  "version": 1,
+  "endpoint": "PUT /api/loader/release",
+  "requestSchema": {
+    "runtime": {
+      "version": "pattern:version",
+      "url": "string",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer"
+    },
+    "agent": {
+      "version": "pattern:agentVersion",
+      "sha256": "pattern:sha256",
+      "size": "positive-integer"
+    },
+    "plugins": [
+      {
+        "internalName": "pattern:pluginInternalName",
+        "name": "string",
+        "description": "string",
+        "tags": [
+          "string"
+        ],
+        "version": "pattern:version",
+        "authors": [
+          "string"
+        ],
+        "sha256": "pattern:sha256",
+        "url": "string",
+        "size": "positive-integer",
+        "disable": "boolean"
+      }
+    ],
+    "deny": [
+      {
+        "type": "enum:denyTypes",
+        "version": "string",
+        "reason?": "string"
+      }
+    ],
+    "minAgentVersion": "pattern:agentVersion"
+  },
+  "rules": [
+    "the workflow sends exactly these fields; agent has no url (the API adds it when it signs the manifest)",
+    "minAgentVersion is not newer than agent.version",
+    "deny[].version matches agentVersion for type agent and version for the other types; deny never names agent.version",
+    "plugins[].internalName is unique",
+    "runtime.url is <API>/api/loader/runtime/<runtime.version> and plugins[].url is <API>/api/loader/plugin/<internalName>/<version>, both uploaded with that sha256 and size",
+    "the agent was uploaded to /api/loader/agent/<agent.version> with that sha256 and size"
+  ],
+  "request": {
+    "runtime": {
+      "version": "0.10.0",
+      "url": "https://microbot.cloud/api/loader/runtime/0.10.0",
+      "sha256": "14f13b99458dd6a569cd482f1338b153ead42d6c4ea5014412f663cbbbdd42c4",
+      "size": 2489117
+    },
+    "agent": {
+      "version": "0.5.0",
+      "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+      "size": 1093421
+    },
+    "plugins": [
+      {
+        "internalName": "walker",
+        "name": "Walker",
+        "description": "Walks you to a place you name.",
+        "tags": [
+          "walking",
+          "travel"
+        ],
+        "version": "1.2.0",
+        "authors": [
+          "chsami"
+        ],
+        "sha256": "d32894201a24579501f9d0416168d5d632236a8f7ddfcef90117aee2ec36a3bc",
+        "url": "https://microbot.cloud/api/loader/plugin/walker/1.2.0",
+        "size": 48211,
+        "disable": false
+      },
+      {
+        "internalName": "death-office",
+        "name": "Death Office",
+        "description": "After your first death, goes through the gravestone introduction.",
+        "tags": [
+          "death",
+          "new account"
+        ],
+        "version": "1.0.1",
+        "authors": [
+          "chsami"
+        ],
+        "sha256": "e0f34d60c9330aad1528900b72c2412b606f591288d6efe28e93ce8e855d078f",
+        "url": "https://microbot.cloud/api/loader/plugin/death-office/1.0.1",
+        "size": 30117,
+        "disable": true
+      }
+    ],
+    "deny": [],
+    "minAgentVersion": "0.4.0"
+  },
+  "requestWithDeny": {
+    "runtime": {
+      "version": "0.10.0",
+      "url": "https://microbot.cloud/api/loader/runtime/0.10.0",
+      "sha256": "14f13b99458dd6a569cd482f1338b153ead42d6c4ea5014412f663cbbbdd42c4",
+      "size": 2489117
+    },
+    "agent": {
+      "version": "0.5.0",
+      "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+      "size": 1093421
+    },
+    "plugins": [
+      {
+        "internalName": "walker",
+        "name": "Walker",
+        "description": "Walks you to a place you name.",
+        "tags": [
+          "walking",
+          "travel"
+        ],
+        "version": "1.2.0",
+        "authors": [
+          "chsami"
+        ],
+        "sha256": "d32894201a24579501f9d0416168d5d632236a8f7ddfcef90117aee2ec36a3bc",
+        "url": "https://microbot.cloud/api/loader/plugin/walker/1.2.0",
+        "size": 48211,
+        "disable": false
+      },
+      {
+        "internalName": "death-office",
+        "name": "Death Office",
+        "description": "After your first death, goes through the gravestone introduction.",
+        "tags": [
+          "death",
+          "new account"
+        ],
+        "version": "1.0.1",
+        "authors": [
+          "chsami"
+        ],
+        "sha256": "e0f34d60c9330aad1528900b72c2412b606f591288d6efe28e93ce8e855d078f",
+        "url": "https://microbot.cloud/api/loader/plugin/death-office/1.0.1",
+        "size": 30117,
+        "disable": true
+      }
+    ],
+    "deny": [
+      {
+        "type": "runelite",
+        "version": "1.10.40",
+        "reason": "Login screen patch misses"
+      },
+      {
+        "type": "injected-client",
+        "version": "41605773992.307"
+      },
+      {
+        "type": "agent",
+        "version": "0.4.1",
+        "reason": "Self-update loop"
+      }
+    ],
+    "minAgentVersion": "0.4.0"
+  },
+  "refused": [
+    {
+      "why": "upper-case internalName",
+      "set": {
+        "plugins.0.internalName": "WalkerPlugin"
+      }
+    },
+    {
+      "why": "Windows reserved internalName",
+      "set": {
+        "plugins.0.internalName": "con"
+      }
+    },
+    {
+      "why": "Windows reserved internalName lpt1",
+      "set": {
+        "plugins.0.internalName": "lpt1"
+      }
+    },
+    {
+      "why": "internalName listed twice",
+      "set": {
+        "plugins.1.internalName": "walker"
+      }
+    },
+    {
+      "why": "agent version with a suffix",
+      "set": {
+        "agent.version": "0.5.0-rc1"
+      }
+    },
+    {
+      "why": "agent version with one part",
+      "set": {
+        "agent.version": "6"
+      }
+    },
+    {
+      "why": "minAgentVersion with a suffix",
+      "set": {
+        "minAgentVersion": "0.4.0-beta"
+      }
+    },
+    {
+      "why": "minAgentVersion not numeric",
+      "set": {
+        "minAgentVersion": "latest"
+      }
+    },
+    {
+      "why": "minAgentVersion newer than the agent",
+      "set": {
+        "minAgentVersion": "0.6.0"
+      }
+    },
+    {
+      "why": "deny names this release's agent",
+      "set": {
+        "deny": [
+          {
+            "type": "agent",
+            "version": "0.5.0"
+          }
+        ]
+      }
+    },
+    {
+      "why": "deny agent version not numeric",
+      "set": {
+        "deny": [
+          {
+            "type": "agent",
+            "version": "latest"
+          }
+        ]
+      }
+    },
+    {
+      "why": "unknown deny type",
+      "set": {
+        "deny": [
+          {
+            "type": "plugin",
+            "version": "1.0.0"
+          }
+        ]
+      }
+    },
+    {
+      "why": "agent larger than agentMaxBytes",
+      "set": {
+        "agent.size": 16777217
+      }
+    },
+    {
+      "why": "runtime sha256 not 64 hex",
+      "set": {
+        "runtime.sha256": "abc"
+      }
+    },
+    {
+      "why": "runtime version starting with a dot",
+      "set": {
+        "runtime.version": ".1"
+      }
+    },
+    {
+      "why": "plugin version with a slash",
+      "set": {
+        "plugins.0.version": "1/2"
+      }
+    },
+    {
+      "why": "no agent",
+      "remove": [
+        "agent"
+      ]
+    },
+    {
+      "why": "no runtime",
+      "remove": [
+        "runtime"
+      ]
+    }
+  ],
+  "answerSchema": {
+    "release": {
+      "id": "string",
+      "sequence": "integer",
+      "createdAt": "string",
+      "runtime": {
+        "version": "pattern:version",
+        "url": "string",
+        "sha256": "pattern:sha256",
+        "size": "positive-integer"
+      },
+      "plugins": [
+        {
+          "internalName": "pattern:pluginInternalName",
+          "name": "string|null",
+          "description": "string|null",
+          "tags": [
+            "string"
+          ],
+          "version": "pattern:version",
+          "minClientVersion": "pattern:version|null",
+          "authors": [
+            "string"
+          ],
+          "iconUrl": "string|null",
+          "cardUrl": "string|null",
+          "disable": "boolean",
+          "addedAt": "string|null",
+          "sha256": "pattern:sha256",
+          "url": "string",
+          "size": "positive-integer|null",
+          "loader": "boolean"
+        }
+      ],
+      "deny": [
+        {
+          "type": "enum:denyTypes",
+          "version": "string",
+          "reason": "string|null"
+        }
+      ],
+      "minAgentVersion": "pattern:agentVersion",
+      "agent": {
+        "version": "pattern:agentVersion",
+        "sha256": "pattern:sha256",
+        "size": "positive-integer"
+      },
+      "publishedBy": "string|null"
+    },
+    "signing": {
+      "configured": "boolean",
+      "state": "enum:signingStates",
+      "algorithm": "enum:signatureAlgorithms",
+      "keyId": "string|null",
+      "publicKey": "string|null",
+      "problem": "string|null"
+    },
+    "audience": "enum:audiences",
+    "manifestLifetimeDays": "positive-integer"
+  },
+  "answerStatus": 200,
+  "answer": {
+    "release": {
+      "id": "6f1c2d3e-4b5a-4c6d-8e7f-90a1b2c3d4e5",
+      "sequence": 12,
+      "createdAt": "2026-11-08T12:00:00Z",
+      "runtime": {
+        "version": "0.10.0",
+        "url": "https://microbot.cloud/api/loader/runtime/0.10.0",
+        "sha256": "14f13b99458dd6a569cd482f1338b153ead42d6c4ea5014412f663cbbbdd42c4",
+        "size": 2489117
+      },
+      "plugins": [
+        {
+          "internalName": "walker",
+          "name": "Walker",
+          "description": "Walks you to a place you name.",
+          "tags": [
+            "walking",
+            "travel"
+          ],
+          "version": "1.2.0",
+          "minClientVersion": null,
+          "authors": [
+            "chsami"
+          ],
+          "iconUrl": null,
+          "cardUrl": null,
+          "disable": false,
+          "addedAt": null,
+          "sha256": "d32894201a24579501f9d0416168d5d632236a8f7ddfcef90117aee2ec36a3bc",
+          "url": "https://microbot.cloud/api/loader/plugin/walker/1.2.0",
+          "size": 48211,
+          "loader": true
+        },
+        {
+          "internalName": "death-office",
+          "name": "Death Office",
+          "description": "After your first death, goes through the gravestone introduction.",
+          "tags": [
+            "death",
+            "new account"
+          ],
+          "version": "1.0.1",
+          "minClientVersion": null,
+          "authors": [
+            "chsami"
+          ],
+          "iconUrl": null,
+          "cardUrl": null,
+          "disable": true,
+          "addedAt": null,
+          "sha256": "e0f34d60c9330aad1528900b72c2412b606f591288d6efe28e93ce8e855d078f",
+          "url": "https://microbot.cloud/api/loader/plugin/death-office/1.0.1",
+          "size": 30117,
+          "loader": true
+        }
+      ],
+      "deny": [],
+      "minAgentVersion": "0.4.0",
+      "agent": {
+        "version": "0.5.0",
+        "sha256": "e481127ca0bab992cc890b9ef11973664445cfcaa3e60f436d4b44bac4af5c8d",
+        "size": 1093421
+      },
+      "publishedBy": "github-actions chsami/Microbot-Loader loader-release run 987654321 attempt 1 by chsami"
+    },
+    "signing": {
+      "configured": true,
+      "state": "ok",
+      "algorithm": "Ed25519",
+      "keyId": "2d1153e450dc03d2",
+      "publicKey": "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "problem": null
+    },
+    "audience": "admins",
+    "manifestLifetimeDays": 7
+  }
+}

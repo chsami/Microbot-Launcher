@@ -565,3 +565,5 @@ function profileName(value) {
     const name = typeof value === 'string' ? value.trim() : '';
     return name || DEFAULT_PROFILE;
 }
+
+module.exports.TOKEN_PATTERN = TOKEN_PATTERN;

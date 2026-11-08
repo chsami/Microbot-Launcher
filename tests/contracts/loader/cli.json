@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "invocation": "java -jar microbot-agent.jar <command> [--settings <RuneLite settings.json>]",
+  "exitCodes": {
+    "0": "done: one sentence on stdout, nothing on stderr",
+    "1": "failed: one sentence on stderr, nothing on stdout",
+    "2": "usage problem (unknown option, options that don't go together, bad token on stdin): one sentence on stderr"
+  },
+  "sentence": "one line that ends with a full stop and is at most sentenceMaxChars long; the Launcher shows the last non-empty line of stdout (exit 0) or stderr (otherwise)",
+  "commands": {
+    "install": {
+      "args": [
+        "--install",
+        "--token-stdin"
+      ],
+      "stdin": "one clientToken line",
+      "stdout": [
+        "Microbot is installed and starts the next time you open RuneLite.",
+        "Microbot is already installed and starts the next time you open RuneLite."
+      ],
+      "stdoutPatterns": [
+        "^Microbot is installed and starts the next time you open RuneLite \\(its Launch mode changed from [A-Z]+ to [A-Z]+, which Microbot needs\\)\\.$"
+      ],
+      "stderr": [
+        "RuneLite's settings weren't found on this computer; open RuneLite once, close it and try again.",
+        "RuneLite's settings file is damaged (invalid JSON), so it was left unchanged.",
+        "RuneLite's settings file has an unexpected layout, so it was left unchanged.",
+        "Microbot is busy updating itself; try again in a minute.",
+        "This copy of Microbot can't install itself; download it again with the Microbot Launcher."
+      ],
+      "stderrPatterns": [
+        "^Couldn't read RuneLite's settings \\([^\\r\\n]*\\)\\.$",
+        "^Microbot couldn't read its own file \\([^\\r\\n]*\\); download it again with the Microbot Launcher\\.$",
+        "^Microbot couldn't create its folder \\([^\\r\\n]*\\)\\.$",
+        "^Microbot couldn't copy its files into place \\([^\\r\\n]*\\); close RuneLite and try again\\.$",
+        "^Couldn't save your sign-in on this computer \\([^\\r\\n]*\\)\\.$",
+        "^Couldn't update RuneLite's settings \\([^\\r\\n]*\\); close RuneLite's launcher and try again\\.$",
+        "^Microbot couldn't finish \\([^\\r\\n]*\\); try again\\.$"
+      ],
+      "stderrExit2": [
+        "The sign-in token from the launcher isn't valid, so nothing was changed.",
+        "The sign-in token from the launcher couldn't be read, so nothing was changed."
+      ]
+    },
+    "remove": {
+      "args": [
+        "--remove"
+      ],
+      "stdout": [
+        "Microbot is removed and RuneLite starts without it next time."
+      ],
+      "stdoutPatterns": [
+        "^Microbot is removed and RuneLite starts without it next time; (one file is|[0-9]+ files are) still in use and can be deleted by removing again with RuneLite closed\\.$"
+      ],
+      "stderr": [
+        "RuneLite's settings weren't found on this computer, so nothing was removed.",
+        "RuneLite's settings file is damaged (invalid JSON), so it was left unchanged.",
+        "RuneLite's settings file has an unexpected layout, so it was left unchanged.",
+        "Microbot is busy updating itself; try again in a minute."
+      ],
+      "stderrPatterns": [
+        "^Couldn't read RuneLite's settings \\([^\\r\\n]*\\)\\.$",
+        "^Couldn't update RuneLite's settings \\([^\\r\\n]*\\), so Microbot is still installed; close RuneLite's launcher and try again\\.$",
+        "^Microbot couldn't finish \\([^\\r\\n]*\\); try again\\.$"
+      ]
+    },
+    "prefetch": {
+      "args": [
+        "--prefetch"
+      ],
+      "stdout": [
+        "Microbot is up to date.",
+        "The latest Microbot is downloaded and starts the next time you open RuneLite."
+      ],
+      "stderr": [
+        "Microbot isn't installed in RuneLite, so nothing was downloaded.",
+        "This computer isn't signed in to Microbot, so nothing was downloaded; press Add in the Microbot Launcher.",
+        "Your Microbot sign-in has ended, so nothing was downloaded; press Add in the Microbot Launcher to sign in again.",
+        "Microbot isn't available for your account, so nothing was downloaded.",
+        "This Microbot is too old to update itself; press Update in the Microbot Launcher.",
+        "Microbot couldn't reach its server, so nothing was downloaded; try again later.",
+        "Microbot got an answer from its server it couldn't use, so nothing was downloaded; try again later.",
+        "Microbot couldn't download its update, so nothing changed; try again later.",
+        "The latest Microbot is downloaded, but RuneLite's settings couldn't be updated; close RuneLite's launcher and try again."
+      ],
+      "stderrPatterns": [
+        "^[^\\r\\n]+, so nothing was downloaded\\.$",
+        "^Couldn't read RuneLite's settings \\([^\\r\\n]*\\)\\.$",
+        "^Microbot couldn't finish \\([^\\r\\n]*\\); try again\\.$"
+      ]
+    },
+    "statusJson": {
+      "args": [
+        "--status",
+        "--json"
+      ],
+      "stdout": "see status-json.json"
+    },
+    "status": {
+      "args": [
+        "--status"
+      ],
+      "stdout": "several lines for people, not parsed",
+      "stderr": [
+        "RuneLite's settings weren't found on this computer; pass --settings <path to settings.json>."
+      ]
+    },
+    "signIn": {
+      "args": [
+        "--sign-in"
+      ],
+      "stderr": [
+        "Couldn't reach the Microbot server; check your internet connection and try again.",
+        "Signing in was interrupted; sign in again."
+      ]
+    }
+  },
+  "usage": {
+    "exit": 2,
+    "stderr": [
+      "Pass only one of --install, --remove, --status, --prefetch or --sign-in.",
+      "Pass one of --install, --remove, --status, --prefetch or --sign-in; see --help.",
+      "--settings needs the path of RuneLite's settings file.",
+      "--token-stdin only works with --install.",
+      "--json only works with --status."
+    ],
+    "stderrPatterns": [
+      "^Unknown option( --[^\\r\\n]{0,30})?; see --help\\.$"
+    ]
+  },
+  "unexpected": "Microbot ran into an unexpected problem; try again.",
+  "olderAgent": {
+    "about": "an agent from before --prefetch existed; the Launcher skips the prefetch instead of reporting a failure",
+    "args": [
+      "--prefetch"
+    ],
+    "exit": 2,
+    "stderr": "Unknown option --prefetch; see --help.",
+    "launcherPattern": "unknown option|usage"
+  }
+}

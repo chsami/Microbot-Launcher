@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "anchors": "Each regex matches the whole value: ^ and $ are the start and end of the value, never of a line. Java: Pattern.compile(regex without ^ and $).matcher(v).matches(). .NET: \\A + regex without ^ and $ + \\z. JavaScript: new RegExp(regex) without flags. bash: [[ $v =~ $regex ]], never grep.",
+  "patterns": {
+    "version": {
+      "regex": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+      "for": [
+        "runtime.version",
+        "plugins[].version",
+        "deny[].version for runelite and injected-client",
+        "PUT /api/loader/runtime/{version}",
+        "PUT /api/loader/plugin/{internalName}/{version}",
+        "the loader-release version input"
+      ],
+      "accept": [
+        "0.10.0",
+        "1.12.7",
+        "41605773992.307",
+        "2026.11.08+build_7",
+        "a",
+        "1.0.0-rc.1",
+        "V111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "refuse": [
+        "",
+        "-1.0.0",
+        ".1",
+        "_1",
+        "1.0.0 ",
+        " 1.0.0",
+        "1.0.0\n",
+        "1.0.0\nlatest",
+        "1/0",
+        "1,0",
+        "1.0.0é",
+        "V1111111111111111111111111111111111111111111111111111111111111111"
+      ]
+    },
+    "agentVersion": {
+      "regex": "^[0-9]{1,6}(\\.[0-9]{1,6}){1,3}$",
+      "for": [
+        "agent.version in the release body, the manifest and the access answer",
+        "minAgentVersion",
+        "deny[].version for type agent",
+        "PUT /api/loader/agent/{version}",
+        "agentVersion in agent/build.gradle.kts (the jar's Implementation-Version)",
+        "the loader-release min_agent_version input"
+      ],
+      "accept": [
+        "0.5.0",
+        "0.10",
+        "1.2.3.4",
+        "000001.0",
+        "999999.999999.999999.999999"
+      ],
+      "refuse": [
+        "",
+        "0.5.0-rc1",
+        "6",
+        "1.2.3.4.5",
+        "latest",
+        "v0.5.0",
+        "0.5.0\n",
+        "0.5.0\n1",
+        "1234567.0",
+        "0..1",
+        "0.5.",
+        "+1.0",
+        " 0.5.0"
+      ]
+    },
+    "pluginInternalName": {
+      "regex": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "refuseAlso": "windowsReservedName",
+      "for": [
+        "plugins[].internalName in the release body and the manifest",
+        "PUT /api/loader/plugin/{internalName}/{version}",
+        "internalName in plugins/catalog.json",
+        "the jar name plugins/<internalName>.jar in the release bundle"
+      ],
+      "accept": [
+        "walker",
+        "death-office",
+        "lumbridge-coins",
+        "0",
+        "com10",
+        "com0",
+        "console",
+        "nul-plugin",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "refuse": [
+        "",
+        "WalkerPlugin",
+        "Walker",
+        "walker_plugin",
+        "walker.plugin",
+        "-walker",
+        "walker/x",
+        "walker\n",
+        "walker\nx",
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        "com1",
+        "com9",
+        "lpt1",
+        "lpt9",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    "windowsReservedName": {
+      "regex": "^(con|prn|aux|nul|com[1-9]|lpt[1-9])$",
+      "for": [
+        "plugin internalNames, which become file names on Windows"
+      ],
+      "accept": [
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        "com1",
+        "com9",
+        "lpt1",
+        "lpt9"
+      ],
+      "refuse": [
+        "com0",
+        "com10",
+        "lpt0",
+        "console",
+        "con1",
+        "CON"
+      ]
+    },
+    "sha256": {
+      "regex": "^[0-9a-f]{64}$",
+      "for": [
+        "every sha256 the API answers or signs",
+        "the agent's manifest checks",
+        "the Launcher's agent check",
+        "status --json agentSha256"
+      ],
+      "accept": [
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      ],
+      "refuse": [
+        "",
+        "000000000000000000000000000000000000000000000000000000000000000",
+        "00000000000000000000000000000000000000000000000000000000000000000",
+        "2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881",
+        "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+        "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\n"
+      ]
+    },
+    "sha256Input": {
+      "regex": "^[0-9a-fA-F]{64}$",
+      "for": [
+        "X-Content-SHA256 on uploads and the sha256 fields of the release body; the API stores and answers them lowercased"
+      ],
+      "accept": [
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+        "2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881"
+      ],
+      "refuse": [
+        "",
+        "000000000000000000000000000000000000000000000000000000000000000",
+        "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+        "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\n"
+      ]
+    },
+    "clientToken": {
+      "regex": "^mbc_[A-Za-z0-9_-]{43}$",
+      "for": [
+        "X-Microbot-Client-Token",
+        "the token --install --token-stdin reads",
+        "the token the Launcher stores for the agent"
+      ],
+      "accept": [
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+        "mbc_PrEfEtCh0123456789-_AbCdEfGhIjKlMnOpQrStUvW"
+      ],
+      "refuse": [
+        "",
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+        "MBC_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ!",
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ=",
+        "mbc_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ\n"
+      ]
+    }
+  },
+  "enums": {
+    "lastStartCodes": [
+      "loaded",
+      "signed-out",
+      "not-member",
+      "not-ready",
+      "safe-mode",
+      "offline",
+      "error",
+      "switched-off"
+    ],
+    "denyTypes": [
+      "runelite",
+      "injected-client",
+      "agent"
+    ],
+    "accessUnavailableReasons": [
+      "not-in-audience",
+      "no-release"
+    ],
+    "signingStates": [
+      "ok",
+      "missing",
+      "invalid"
+    ],
+    "audiences": [
+      "admins",
+      "members"
+    ],
+    "signatureAlgorithms": [
+      "Ed25519"
+    ]
+  },
+  "limits": {
+    "agentMaxBytes": 16777216,
+    "manifestVersion": 1,
+    "sentenceMaxChars": 300
+  }
+}

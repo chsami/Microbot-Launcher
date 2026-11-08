@@ -263,6 +263,8 @@ describe('runelite-loader', () => {
                 agentSha256: 'abc',
                 runtimeVersion: null,
                 updateReady: null,
+                agentUpdateReady: null,
+                pendingAgentVersion: null,
                 willLoad: null,
                 enabled: true,
                 lastStart: null

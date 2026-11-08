@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "command": [
+    "--status",
+    "--json"
+  ],
+  "output": "exit 0 and exactly one line on stdout: a JSON object with every field of the schema, in this order, null where allowed; no network",
+  "schema": {
+    "installed": "boolean",
+    "settingsPath": "string|null",
+    "launchMode": "string|null",
+    "signedIn": "boolean",
+    "agentVersion": "string|null",
+    "agentSha256": "pattern:sha256|null",
+    "lastStart": {
+      "$nullable": true,
+      "code": "enum:lastStartCodes",
+      "at": "string|null",
+      "message": "string|null"
+    },
+    "enabled": "boolean",
+    "willLoad": "boolean",
+    "runtimeVersion": "pattern:version|null",
+    "updateReady": "boolean",
+    "agentUpdateReady": "boolean",
+    "pendingAgentVersion": "string|null"
+  },
+  "rules": [
+    "agentVersion and agentSha256 are null when installed is false",
+    "willLoad is installed and enabled and launchMode is not REFLECT",
+    "agentUpdateReady is false when installed is false",
+    "pendingAgentVersion is agentVersion when agentUpdateReady, else null",
+    "updateReady is true when agentUpdateReady"
+  ],
+  "examples": {
+    "notInstalled": {
+      "installed": false,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": false,
+      "agentVersion": null,
+      "agentSha256": null,
+      "lastStart": null,
+      "enabled": true,
+      "willLoad": false,
+      "runtimeVersion": null,
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "noSettings": {
+      "installed": false,
+      "settingsPath": null,
+      "launchMode": null,
+      "signedIn": false,
+      "agentVersion": null,
+      "agentSha256": null,
+      "lastStart": null,
+      "enabled": true,
+      "willLoad": false,
+      "runtimeVersion": null,
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "loaded": {
+      "installed": true,
+      "settingsPath": "C:\\Users\\player\\.runelite\\settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "loaded",
+        "at": "2026-11-08T11:58:02.114Z",
+        "message": null
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": "0.10.0",
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "agentUpdateReady": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "JVM",
+      "signedIn": true,
+      "agentVersion": "0.6.0",
+      "agentSha256": "cc07d73c0239bf6f2a85c91df06b39d1cc06cab71db9ac4915cb4974afc7b6a4",
+      "lastStart": {
+        "code": "loaded",
+        "at": "2026-11-08T11:58:02Z",
+        "message": null
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": "0.10.0",
+      "updateReady": true,
+      "agentUpdateReady": true,
+      "pendingAgentVersion": "0.6.0"
+    },
+    "runtimeUpdateReady": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "loaded",
+        "at": "2026-11-08T11:58:02Z",
+        "message": null
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": "0.11.0",
+      "updateReady": true,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "switchedOff": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "switched-off",
+        "at": "2026-11-08T11:58:02Z",
+        "message": null
+      },
+      "enabled": false,
+      "willLoad": false,
+      "runtimeVersion": "0.10.0",
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "reflectMode": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "REFLECT",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": null,
+      "enabled": true,
+      "willLoad": false,
+      "runtimeVersion": null,
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "signedOutAtLastStart": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "signed-out",
+        "at": "2026-11-08T11:58:02Z",
+        "message": null
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": null,
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "notMemberAtLastStart": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "not-member",
+        "at": "2026-11-08T11:58:02Z",
+        "message": "Microbot for your own RuneLite is not available for your account yet."
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": null,
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    },
+    "notReadyAtLastStart": {
+      "installed": true,
+      "settingsPath": "/home/player/.runelite/settings.json",
+      "launchMode": "AUTO",
+      "signedIn": true,
+      "agentVersion": "0.5.0",
+      "agentSha256": "afe0c7be079d4367356aba1ef1f7133d271775ae0cc965afcba87bcb44a73439",
+      "lastStart": {
+        "code": "not-ready",
+        "at": "2026-11-08T11:58:02Z",
+        "message": null
+      },
+      "enabled": true,
+      "willLoad": true,
+      "runtimeVersion": "0.10.0",
+      "updateReady": false,
+      "agentUpdateReady": false,
+      "pendingAgentVersion": null
+    }
+  }
+}
