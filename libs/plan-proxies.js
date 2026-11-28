@@ -24,7 +24,7 @@ function mergePlanProxies(saved, selected, plan) {
         if (!next.some((existing) => existing.address === entry.address)) next.push(entry);
     };
     for (const entry of saved) {
-        const owned = entry.planId ? byId.get(entry.planId) : byAddress.get(entry.address);
+        const owned = (entry.planId && byId.get(entry.planId)) || byAddress.get(entry.address);
         if (owned) {
             if (selected === entry.address) nextSelected = owned.address;
             push({ name: entry.name || owned.name, address: owned.address, planId: owned.id });
@@ -41,21 +41,25 @@ function mergePlanProxies(saved, selected, plan) {
 }
 
 module.exports = function setupPlanProxies({ ipcMain, log, auth }) {
-    ipcMain.handle('plan-proxies:sync', async (_event, payload) => {
-        const saved = Array.isArray(payload?.proxies) ? payload.proxies : [];
-        const selected = typeof payload?.selected === 'string' ? payload.selected : '';
-        if (!auth?.email()) return mergePlanProxies(saved, selected, []);
-        let plan;
+    ipcMain.handle('plan-proxies:list', async () => {
+        if (!auth?.email()) return { plan: [] };
         try {
             const { data } = await auth.request({ method: 'get', path: ME_PATH, timeout: REQUEST_TIMEOUT_MS });
-            plan = planProxiesOf(data);
+            return { plan: planProxiesOf(data) };
         } catch (error) {
-            if (error?.response?.status === 401) return mergePlanProxies(saved, selected, []);
+            if (error?.response?.status === 401) return { plan: [] };
             log.warn(`Could not load your plan's proxy IPs: ${error?.message || error}`);
-            return { proxies: saved, selected, changed: false };
+            return { plan: null };
         }
-        return mergePlanProxies(saved, selected, plan);
     });
+
+    ipcMain.handle('plan-proxies:merge', (_event, payload) =>
+        mergePlanProxies(
+            Array.isArray(payload?.proxies) ? payload.proxies : [],
+            typeof payload?.selected === 'string' ? payload.selected : '',
+            Array.isArray(payload?.plan) ? payload.plan : []
+        )
+    );
 };
 
 module.exports.mergePlanProxies = mergePlanProxies;

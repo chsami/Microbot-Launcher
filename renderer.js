@@ -2180,16 +2180,17 @@ async function applyAccountProxy(account) {
     const proxyIp = account.proxyIp.trim();
     if (proxyIp === '') return;
     await withProperties(async (properties) => {
-        if (properties['proxyip'] === proxyIp) return;
         const proxies = readSavedProxies(properties);
-        if (!proxies.some((proxy) => proxy.address === proxyIp)) {
-            proxies.push({ name: '', address: proxyIp });
+        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? proxyIp;
+        if (properties['proxyip'] === address) return;
+        if (!proxies.some((proxy) => proxy.address === address)) {
+            proxies.push({ name: '', address });
         }
         properties[PROXIES_KEY] = proxies;
-        properties['proxyip'] = proxyIp;
+        properties['proxyip'] = address;
         await window.electron.writeProperties(properties);
-        renderProxySelect(proxies, proxyIp);
-        renderProxyList(proxies, proxyIp);
+        renderProxySelect(proxies, address);
+        renderProxyList(proxies, address);
     });
 }
 
@@ -2905,13 +2906,26 @@ function readSavedProxies(properties) {
     return proxies;
 }
 
+function rotatedPlanAddress(proxies, address) {
+    const old = parseProxyEndpoint(address);
+    if (!old) return null;
+    const match = proxies.find((proxy) => {
+        if (!proxy.planId) return false;
+        const endpoint = parseProxyEndpoint(proxy.address);
+        return endpoint && endpoint.host === old.host && endpoint.port === old.port;
+    });
+    return match ? match.address : null;
+}
+
 async function syncPlanProxies() {
-    if (!window.electron?.syncPlanProxies) return;
+    if (!window.electron?.planProxies) return;
     try {
+        const { plan } = await window.electron.planProxies.list();
+        if (!Array.isArray(plan)) return;
         await withProperties(async (properties) => {
             const proxies = readSavedProxies(properties);
             const selected = typeof properties['proxyip'] === 'string' ? properties['proxyip'].trim() : '';
-            const result = await window.electron.syncPlanProxies({ proxies, selected });
+            const result = await window.electron.planProxies.merge({ proxies, selected, plan });
             if (!result?.changed || !Array.isArray(result.proxies)) return;
             properties[PROXIES_KEY] = result.proxies;
             properties['proxyip'] = typeof result.selected === 'string' ? result.selected : selected;
@@ -2929,6 +2943,8 @@ function saveProxies(update, { renderList = true } = {}) {
         const proxies = readSavedProxies(properties);
         const selected = typeof properties['proxyip'] === 'string' ? properties['proxyip'].trim() : '';
         const next = update({ proxies, selected });
+        const listed = (address) => address === '' || next.proxies.some((proxy) => proxy.address === address);
+        next.selected = listed(next.selected) ? next.selected : listed(selected) ? selected : '';
         properties[PROXIES_KEY] = next.proxies;
         properties['proxyip'] = next.selected;
         await window.electron.writeProperties(properties);
