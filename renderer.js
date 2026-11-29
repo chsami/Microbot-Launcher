@@ -510,6 +510,7 @@ async function refreshAuthStatus() {
     updateSessionEmail(status?.authenticated ? status?.user?.email || '' : '');
     await ensureLauncherInitialized();
     updateEmbeddedPage();
+    await syncPlanProxies();
 }
 
 async function ensureLauncherInitialized() {
@@ -1785,6 +1786,7 @@ function startUpdateChecks() {
         const properties = await window.electron.readProperties();
         await checkForClientUpdate(properties);
         await refreshNightlyInfo(true);
+        await syncPlanProxies();
     }, 5 * 60 * 1000); // 5 minutes
 }
 
@@ -2208,16 +2210,17 @@ async function applyAccountProxy(account) {
     const proxyIp = account.proxyIp.trim();
     if (proxyIp === '') return;
     await withProperties(async (properties) => {
-        if (properties['proxyip'] === proxyIp) return;
         const proxies = readSavedProxies(properties);
-        if (!proxies.some((proxy) => proxy.address === proxyIp)) {
-            proxies.push({ name: '', address: proxyIp });
+        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? proxyIp;
+        if (properties['proxyip'] === address) return;
+        if (!proxies.some((proxy) => proxy.address === address)) {
+            proxies.push({ name: '', address });
         }
         properties[PROXIES_KEY] = proxies;
-        properties['proxyip'] = proxyIp;
+        properties['proxyip'] = address;
         await window.electron.writeProperties(properties);
-        renderProxySelect(proxies, proxyIp);
-        renderProxyList(proxies, proxyIp);
+        renderProxySelect(proxies, address);
+        renderProxyList(proxies, address);
     });
 }
 
@@ -2943,9 +2946,43 @@ function readSavedProxies(properties) {
     for (const entry of saved) {
         const address = typeof entry?.address === 'string' ? entry.address.trim() : '';
         if (address === '' || proxies.some((proxy) => proxy.address === address)) continue;
-        proxies.push({ name: typeof entry.name === 'string' ? entry.name.trim() : '', address });
+        const proxy = { name: typeof entry.name === 'string' ? entry.name.trim() : '', address };
+        if (typeof entry.planId === 'string' && entry.planId) proxy.planId = entry.planId;
+        proxies.push(proxy);
     }
     return proxies;
+}
+
+function rotatedPlanAddress(proxies, address) {
+    const old = parseProxyEndpoint(address);
+    if (!old) return null;
+    const match = proxies.find((proxy) => {
+        if (!proxy.planId) return false;
+        const endpoint = parseProxyEndpoint(proxy.address);
+        return endpoint && endpoint.host === old.host && endpoint.port === old.port;
+    });
+    return match ? match.address : null;
+}
+
+async function syncPlanProxies() {
+    if (!window.electron?.planProxies) return;
+    try {
+        const { plan } = await window.electron.planProxies.list();
+        if (!Array.isArray(plan)) return;
+        await withProperties(async (properties) => {
+            const proxies = readSavedProxies(properties);
+            const selected = typeof properties['proxyip'] === 'string' ? properties['proxyip'].trim() : '';
+            const result = await window.electron.planProxies.merge({ proxies, selected, plan });
+            if (!result?.changed || !Array.isArray(result.proxies)) return;
+            properties[PROXIES_KEY] = result.proxies;
+            properties['proxyip'] = typeof result.selected === 'string' ? result.selected : selected;
+            await window.electron.writeProperties(properties);
+            renderProxySelect(result.proxies, properties['proxyip']);
+            renderProxyList(result.proxies, properties['proxyip']);
+        });
+    } catch (error) {
+        console.warn('Could not sync plan proxy IPs', error);
+    }
 }
 
 function saveProxies(update, { renderList = true } = {}) {
@@ -2953,6 +2990,8 @@ function saveProxies(update, { renderList = true } = {}) {
         const proxies = readSavedProxies(properties);
         const selected = typeof properties['proxyip'] === 'string' ? properties['proxyip'].trim() : '';
         const next = update({ proxies, selected });
+        const listed = (address) => address === '' || next.proxies.some((proxy) => proxy.address === address);
+        next.selected = listed(next.selected) ? next.selected : listed(selected) ? selected : '';
         properties[PROXIES_KEY] = next.proxies;
         properties['proxyip'] = next.selected;
         await window.electron.writeProperties(properties);
@@ -3010,7 +3049,10 @@ function renderProxyList(proxies, selected) {
         nameInput.setAttribute('aria-label', `Name for ${proxyLocation(proxy)}`);
         const location = document.createElement('span');
         location.className = endpoint ? 'proxy-row-location' : 'proxy-row-location invalid';
-        location.textContent = endpoint?.hasLogin ? `${proxyLocation(proxy)} · with login` : proxyLocation(proxy);
+        const loginNote = endpoint?.hasLogin ? ' · with login' : '';
+        location.textContent = proxy.planId
+            ? `${proxyLocation(proxy)} · from your Microbot plan`
+            : `${proxyLocation(proxy)}${loginNote}`;
         details.append(nameInput, location);
 
         const useButton = document.createElement('button');
@@ -3053,6 +3095,10 @@ function renderProxyList(proxies, selected) {
             if (event.key === 'Enter') nameInput.dispatchEvent(new Event('change'));
         });
 
+        if (proxy.planId) {
+            removeButton.disabled = true;
+            removeButton.title = 'Included in your Microbot plan. It goes away when it is no longer assigned to you.';
+        }
         row.append(details, useButton, removeButton);
         list.appendChild(row);
     });
@@ -3112,6 +3158,7 @@ function setupProxyManager() {
     };
 
     openButton.addEventListener('click', async () => {
+        await syncPlanProxies();
         await withProperties((properties) =>
             renderProxyList(readSavedProxies(properties), document.getElementById('proxy-ip')?.value || '')
         );

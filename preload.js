@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('electron', {
     nightlyStatus: (checkRemote) => ipcRenderer.invoke('nightly-status', checkRemote),
     readProperties: () => ipcRenderer.invoke('read-properties'),
     writeProperties: (data) => ipcRenderer.invoke('write-properties', data),
+    planProxies: {
+        list: () => ipcRenderer.invoke('plan-proxies:list'),
+        merge: (payload) => ipcRenderer.invoke('plan-proxies:merge', payload)
+    },
     fetchLauncherVersion: () => ipcRenderer.invoke('fetch-launcher-version'), //jagex launcher
     fetchClientVersion: () => ipcRenderer.invoke('fetch-client-version'),
     openLauncher: () => ipcRenderer.invoke('open-launcher'),
