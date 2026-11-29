@@ -2,6 +2,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
 const setupRuneliteCharacters = require('./runelite-characters.js');
+const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -45,6 +46,9 @@ const MESSAGES = {
     removed: 'Microbot was removed from RuneLite.',
     starting: 'RuneLite is starting. Microbot will be in the sidebar.',
     startingAs: (name) => `RuneLite is starting as ${name}. Microbot will be in the sidebar.`,
+    through: (text, proxy) => `${text.replace(/\. Microbot will be in the sidebar\.$/, '')} through ${proxy}. Microbot will be in the sidebar.`,
+    proxyInvalid: "That proxy can't be used. Only SOCKS5 proxies work in RuneLite; pick another one or No proxy.",
+    proxyNotSaved: "The proxy couldn't be handed to RuneLite, so RuneLite was not started. Check that the .microbot folder in your home folder is writable, then try again.",
     checking: (name) => `Checking ${name}'s Jagex login...`,
     waiting: 'Waiting for the previous client to finish starting...',
     notFound: "RuneLite wasn't found on this PC. Press Find RuneLite… to choose it.",
@@ -68,6 +72,7 @@ module.exports = function setupRuneliteLoader(deps) {
 
     let operation = null;
     let progressText = '';
+    let proxyReady = false;
 
     const sendProgress = (text) => {
         progressText = text;
@@ -477,6 +482,12 @@ module.exports = function setupRuneliteLoader(deps) {
     };
 
     const cardFor = (access, status) => {
+        const card = cardState(access, status);
+        proxyReady = (card.state === 'added' || card.state === 'switched-off') && agentSupportsProxy(access.agent.version);
+        return proxyReady ? { ...card, proxies: true } : card;
+    };
+
+    const cardState = (access, status) => {
         const version = access.agent.version;
         if (!status?.installed) return { visible: true, state: 'not-added', version };
         if (status.agentSha256 !== access.agent.sha256) return { visible: true, state: 'update', reason: 'new-version', version };
@@ -596,7 +607,22 @@ module.exports = function setupRuneliteLoader(deps) {
         return promise;
     };
 
+    const handOverProxy = () => {
+        const address = proxyReady ? characters.proxyAddress() : '';
+        try {
+            const written = writeLaunchProxy({ fs, microbotDir, address });
+            if (!written.ok) return { ok: false, error: MESSAGES.proxyInvalid };
+            if (written.proxy) log.info(`RuneLite starts through the proxy ${written.proxy}.`);
+            return { ok: true, proxy: written.proxy };
+        } catch (error) {
+            log.warn(`Could not hand the proxy to RuneLite: ${error?.code || error?.message || error}`);
+            return { ok: false, error: address ? MESSAGES.proxyNotSaved : MESSAGES.launchFailed };
+        }
+    };
+
     const startRuneLite = async (spec, name = null) => {
+        const handed = handOverProxy();
+        if (!handed.ok) return { ok: false, error: handed.error };
         const result = await launch({
             spawn,
             spec,
@@ -608,7 +634,13 @@ module.exports = function setupRuneliteLoader(deps) {
         });
         if (result.ok) {
             log.info(`Started RuneLite (${spec.source}).`);
-            return { ok: true, message: name ? MESSAGES.startingAs(name) : MESSAGES.starting };
+            const message = name ? MESSAGES.startingAs(name) : MESSAGES.starting;
+            return { ok: true, message: handed.proxy ? MESSAGES.through(message, handed.proxy) : message };
+        }
+        if (handed.proxy) {
+            try {
+                writeLaunchProxy({ fs, microbotDir, address: '' });
+            } catch (_) {}
         }
         const code = typeof result.error?.code === 'string' && /^[A-Z0-9_]{2,32}$/.test(result.error.code) ? result.error.code : 'unknown';
         log.warn(`Could not start RuneLite (${spec.source}): error code ${code}.`);
@@ -685,6 +717,7 @@ module.exports = function setupRuneliteLoader(deps) {
     ipcMain.handle('runelite-loader:remove', () => remove());
     ipcMain.handle('runelite-loader:characters', () => characters.list());
     ipcMain.handle('runelite-loader:set-character', (_event, accountId) => characters.choose(accountId));
+    ipcMain.handle('runelite-loader:set-proxy', (_event, proxyId) => characters.chooseProxy(proxyId));
     ipcMain.handle('runelite-loader:login', (_event, accountId) => characters.login(accountId));
 
     const javaForTools = () => findJava({ install: true });

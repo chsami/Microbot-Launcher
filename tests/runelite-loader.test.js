@@ -213,7 +213,7 @@ describe('runelite-loader', () => {
             fs.writeFileSync(agentJar, JAR);
             const { ipcMain } = setup();
 
-            expect(await ipcMain.invoke('runelite-loader:state')).toEqual({ visible: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client' });
+            expect(await ipcMain.invoke('runelite-loader:state')).toEqual({ visible: true, proxies: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client' });
             expect(runsOf('--status')).toHaveLength(1);
             expect(runsOf('--status')[0].args).toEqual(['-jar', agentJar, '--status', '--json']);
         });
@@ -276,7 +276,7 @@ describe('runelite-loader', () => {
 
             const result = await loader.install();
 
-            expect(result).toEqual({ visible: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client', message: 'Microbot was added to RuneLite.' });
+            expect(result).toEqual({ visible: true, proxies: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client', message: 'Microbot was added to RuneLite.' });
             const target = path.join(downloadsDir, 'agent-1.0.0.jar');
             expect(fs.readFileSync(target)).toEqual(JAR);
             expect(fs.readdirSync(downloadsDir)).toEqual(['agent-1.0.0.jar']);
@@ -599,14 +599,14 @@ describe('runelite-loader', () => {
             installAgentJar();
             statusWith({ willLoad: true, lastStart: lastStart('not-ready') });
 
-            expect(await setup().loader.state()).toEqual({ visible: true, state: 'added', note: 'not-ready', opener: 'find', version: '1.0.0', mode: 'client' });
+            expect(await setup().loader.state()).toEqual({ visible: true, proxies: true, state: 'added', note: 'not-ready', opener: 'find', version: '1.0.0', mode: 'client' });
         });
 
         test.each(['loaded', 'not-member', 'safe-mode', 'offline', 'error', 'something-new'])('a last start of %s reads as added', async (code) => {
             installAgentJar();
             statusWith({ willLoad: true, lastStart: lastStart(code, 'whatever') });
 
-            expect(await setup().loader.state()).toEqual({ visible: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client' });
+            expect(await setup().loader.state()).toEqual({ visible: true, proxies: true, state: 'added', opener: 'find', version: '1.0.0', mode: 'client' });
         });
 
         test('no last start yet reads as added', async () => {
@@ -799,6 +799,31 @@ describe('runelite-loader', () => {
             expect(alerts.tokenForLoader).not.toHaveBeenCalled();
         });
 
+        test('a proxy chosen on the card is handed to RuneLite once, with its login, and never on the command line', async () => {
+            fs.mkdirSync(path.dirname(agentJar), { recursive: true });
+            fs.writeFileSync(agentJar, JAR);
+            fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
+            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: null }));
+            const { launchSpawn } = launchable();
+            const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+            const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+
+            expect(await loader.state()).toMatchObject({ state: 'added', proxies: true });
+            const list = await ipcMain.invoke('runelite-loader:characters');
+            expect(JSON.stringify(list)).not.toContain('s3cret');
+            expect(list.proxies).toEqual([{ id: expect.any(String), label: 'Home (203.0.113.7:1080)' }]);
+            expect((await ipcMain.invoke('runelite-loader:set-proxy', list.proxies[0].id)).proxy).toBe(list.proxies[0].id);
+
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot will be in the sidebar.' });
+            const file = path.join(dir, 'loader', 'launch-proxy.json');
+            expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ host: '203.0.113.7', port: 1080, username: 'ana', password: 's3cret' });
+            expect(JSON.stringify(launchSpawn.mock.calls)).not.toContain('s3cret');
+
+            expect((await ipcMain.invoke('runelite-loader:set-proxy', '')).proxy).toBe('');
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+            expect(fs.existsSync(file)).toBe(false);
+        });
+
         test('double clicks start RuneLite once', async () => {
             const { launchSpawn } = launchable();
             const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
@@ -900,7 +925,7 @@ describe('runelite-loader', () => {
             installed({ enabled: false, lastStart: { code: 'switched-off', at: '2026-11-08T07:00:00Z', message: null } });
             const { loader } = setup({ finder: { find: () => appImageSpec(dir), fromPath: () => null } });
 
-            expect(await loader.state()).toEqual({ visible: true, state: 'switched-off', opener: 'open', starts: startsLabel, version: '1.0.0', mode: 'client' });
+            expect(await loader.state()).toEqual({ visible: true, proxies: true, state: 'switched-off', opener: 'open', starts: startsLabel, version: '1.0.0', mode: 'client' });
         });
 
         test('a missing enabled reads as on', async () => {
