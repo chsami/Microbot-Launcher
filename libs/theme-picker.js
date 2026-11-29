@@ -227,19 +227,22 @@
     };
 
     let listing = 0;
-    const refresh = () => {
+    // `only` (the picked theme's id) reads that one file and leaves the list alone: the Themes window is closed
+    const refresh = (only) => {
         const asked = ++listing;
-        return Promise.resolve(themes()?.list())
+        return Promise.resolve(themes()?.list(only))
             .then((list) => {
                 if (asked !== listing || !Array.isArray(list)) return;
-                entries = list;
-                const focused = [...controls].find(([, node]) => node === document.activeElement)?.[0];
-                controls.clear();
-                const first = newCard();
-                $('theme-custom-list')?.replaceChildren(first, ...list.map((e) => (e.theme ? custom(e) : broken(e))));
-                if (focused) (controls.get(focused) || first).focus();
-                const empty = $('theme-empty');
-                if (empty) empty.hidden = list.length > 0;
+                if (!only) {
+                    entries = list;
+                    const focused = [...controls].find(([, node]) => node === document.activeElement)?.[0];
+                    controls.clear();
+                    const first = newCard();
+                    $('theme-custom-list')?.replaceChildren(first, ...list.map((e) => (e.theme ? custom(e) : broken(e))));
+                    if (focused) (controls.get(focused) || first).focus();
+                    const empty = $('theme-empty');
+                    if (empty) empty.hidden = list.length > 0;
+                }
                 // the picked file may have been edited by hand: save its fresh colours so the client gets them too
                 const picked = desired.theme === 'custom' && list.find((e) => e.id === desired.id && e.theme);
                 const fresh = picked && window.CustomTheme.selection(picked.id, picked.theme);
@@ -269,8 +272,11 @@
                 }
             })
             .catch(() => {}) // keep the current look if the read fails
-            // the list only shows in the Themes window; with it closed it matters only to pick up hand edits to the picked file
-            .then(() => (desired.theme === 'custom' || !modal()?.classList.contains('auth-hidden') ? refresh() : undefined));
+            // the list only shows in the Themes window; with it closed only the picked file is read, to pick up hand edits to it
+            .then(() => {
+                if (!modal()?.classList.contains('auth-hidden')) return refresh();
+                return desired.theme === 'custom' ? refresh(desired.id) : undefined;
+            });
     };
     sync();
     window.addEventListener('focus', sync);

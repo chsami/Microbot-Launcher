@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('electron', {
         write: (value) => ipcRenderer.invoke('theme:write', value)
     },
     themes: {
-        list: () => ipcRenderer.invoke('themes:list'),
+        list: (only) => ipcRenderer.invoke('themes:list', only),
         save: (theme, id) => ipcRenderer.invoke('themes:save', theme, id),
         remove: (id) => ipcRenderer.invoke('themes:delete', id),
         images: () => ipcRenderer.invoke('themes:images'),

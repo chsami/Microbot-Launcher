@@ -302,6 +302,26 @@ describe('theme picker', () => {
         expect(calls).toBe(0);
     });
 
+    test('a focus with the window closed and a custom theme picked reads only that theme and leaves the list alone', async () => {
+        const p = load({ themes: [midnight] });
+        await flush();
+        p.reads[0](CustomTheme.selection('midnight', midnight.theme));
+        await flush();
+        await flush();
+        const list = p.window.electron.themes.list;
+        const asked = [];
+        p.window.electron.themes.list = (...a) => (asked.push(a), list(...a));
+        p.modal.classList.add('auth-hidden');
+        const shown = p.rows();
+        p.focus();
+        await flush();
+        p.reads[1](CustomTheme.selection('midnight', midnight.theme));
+        await flush();
+        await flush();
+        expect(asked).toEqual([['midnight']]);
+        expect(p.rows()).toBe(shown);
+    });
+
     test('opening focuses the dialog heading, not a card, and Escape closes', async () => {
         const p = load();
         await flush();

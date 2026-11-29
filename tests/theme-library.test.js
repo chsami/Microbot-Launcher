@@ -55,6 +55,15 @@ describe('theme-library', () => {
         });
     });
 
+    test('with a theme id, reads only that file', () => {
+        fs.writeFileSync(path.join(dir, 'midnight.json'), JSON.stringify(theme('Midnight')));
+        fs.writeFileSync(path.join(dir, 'other.json'), JSON.stringify(theme('Other')));
+        expect(library.list(home, 'midnight').map((e) => e.id)).toEqual(['midnight']);
+        expect(library.list(home, 'gone')).toEqual([]);
+        // not a theme id: the whole list, never a path outside the folder
+        expect(library.list(home, '../midnight')).toHaveLength(2);
+    });
+
     test('lists at most 200 files', () => {
         for (let i = 0; i < 205; i++) fs.writeFileSync(path.join(dir, 't' + String(i).padStart(3, '0') + '.json'), '{}');
         expect(library.list(home)).toHaveLength(200);

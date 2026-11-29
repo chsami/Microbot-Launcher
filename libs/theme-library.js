@@ -71,10 +71,12 @@ function readDir(dir) {
     }
 }
 
-function list(home) {
+// `only` (a theme id) reads that one file: a window focus with Themes closed needs just the picked theme
+function list(home, only) {
     const dir = themesDir(home);
     const entries = [];
-    for (const name of readDir(dir).filter((n) => n.endsWith('.json')).slice(0, MAX_FILES)) {
+    const names = typeof only === 'string' && ID.test(only) ? [only + '.json'] : readDir(dir).filter((n) => n.endsWith('.json')).slice(0, MAX_FILES);
+    for (const name of names) {
         if (!stat(path.join(dir, name))) continue;
         const id = name.slice(0, -'.json'.length);
         if (!ID.test(id)) {
@@ -323,7 +325,7 @@ function register(ipcMain, shell, log, dialog, page = path.join(__dirname, '..',
         }
     };
     const channels = {
-        'themes:list': () => list(),
+        'themes:list': (only) => list(undefined, only),
         'themes:save': (theme, id) => save(theme, id),
         'themes:delete': (id) => remove(id),
         'themes:images': () => images(),

@@ -36,7 +36,7 @@ A warning does not stop you saving. But if text is far too hard to read, the edi
 To send a theme:
 
 1. Open **Themes**.
-2. Press **Copy code** next to your theme. The button says "Copied".
+2. Next to your theme, press the **Copy code** icon (two overlapping squares). The icons have no text: hover one to see its name. "Copied" shows beside them.
 3. Paste the code into Discord or a message.
 
 To use a theme someone sent you:
@@ -47,7 +47,7 @@ To use a theme someone sent you:
 4. Press **Save as new theme**. If you already have a theme with that name, the new one is called "Name (2)". The window says "Saved as Name. Press Done, then pick it in Your themes to use it."
 5. Pick it in the Themes window.
 
-You can also press **Save as file** next to a theme and send the file.
+You can also press the **Save as file** icon (a down arrow) next to a theme and send the file.
 
 Very long codes and big files are refused. The limits are:
 
@@ -69,11 +69,11 @@ Codes never carry images. When you copy the code of a theme with an image, the l
 In the editor, open **Advanced**.
 
 - **Client colours** and **Launcher colours**: every colour, one by one. **Reset** puts one back to follow the basics.
-- **Client: corner rounding**: 0 to 12. Shows "Off" at 0.
-- **Client: round scrollbars**: on or off.
-- **Client: scrollbar width**: 4 to 17. Shows "Default" until you change it.
-- **Background image**: choose a picture for the launcher background, or **None**. Put .png, .jpg, .jpeg or .webp files in your themes folder first. Each image can be up to 5 MB, 8192 pixels wide or tall, and 40 million pixels in all.
-- **Image strength**: 0 to 60 %. Higher shows more of the picture.
+- **Corner rounding**, under **Client shape**: 0 to 12. Shows "Off" at 0.
+- **Round scrollbars**, under **Client shape**: on or off.
+- **Scrollbar width**, under **Client shape**: 4 to 17. Shows "Default" until you change it.
+- **Image**, under **Launcher background**: choose a picture for the launcher background, or **None**. Put .png, .jpg, .jpeg or .webp files in your themes folder first. Each image can be up to 5 MB, 8192 pixels wide or tall, and 40 million pixels in all.
+- **Strength**, under **Launcher background**: 0 to 60 %. Higher shows more of the picture.
 
 Hover a colour name to see its key in the file.
 
@@ -175,4 +175,4 @@ Rules:
 - **"Your theme file is gone; pick another theme."** The file was moved or deleted. Pick another theme.
 - **The client did not change.** Restart the client. It reads the theme when it starts. Older client versions show Classic.
 - **My background image does not show.** Check that it is in the themes folder, ends in .png, .jpg, .jpeg or .webp, is 5 MB or smaller, is at most 8192 pixels wide or tall, and has at most 40 million pixels in all.
-- **Back to normal.** Open **Themes** and pick **Gold**. Gold is the launcher's own look. If the launcher will not open the Themes window at all, close the launcher and delete `theme.json` in the .microbot folder (one level above `themes`). Your theme files in `themes` are not touched.
+- **I want the look from before I picked a theme.** Open **Themes** and pick **Gold** for the launcher's own look. The client then uses the Gold theme too; pick **Classic RuneLite** if you want the stock client look instead. If the launcher will not open the Themes window at all, close the launcher and delete `theme.json` in the .microbot folder (one level above `themes`). Your theme files in `themes` are not touched.
