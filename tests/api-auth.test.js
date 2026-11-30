@@ -67,6 +67,21 @@ describe('api-auth', () => {
         expect(stored).toEqual({ email: 'player@example.com', accessToken: 'access', refreshToken: 'refresh' });
     });
 
+    test('admin is read from the role in the sign-in token', async () => {
+        const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+        const ipcMain = new FakeIpcMain();
+        const auth = setupApiAuth({ ipcMain, log, axios, fs, safeStorage, sessionFile, baseUrl: 'https://api.test/' });
+        expect(auth.isAdmin()).toBe(false);
+        for (const [claims, admin] of [[{ role: 'Admin' }, true], [{ role: ['User', 'Admin'] }, true], [{ role: 'User' }, false], [{}, false]]) {
+            axios.post.mockResolvedValueOnce({ data: { token: jwt(claims), refreshToken: 'refresh' } });
+            await ipcMain.invoke('auth:signin', { email: 'a@b.co', password: 'secret123' });
+            expect(auth.isAdmin()).toBe(admin);
+        }
+        axios.post.mockResolvedValueOnce({ data: { token: 'not-a-jwt', refreshToken: 'refresh' } });
+        await ipcMain.invoke('auth:signin', { email: 'a@b.co', password: 'secret123' });
+        expect(auth.isAdmin()).toBe(false);
+    });
+
     test('sign in maps wrong password, unverified email and rate limiting', async () => {
         const ipcMain = setup();
 

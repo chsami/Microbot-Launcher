@@ -1,10 +1,12 @@
 const path = require('path');
 const { orderAccounts } = require('./accounts-loader.js');
-const { parseProxyEndpoint } = require('./proxy-choices.js');
+const setupProxyChoices = require('./proxy-choices.js');
+const { parseProxyEndpoint } = setupProxyChoices;
 const { refreshSession, peekSession, sessionExpired } = require('./jagex-session.js');
 const credentials = require('./overwrite-credential-properties.js');
 
 const CHARACTER_KEY = 'runeliteCharacter';
+const PROXY_KEY = 'runeliteProxy';
 const SESSION_TIMEOUT_MS = 20000;
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -18,6 +20,8 @@ const MESSAGES = {
     notSaved: (name) => `${name}'s login could not be saved for RuneLite. Check that the .runelite folder in your home folder is writable, then try again.`,
     unknown: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
     notChosen: "Couldn't save which character to log in as. Pick it again.",
+    proxyNotSaved: "Couldn't save the proxy choice. Pick it again.",
+    unknownProxy: 'That proxy is no longer saved in the launcher. Pick another one.',
     settings: "The launcher settings file (launcher-settings.json) can't be read, so the launcher doesn't know which character to log in as. Fix or delete that file in the .microbot folder, then try again.",
     loginOpen: 'A Jagex login is already open in your browser.',
     notIncluded: (name) => `That login didn't include ${name}. Log in to the Jagex account that has ${name}.`,
@@ -104,13 +108,33 @@ module.exports = function setupRuneliteCharacters(deps) {
         }
     };
 
-    const proxiesSaved = () => {
-        let properties = {};
+    const readProperties = () => {
         try {
-            if (fs.existsSync(propertiesFile)) properties = JSON.parse(fs.readFileSync(propertiesFile, 'utf8')) || {};
+            return (fs.existsSync(propertiesFile) && JSON.parse(fs.readFileSync(propertiesFile, 'utf8'))) || {};
         } catch (error) {
-            properties = {};
+            return {};
         }
+    };
+
+    const proxyChoices = setupProxyChoices({ fs, path, microbotDir });
+
+    const savedProxies = () => proxyChoices.savedProxies(readProperties(), rawAccounts());
+
+    const chosenAddress = (settings, accounts) => {
+        const chosen = settings[PROXY_KEY];
+        if (typeof chosen === 'string') return chosen.trim();
+        const saved = settings[CHARACTER_KEY];
+        const account = typeof saved === 'string' ? find(accounts, saved) : null;
+        return account && typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+    };
+
+    const proxyAddress = () => {
+        const address = chosenAddress(readSettings() || {}, readAccounts());
+        return address && parseProxyEndpoint(address) ? address : '';
+    };
+
+    const proxiesSaved = () => {
+        const properties = readProperties();
         const addresses = [
             ...(Array.isArray(properties.proxies) ? properties.proxies.map((entry) => entry?.address) : []),
             properties.proxyip,
@@ -134,8 +158,28 @@ module.exports = function setupRuneliteCharacters(deps) {
             chosen: picked ? (known ? saved : null) : fileCharacter(accounts),
             picked,
             missing: typeof saved === 'string' && !known ? saved : null,
-            proxiesSaved: proxiesSaved()
+            proxiesSaved: proxiesSaved(),
+            ...proxyList(settings, accounts)
         };
+    };
+
+    const proxyList = (settings, accounts) => {
+        const proxies = savedProxies();
+        const address = chosenAddress(settings, accounts);
+        const match = proxies.find((proxy) => proxy.address === address);
+        return { proxies: proxies.map((proxy) => ({ id: proxy.id, label: proxy.label })), proxy: match ? match.id : '' };
+    };
+
+    const chooseProxy = (id) => {
+        const proxy = typeof id === 'string' && id ? savedProxies().find((entry) => entry.id === id) : null;
+        if (id && !proxy) return { ...list(), error: MESSAGES.unknownProxy };
+        try {
+            if (!writeSetting(PROXY_KEY, proxy ? proxy.address : '')) return { ...list(), error: MESSAGES.proxyNotSaved };
+        } catch (error) {
+            log.warn(`Could not save the RuneLite proxy: ${error?.message || error}`);
+            return { ...list(), error: MESSAGES.proxyNotSaved };
+        }
+        return list();
     };
 
     const choose = (accountId) => {
@@ -143,6 +187,7 @@ module.exports = function setupRuneliteCharacters(deps) {
         if (id && !find(readAccounts(), id)) return { ...list(), error: MESSAGES.unknown };
         try {
             if (!writeSetting(CHARACTER_KEY, id)) return { ...list(), error: MESSAGES.notChosen };
+            if ((readSettings() || {})[PROXY_KEY] !== undefined) writeSetting(PROXY_KEY, null);
         } catch (error) {
             log.warn(`Could not save the RuneLite character: ${error?.message || error}`);
             return { ...list(), error: MESSAGES.notChosen };
@@ -242,9 +287,10 @@ module.exports = function setupRuneliteCharacters(deps) {
         return target && !renewed ? { ...result, error: MESSAGES.notIncluded(String(target.displayName)) } : result;
     };
 
-    return { list, choose, prepare, login };
+    return { list, choose, chooseProxy, proxyAddress, prepare, login };
 };
 
 module.exports.CHARACTER_KEY = CHARACTER_KEY;
+module.exports.PROXY_KEY = PROXY_KEY;
 module.exports.MESSAGES = MESSAGES;
 module.exports.proxyHost = proxyHost;

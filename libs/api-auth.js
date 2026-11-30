@@ -321,6 +321,10 @@ module.exports = function setupApiAuth(deps) {
             restore();
             return session?.email || null;
         },
+        isAdmin: () => {
+            restore();
+            return rolesOf(session?.accessToken).includes('Admin');
+        },
         request,
         onChange: (listener) => listeners.add(listener),
         dashboardTokens,
@@ -328,6 +332,16 @@ module.exports = function setupApiAuth(deps) {
         dashboardSignedOut
     };
 };
+
+function rolesOf(token) {
+    try {
+        const claims = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8'));
+        const role = claims.role ?? claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+        return [].concat(role ?? []).filter((value) => typeof value === 'string');
+    } catch (error) {
+        return [];
+    }
+}
 
 function signedOutError() {
     return Object.assign(new Error('Not signed in'), { response: { status: 401 } });

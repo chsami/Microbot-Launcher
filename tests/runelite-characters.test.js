@@ -166,6 +166,21 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(readSettings()).toHaveProperty('runeliteCharacter', null);
         });
 
+        test('the RuneLite proxy follows the chosen character until another is picked, and picking a character follows it again', async () => {
+            const { ipcMain } = setupLoader();
+            const followed = await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            const own = followed.proxies.find((proxy) => proxy.label === '203.0.113.7:1080');
+            expect(own).toBeTruthy();
+            expect(followed.proxy).toBe(own.id);
+            expect(JSON.stringify(followed)).not.toContain('secretpass');
+
+            expect((await ipcMain.invoke('runelite-loader:set-proxy', '')).proxy).toBe('');
+            expect(readSettings()).toHaveProperty('runeliteProxy', '');
+            expect((await ipcMain.invoke('runelite-loader:set-character', 'char-old')).proxy).toBe('');
+            expect((await ipcMain.invoke('runelite-loader:set-character', 'char-new')).proxy).toBe(own.id);
+            expect((await ipcMain.invoke('runelite-loader:set-proxy', 'no-such-id')).error).toBe(MESSAGES.unknownProxy);
+        });
+
         test('an unknown character is refused and not saved', async () => {
             const result = await setupLoader().ipcMain.invoke('runelite-loader:set-character', 'char-gone');
 
