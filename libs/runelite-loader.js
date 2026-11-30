@@ -483,7 +483,7 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const cardFor = (access, status) => {
         const card = cardState(access, status);
-        proxyReady = (card.state === 'added' || card.state === 'switched-off') && agentSupportsProxy(access.agent.version);
+        proxyReady = (card.state === 'added' || card.state === 'switched-off') && agentSupportsProxy(access.agent.version) && Boolean(auth?.isAdmin?.());
         return proxyReady ? { ...card, proxies: true } : card;
     };
 
