@@ -22,6 +22,26 @@ describe('christmas snow: settling', () => {
         expect(Math.max(...s.h)).toBe(0);
     });
 
+    test('stacked surfaces each catch snow, not only the top one', () => {
+        // two rows of cards over the same columns, like the plugin grid on the landing page
+        const sim = christmasSnow({ headless: true, width: 200, height: 400, count: 150, random: seeded(5) });
+        const upper = sim.setSurface('row1', 20, 120, 160);
+        const lower = sim.setSurface('row2', 20, 260, 160);
+        run(sim, 30);
+        expect(Math.max(...upper.h)).toBeGreaterThan(2);
+        expect(Math.max(...lower.h)).toBeGreaterThan(2);
+    });
+
+    test('a gift dropped between two stacked surfaces lands on the lower one', () => {
+        const sim = christmasSnow({ headless: true, width: 200, height: 400, count: 0, random: seeded(3) });
+        sim.setSurface('row1', 20, 120, 160);
+        sim.setSurface('row2', 20, 260, 160);
+        sim.drop(sim.CRACKER, 100, 150, 30);
+        run(sim, 5);
+        expect(sim.world.gifts[0].rest).toBeGreaterThan(0);
+        expect(sim.world.gifts[0].y).toBeGreaterThan(200);
+    });
+
     test('a resize keeps the pile instead of clearing it', () => {
         const sim = christmasSnow({ headless: true, random: seeded() });
         const s = sim.setSurface('button', 0, 100, 100);

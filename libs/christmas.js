@@ -30,8 +30,14 @@
 
     const isMicrobotSite = (url) => typeof url === 'string' && url.startsWith('https://www.themicrobot.com');
 
+    // the last embedded page decorated, so the daily check can start or stop it while the launcher stays open
+    const shown = { webview: null, cssKey: null, on: false };
+
     // The embedded website: called at each dom-ready, since a navigation drops what was injected.
     function decorateWebview(webview, now = new Date()) {
+        shown.webview = webview;
+        shown.on = false;
+        shown.cssKey = null;
         if (!isChristmasSeason(now)) return Promise.resolve(false);
         const site = isMicrobotSite(webview.getURL());
         // the site itself always reports reduced motion (main.js forces it), so it gets the user's real setting from here
@@ -43,15 +49,36 @@
             site ? webview.insertCSS(SITE_CSS) : Promise.resolve(),
             webview.executeJavaScript(script),
         ])
-            .then(() => true)
+            .then(([cssKey]) => {
+                if (shown.webview === webview) Object.assign(shown, { on: true, cssKey: cssKey || null });
+                return true;
+            })
             .catch((err) => {
                 console.error('Christmas snow injection failed', err);
                 return false;
             });
     }
 
+    // At a season boundary: start the snow on a page loaded before 1 December, stop it and take the recolour off after the 26th.
+    function syncWebview(now = new Date()) {
+        const { webview, cssKey, on } = shown;
+        if (!webview) return Promise.resolve(false);
+        if (isChristmasSeason(now)) return on ? Promise.resolve(false) : decorateWebview(webview, now);
+        if (!on) return Promise.resolve(false);
+        Object.assign(shown, { on: false, cssKey: null });
+        return Promise.all([
+            webview.executeJavaScript('if (window.__xmSnow) { window.__xmSnow.stop(); window.__xmSnow = null; }'),
+            cssKey ? webview.removeInsertedCSS(cssKey) : Promise.resolve(),
+        ])
+            .then(() => true)
+            .catch((err) => {
+                console.error('Christmas snow removal failed', err);
+                return false;
+            });
+    }
+
     if (typeof document === 'undefined') {
-        module.exports = { TAGLINE, isChristmasSeason, msUntilNextDay, decorateWebview };
+        module.exports = { TAGLINE, isChristmasSeason, msUntilNextDay, decorateWebview, syncWebview };
         return;
     }
 
@@ -123,6 +150,7 @@
                 undecorate(logo);
             }
         }
+        syncWebview(now);
         setTimeout(apply, msUntilNextDay(now));
     };
 

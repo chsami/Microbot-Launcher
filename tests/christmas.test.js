@@ -1,9 +1,10 @@
-const { TAGLINE, isChristmasSeason, msUntilNextDay, decorateWebview } = require('../libs/christmas.js');
+const { TAGLINE, isChristmasSeason, msUntilNextDay, decorateWebview, syncWebview } = require('../libs/christmas.js');
 
 const fakeWebview = (url = 'https://www.themicrobot.com/') => ({
     getURL: () => url,
     insertCSS: jest.fn(async () => 'key'),
     executeJavaScript: jest.fn(async () => undefined),
+    removeInsertedCSS: jest.fn(async () => undefined),
 });
 
 describe('christmas snow on the embedded website', () => {
@@ -29,6 +30,24 @@ describe('christmas snow on the embedded website', () => {
         expect(other.insertCSS).not.toHaveBeenCalled();
         expect(other.executeJavaScript.mock.calls[0][0]).not.toContain('#downloadBtn');
         expect(other.executeJavaScript.mock.calls[0][0]).toContain('"giftRate":0');
+    });
+
+    test('a page left open past the 26th loses its snow and recolour at the daily check', async () => {
+        const webview = fakeWebview();
+        await decorateWebview(webview, new Date(2026, 11, 26, 22));
+        await expect(syncWebview(new Date(2026, 11, 27, 0, 0, 1))).resolves.toBe(true);
+        expect(webview.executeJavaScript.mock.calls.at(-1)[0]).toContain('window.__xmSnow.stop()');
+        expect(webview.removeInsertedCSS).toHaveBeenCalledWith('key');
+        await expect(syncWebview(new Date(2026, 11, 28))).resolves.toBe(false); // already off
+    });
+
+    test('a page loaded before December gets its snow at the daily check on the 1st', async () => {
+        const webview = fakeWebview();
+        await decorateWebview(webview, new Date(2026, 10, 30, 22));
+        expect(webview.executeJavaScript).not.toHaveBeenCalled();
+        await expect(syncWebview(new Date(2026, 11, 1, 0, 0, 1))).resolves.toBe(true);
+        expect(webview.executeJavaScript).toHaveBeenCalledTimes(1);
+        await expect(syncWebview(new Date(2026, 11, 2))).resolves.toBe(false); // already on
     });
 
     test('leaves the website alone out of season', async () => {
@@ -71,5 +90,26 @@ describe('christmas season', () => {
 
     test('rechecks just after the next local midnight', () => {
         expect(msUntilNextDay(new Date(2026, 11, 26, 23, 59, 0))).toBe(61000);
+    });
+});
+
+describe('christmas styles', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const { contrast } = require('../libs/custom-theme.js');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
+
+    test('the red Play button text stays readable on both ends of its gradient', () => {
+        const rule = css.match(/\.is-christmas #play:not\(:disabled\) \{([^}]*)\}/)[1];
+        const [from, to] = rule.match(/linear-gradient\(135deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)/).slice(1);
+        const text = rule.match(/\scolor: (#[0-9a-f]{6})/)[1];
+        expect(contrast(text, from)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text, to)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test('every Christmas rule is scoped to the season class or its own decor', () => {
+        const block = css.slice(css.indexOf('/* Christmas, 1-26 December'));
+        const selectors = block.replace(/\/\*[\s\S]*?\*\//g, '').match(/^[^@\s{}][^{]*(?=\{)/gm).map((s) => s.trim());
+        for (const s of selectors) expect(s).toMatch(/is-christmas|xm-|^(from|to)$/);
     });
 });

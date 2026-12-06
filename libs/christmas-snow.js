@@ -45,13 +45,16 @@ function christmasSnow(opts) {
         s.x = x; s.y = y; s.live = true;
         return s;
     }
-    const groundAt = (x) => {
+    // the highest surface under x that the particle at y has not yet fallen past (reach: how far below the top edge
+    // still counts as landing), so stacked surfaces such as rows of cards each catch their own snow
+    const groundAt = (x, y, reach) => {
+        let best = null;
         for (const s of world.surfaces.values()) {
-            if (!s.live) continue;
+            if (!s.live || s.y + reach < y || (best && s.y >= best.s.y)) continue;
             const i = Math.floor((x - s.x) / COL);
-            if (i >= 0 && i < s.n) return { s, i, y: s.y - s.h[i] };
+            if (i >= 0 && i < s.n) best = { s, i, y: s.y - s.h[i] };
         }
-        return null;
+        return best;
     };
     function settle(s, i, amount) {
         for (let k = -3; k <= 3; k++) {
@@ -95,8 +98,8 @@ function christmasSnow(opts) {
             f.y += f.vy * dt;
             f.rot += f.vr * dt;
             if (f.z > 0.3) {
-                const gr = groundAt(f.x);
-                if (gr && f.y >= gr.y - 1 && f.y <= gr.s.y + 5) {
+                const gr = groundAt(f.x, f.y, 5);
+                if (gr && f.y >= gr.y - 1) {
                     settle(gr.s, gr.i, f.crystal >= 0 ? f.r * 0.7 : f.r * 2.4);
                     Object.assign(f, flake(true));
                     continue;
@@ -106,7 +109,7 @@ function christmasSnow(opts) {
         }
         if (opts.giftRate && rnd() < opts.giftRate * dt && world.gifts.length < 3) drop(rnd() < 0.8 ? CRACKER : pick(HATS), rand(30, world.W - 30), -20, rand(22, 34));
         for (const g of world.gifts) {
-            const gr = groundAt(g.x);
+            const gr = groundAt(g.x, g.y, 10);
             if (g.rest >= 0) {
                 g.rest += dt;
                 if (gr) g.y = gr.y - 8;
@@ -117,7 +120,7 @@ function christmasSnow(opts) {
             g.vy = Math.min(g.vy + 30 * dt + (g.vy < 0 ? 270 * dt : 0), 60);
             g.x += Math.sin(g.sway * 1.3) * 14 * dt;
             g.rot += g.vr * dt;
-            if (gr && g.vy > 0 && g.y + 8 >= gr.y && g.y <= gr.s.y + 10) {
+            if (gr && g.vy > 0 && g.y + 8 >= gr.y) {
                 g.y = gr.y - 8; g.rot = rand(-0.25, 0.25); g.rest = 0;
                 settle(gr.s, gr.i, 1.5);
             }
@@ -265,10 +268,12 @@ function christmasSnow(opts) {
     }
 
     // a gift takes the click before the page sees it; anything else goes through untouched
+    // only when the root is what is under the pointer: a dialog drawn over the snow keeps its own clicks
+    const onRoot = (e) => { const top = document.elementFromPoint(e.clientX, e.clientY); return !!top && root.contains(top); };
     const onClick = (e) => {
-        if (click(e.clientX - box.left, e.clientY - box.top)) { e.preventDefault(); e.stopPropagation(); }
+        if (onRoot(e) && click(e.clientX - box.left, e.clientY - box.top)) { e.preventDefault(); e.stopPropagation(); }
     };
-    const onMove = (e) => document.documentElement.classList.toggle('xm-gift-hover', !!giftAt(e.clientX - box.left, e.clientY - box.top));
+    const onMove = (e) => document.documentElement.classList.toggle('xm-gift-hover', onRoot(e) && !!giftAt(e.clientX - box.left, e.clientY - box.top));
     document.addEventListener('click', onClick, true);
     document.addEventListener('mousemove', onMove, true);
     const cursorStyle = document.createElement('style');
