@@ -50,6 +50,19 @@ describe('christmas snow on the embedded website', () => {
         await expect(syncWebview(new Date(2026, 11, 2))).resolves.toBe(false); // already on
     });
 
+    test('a navigation during an injection leaves the new page in charge', async () => {
+        let finishFirst;
+        const slow = fakeWebview();
+        slow.insertCSS = jest.fn(() => new Promise((resolve) => { finishFirst = () => resolve('old-key'); }));
+        const first = decorateWebview(slow, new Date(2026, 11, 6));
+        slow.insertCSS = jest.fn(async () => 'new-key');
+        await decorateWebview(slow, new Date(2026, 11, 6)); // the next dom-ready
+        finishFirst();
+        await first;
+        await syncWebview(new Date(2026, 11, 27));
+        expect(slow.removeInsertedCSS).toHaveBeenCalledWith('new-key');
+    });
+
     test('leaves the website alone out of season', async () => {
         const webview = fakeWebview();
         await expect(decorateWebview(webview, new Date(2026, 6, 1))).resolves.toBe(false);

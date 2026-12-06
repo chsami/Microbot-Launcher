@@ -280,16 +280,16 @@ function christmasSnow(opts) {
     cursorStyle.textContent = '.xm-gift-hover, .xm-gift-hover * { cursor: pointer !important; }';
     document.head.appendChild(cursorStyle);
 
-    let raf = 0, last = 0, running = false;
-    // 30 fps is plenty for snow, and the GPU is shared with the game clients
+    let raf = 0, timer = 0, last = 0, running = false;
+    // 30 fps is plenty for snow, and the GPU is shared with the game clients: the next frame is requested only when due,
+    // so a 144 Hz display does not wake the loop 144 times a second
     const frame = (now) => {
-        raf = requestAnimationFrame(frame);
-        if (now - last < 1000 / 31) return;
         const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
         layout(); step(dt); draw();
+        timer = setTimeout(() => { raf = requestAnimationFrame(frame); }, 1000 / 30);
     };
     const start = () => { if (running || document.hidden) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); };
-    const pause = () => { running = false; cancelAnimationFrame(raf); };
+    const pause = () => { running = false; clearTimeout(timer); cancelAnimationFrame(raf); };
     const onVisibility = () => (document.hidden ? pause() : start());
     document.addEventListener('visibilitychange', onVisibility);
     start();

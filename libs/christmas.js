@@ -31,13 +31,13 @@
     const isMicrobotSite = (url) => typeof url === 'string' && url.startsWith('https://www.themicrobot.com');
 
     // the last embedded page decorated, so the daily check can start or stop it while the launcher stays open
-    const shown = { webview: null, cssKey: null, on: false };
+    // gen counts decorations, so a slow injection that finishes after a navigation cannot mark the new page
+    const shown = { webview: null, cssKey: null, on: false, gen: 0 };
 
     // The embedded website: called at each dom-ready, since a navigation drops what was injected.
     function decorateWebview(webview, now = new Date()) {
-        shown.webview = webview;
-        shown.on = false;
-        shown.cssKey = null;
+        const gen = ++shown.gen;
+        Object.assign(shown, { webview, on: false, cssKey: null });
         if (!isChristmasSeason(now)) return Promise.resolve(false);
         const site = isMicrobotSite(webview.getURL());
         // the site itself always reports reduced motion (main.js forces it), so it gets the user's real setting from here
@@ -50,7 +50,7 @@
             webview.executeJavaScript(script),
         ])
             .then(([cssKey]) => {
-                if (shown.webview === webview) Object.assign(shown, { on: true, cssKey: cssKey || null });
+                if (shown.gen === gen) Object.assign(shown, { on: true, cssKey: cssKey || null });
                 return true;
             })
             .catch((err) => {
@@ -65,6 +65,7 @@
         if (!webview) return Promise.resolve(false);
         if (isChristmasSeason(now)) return on ? Promise.resolve(false) : decorateWebview(webview, now);
         if (!on) return Promise.resolve(false);
+        shown.gen++; // a decoration still in flight must not switch it back on
         Object.assign(shown, { on: false, cssKey: null });
         return Promise.all([
             webview.executeJavaScript('if (window.__xmSnow) { window.__xmSnow.stop(); window.__xmSnow = null; }'),
