@@ -4679,3 +4679,75 @@ button.hamburger {
         animation: none;
     }
 }
+
+/* Christmas, 1-26 December (libs/christmas.js) */
+.is-christmas .game-logo {
+    /* overflow: hidden lets the sidebar's flex column squash the banner; flex: none keeps its full height */
+    flex: none;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(140px 70px at 44px 50%, rgba(209, 34, 44, .18), transparent 70%),
+        radial-gradient(180px 60px at 100% 0%, rgba(46, 140, 80, .22), transparent 70%), #0c1410;
+}
+
+.is-christmas .game-logo-mark {
+    position: relative;
+}
+
+.game-logo-mark .xm-hat {
+    position: absolute;
+    top: -12px;
+    left: 6px;
+    width: 30px;
+    height: 30px;
+    rotate: -18deg;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6));
+}
+
+.is-christmas .game-logo-tagline {
+    color: #e9c46a;
+}
+
+.xm-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    display: flex;
+    justify-content: space-around;
+    pointer-events: none;
+}
+
+.xm-lights i {
+    width: 5px;
+    height: 7px;
+    border-radius: 0 0 50% 50%;
+    background: #ff4d4d;
+    box-shadow: 0 0 6px currentColor;
+    color: #ff4d4d;
+    animation: xm-twinkle 1.6s ease-in-out infinite alternate;
+}
+
+.xm-lights i:nth-child(3n + 2) { background: #4fd17a; color: #4fd17a; animation-delay: -.5s; }
+.xm-lights i:nth-child(3n) { background: #f5c542; color: #f5c542; animation-delay: -1s; }
+
+/* :not(:disabled) keeps the stock disabled look; white text holds 4.5:1 on both ends of the red */
+.is-christmas #play:not(:disabled) {
+    background: linear-gradient(135deg, #d42f38, #9a1520);
+    border-color: #9a1520;
+    color: #fff8ee;
+    box-shadow: 0 0 14px rgba(212, 47, 56, .35);
+}
+
+.is-christmas #play:not(:disabled):hover {
+    filter: brightness(1.08);
+}
+
+@keyframes xm-twinkle {
+    from { opacity: .45; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .xm-lights i { animation: none; }
+}

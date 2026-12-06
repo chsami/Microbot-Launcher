@@ -2572,6 +2572,7 @@ function loadLandingPageWebview() {
             scrollbarPageLoaded = true;
             scrollbarCssKey = null; // a navigation drops the old CSS
             applyWebviewScrollbar(webview);
+            window.Christmas?.decorateWebview(webview);
             if (!webview.getURL().startsWith('https://www.themicrobot.com')) {
                 webviewOverlay?.classList.add('hidden');
                 return;
