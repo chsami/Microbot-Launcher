@@ -35,8 +35,10 @@ describe('character picker data', () => {
             loginFor: null,
             addLabel: 'Add Jagex account',
             addTitle: '',
-            addNote: 'Logs in from your own IP.'
+            addNote: 'Logs in from your own IP.',
+            removable: true
         });
+        expect(characterView({ ...CHARACTERS, characters: [] }).removable).toBe(false);
     });
 
     test('without characters only None is offered', () => {
@@ -126,6 +128,9 @@ describe('character picker on the card', () => {
         return element;
     }
 
+    let confirmAnswer = true;
+    beforeEach(() => (confirmAnswer = true));
+
     function loadCard({ state, characters = CHARACTERS, openResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' }, characterApi = true } = {}) {
         const ids = [
             'launcher-mode',
@@ -145,7 +150,8 @@ describe('character picker on the card', () => {
             'runelite-loader-add-account',
             'runelite-loader-add-note',
             'runelite-loader-character-warning',
-            'runelite-loader-character-message'
+            'runelite-loader-character-message',
+            'runelite-loader-remove-accounts'
         ];
         const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
         let data = JSON.parse(JSON.stringify(characters));
@@ -168,13 +174,19 @@ describe('character picker on the card', () => {
                 return data;
             }),
             login: jest.fn(async () => data),
+            removeCharacters: jest.fn(async () => {
+                const removed = data.characters.length;
+                data = { ...data, characters: [], chosen: null, missing: null };
+                return { ...data, removed };
+            }),
             onLaunchStatus: jest.fn((fn) => (launchStatus = fn)),
             onProgress: jest.fn()
         };
         if (!characterApi) {
             ['characters', 'setCharacter', 'login', 'onLaunchStatus'].forEach((name) => delete runeliteLoader[name]);
         }
-        const window = { electron: { runeliteLoader, logError: jest.fn(), cancelAuthFlow: jest.fn(async () => true), ipcRenderer: { receive: () => {} } } };
+        const confirmed = [];
+        const window = { electron: { runeliteLoader, showConfirmationDialog: jest.fn(async (...args) => confirmed.push(args) && confirmAnswer), logError: jest.fn(), cancelAuthFlow: jest.fn(async () => true), ipcRenderer: { receive: () => {} } } };
         const context = vm.createContext({
             setTimeout: (...args) => setTimeout(...args),
             clearTimeout: (...args) => clearTimeout(...args),
@@ -193,6 +205,7 @@ describe('character picker on the card', () => {
             runeliteLoader,
             window,
             hints,
+            confirmed,
             setData: (next) => (data = next),
             labels: () => elements['runelite-loader-character-select'].children.map((option) => option.textContent),
             add: () => elements['runelite-loader-add-account']
@@ -208,6 +221,41 @@ describe('character picker on the card', () => {
         expect(card.elements['runelite-loader-character-select'].value).toBe('');
         expect(card.add().textContent).toBe('Add Jagex account');
         expect(card.elements['runelite-loader-add-note'].textContent).toBe('Logs in from your own IP.');
+    });
+
+    test('Remove all accounts asks first, then empties the picker', async () => {
+        const card = loadCard();
+        await flush();
+        const button = card.elements['runelite-loader-remove-accounts'];
+        expect(button.hidden).toBe(false);
+
+        confirmAnswer = false;
+        await button.click();
+        await flush();
+        expect(card.confirmed[0][0]).toBe(TEXT.confirmRemoveAll(3));
+        expect(card.confirmed[0][4]).toBe('Remove all');
+        expect(card.runeliteLoader.removeCharacters).not.toHaveBeenCalled();
+
+        confirmAnswer = true;
+        await button.click();
+        await flush();
+        expect(card.runeliteLoader.removeCharacters).toHaveBeenCalledTimes(1);
+        expect(card.labels()).toEqual([TEXT.none]);
+        expect(card.elements['runelite-loader-character-message'].textContent).toBe(TEXT.removedAll(3));
+        expect(button.hidden).toBe(true);
+    });
+
+    test('Remove all accounts shows why nothing was removed', async () => {
+        const card = loadCard();
+        await flush();
+        card.runeliteLoader.removeCharacters.mockImplementationOnce(async () => ({ ...CHARACTERS, error: 'denied' }));
+
+        await card.elements['runelite-loader-remove-accounts'].click();
+        await flush();
+
+        expect(card.elements['runelite-loader-error'].textContent).toBe('denied');
+        expect(card.elements['runelite-loader-character-message'].textContent).toBe('');
+        expect(card.labels()).toHaveLength(4);
     });
 
     test('stays hidden before Microbot is added to RuneLite', async () => {
