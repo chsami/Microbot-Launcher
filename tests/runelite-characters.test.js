@@ -169,6 +169,41 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(readAccountsFile()).toHaveLength(5);
         });
 
+        test('waits while RuneLite is starting so the check cannot write the characters back', async () => {
+            writeSettings({});
+            let finish;
+            checkSession.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            const opening = ipcMain.invoke('runelite-loader:open');
+            await flush();
+
+            const result = await ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.error).toBe(MESSAGES.startingRemove);
+            expect(readAccountsFile()).toHaveLength(5);
+            finish({ ok: true, added: 0, updated: 0 });
+            await opening;
+            expect((await ipcMain.invoke('runelite-loader:remove-characters')).removed).toBe(4);
+        });
+
+        test('drops a chosen proxy that only came from a removed account', async () => {
+            writeSettings({ runeliteProxy: '203.0.113.7:1080:user:secretpass' });
+
+            await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(readSettings().runeliteProxy).toBeNull();
+        });
+
+        test('keeps a chosen proxy that is still saved in the launcher', async () => {
+            fs.writeFileSync(path.join(microbotDir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '198.51.100.2:1080' }] }));
+            writeSettings({ runeliteProxy: '198.51.100.2:1080' });
+
+            await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(readSettings().runeliteProxy).toBe('198.51.100.2:1080');
+        });
+
         test('says so when accounts.json cannot be removed', async () => {
             const failing = { ...fs, rmSync: jest.fn(() => { const error = new Error('denied'); error.code = 'EACCES'; throw error; }) };
 

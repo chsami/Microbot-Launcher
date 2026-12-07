@@ -399,6 +399,7 @@
         if (!api()?.removeCharacters || busy || adding || removing) return;
         const count = Array.isArray(characterData?.characters) ? characterData.characters.length : 0;
         if (!count || !(await confirmRemoveAll(count))) return;
+        if (busy || adding || removing) return;
         removing = true;
         characterMessage = '';
         renderCharacters();

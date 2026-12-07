@@ -129,6 +129,7 @@ describe('character picker on the card', () => {
     }
 
     let confirmAnswer = true;
+    beforeEach(() => (confirmAnswer = true));
 
     function loadCard({ state, characters = CHARACTERS, openResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' }, characterApi = true } = {}) {
         const ids = [
