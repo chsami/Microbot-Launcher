@@ -120,6 +120,65 @@ describe('characters on the Microbot in RuneLite card', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
+    describe('removing all characters', () => {
+        test('deletes every account, the login the launcher saved for RuneLite and the chosen character', async () => {
+            writeSettings({});
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            launcherWrite(ACCOUNTS[1]);
+            expect(fs.existsSync(credentialsFile())).toBe(true);
+
+            const result = await ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.removed).toBe(4);
+            expect(result.error).toBeUndefined();
+            expect(result.characters).toEqual([]);
+            expect(result.chosen).toBeNull();
+            expect(result.missing).toBeNull();
+            expect(fs.existsSync(path.join(microbotDir, 'accounts.json'))).toBe(false);
+            expect(fs.existsSync(credentialsFile())).toBe(false);
+            expect(readSettings().runeliteCharacter).toBeNull();
+            expect(logged()).not.toContain(SESSION_B);
+        });
+
+        test("keeps a RuneLite login the launcher didn't write", async () => {
+            writeSettings({});
+            foreignFile('JX_SESSION_ID=someone-elses-session\n');
+
+            const result = await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.removed).toBe(4);
+            expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe('JX_SESSION_ID=someone-elses-session\n');
+        });
+
+        test('works when there are no accounts', async () => {
+            fs.rmSync(path.join(microbotDir, 'accounts.json'));
+
+            const result = await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.removed).toBe(0);
+            expect(result.error).toBeUndefined();
+        });
+
+        test('waits for a Jagex login that is still open in the browser', async () => {
+            const jagexAuth = { authFlowRunning: () => true, startAuthFlow: jest.fn() };
+
+            const result = await setupLoader({ jagexAuth }).ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.error).toBe(MESSAGES.loginOpenRemove);
+            expect(readAccountsFile()).toHaveLength(5);
+        });
+
+        test('says so when accounts.json cannot be removed', async () => {
+            const failing = { ...fs, rmSync: jest.fn(() => { const error = new Error('denied'); error.code = 'EACCES'; throw error; }) };
+
+            const result = await setupLoader({ fs: failing }).ipcMain.invoke('runelite-loader:remove-characters');
+
+            expect(result.error).toBe(MESSAGES.notRemoved);
+            expect(result.characters).toHaveLength(4);
+        });
+    });
+
     describe('the picker list', () => {
         test('is deduplicated by the shared read-accounts code and sorted A-Z like the sidebar', async () => {
             const ipcMain = new FakeIpcMain();

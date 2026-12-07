@@ -24,8 +24,10 @@ const MESSAGES = {
     unknownProxy: 'That proxy is no longer saved in the launcher. Pick another one.',
     settings: "The launcher settings file (launcher-settings.json) can't be read, so the launcher doesn't know which character to log in as. Fix or delete that file in the .microbot folder, then try again.",
     loginOpen: 'A Jagex login is already open in your browser.',
+    loginOpenRemove: 'A Jagex login is already open in your browser. Finish or close it, then try again.',
     notIncluded: (name) => `That login didn't include ${name}. Log in to the Jagex account that has ${name}.`,
-    loginFailed: 'The Jagex login did not finish. Try again.'
+    loginFailed: 'The Jagex login did not finish. Try again.',
+    notRemoved: "Couldn't remove the characters. Check that the .microbot folder in your home folder is writable, then try again."
 };
 
 function withinTime(promise, ms) {
@@ -287,7 +289,29 @@ module.exports = function setupRuneliteCharacters(deps) {
         return target && !renewed ? { ...result, error: MESSAGES.notIncluded(String(target.displayName)) } : result;
     };
 
-    return { list, choose, chooseProxy, proxyAddress, prepare, login };
+    const removeAll = () => {
+        if (loginRunning || auth().authFlowRunning?.()) return { ...list(), error: MESSAGES.loginOpenRemove };
+        const count = readAccounts().length;
+        try {
+            fs.rmSync(accountsFile, { force: true });
+        } catch (error) {
+            log.warn(`Could not remove the Jagex accounts: ${error?.code || error?.message || error}`);
+            return { ...list(), error: MESSAGES.notRemoved };
+        }
+        const settings = readSettings() || {};
+        clearLauncherLogin(settings);
+        if (typeof settings[CHARACTER_KEY] === 'string') {
+            try {
+                writeSetting(CHARACTER_KEY, null);
+            } catch (error) {
+                log.warn(`Could not reset the RuneLite character: ${error?.message || error}`);
+            }
+        }
+        log.info(`Removed ${count} Jagex character(s) from the launcher.`);
+        return { ...list(), removed: count };
+    };
+
+    return { list, choose, chooseProxy, proxyAddress, prepare, login, removeAll };
 };
 
 module.exports.CHARACTER_KEY = CHARACTER_KEY;

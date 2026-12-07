@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld('electron', {
         setCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:set-character', accountId),
         setProxy: (proxyId) => ipcRenderer.invoke('runelite-loader:set-proxy', proxyId),
         login: (accountId) => ipcRenderer.invoke('runelite-loader:login', accountId),
+        removeCharacters: () => ipcRenderer.invoke('runelite-loader:remove-characters'),
         onLaunchStatus: (func) => ipcRenderer.on('runelite-loader:launch-status', (event, data) => func(data)),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
     },

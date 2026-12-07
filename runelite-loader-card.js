@@ -26,6 +26,10 @@
         missing: 'Character no longer in the launcher',
         missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
         addedMany: (count) => `Added ${count} characters. Pick one under Log in as.`,
+        confirmRemoveAll: (count) => `Remove ${count === 1 ? 'your Jagex character' : `all ${count} Jagex characters`} from this launcher?`,
+        confirmRemoveAllDetail:
+            "Their saved logins are deleted from this computer, so RuneLite won't log in as them. Your game accounts are not affected, and you can add them again with Add Jagex account.",
+        removedAll: (count) => (count === 1 ? 'Removed 1 character.' : `Removed ${count} characters.`),
         noneAdded: "No new characters. Your existing characters' logins were renewed.",
         lastUsed: (name) => `${name} (last used)`,
         noProxy: 'No proxy',
@@ -130,7 +134,8 @@
             loginFor: relogin ? chosen.accountId : null,
             addLabel: relogin ? TEXT.relogin : TEXT.addAccount,
             addTitle: relogin ? TEXT.reloginTitle(chosen.displayName) : '',
-            addNote: relogin && chosen.proxy ? TEXT.throughProxy(chosen.proxy.host || 'its proxy') : data?.proxiesSaved ? TEXT.ownIp : ''
+            addNote: relogin && chosen.proxy ? TEXT.throughProxy(chosen.proxy.host || 'its proxy') : data?.proxiesSaved ? TEXT.ownIp : '',
+            removable: characters.length > 0
         };
     };
 
@@ -149,6 +154,7 @@
     let characterData = null;
     let expired = [];
     let adding = false;
+    let removing = false;
     let choosing = null;
     let characterMessage = '';
 
@@ -184,6 +190,11 @@
         }
         const note = $('runelite-loader-add-note');
         if (note) note.textContent = adding ? '' : view.addNote;
+        const removeAll = $('runelite-loader-remove-accounts');
+        if (removeAll) {
+            removeAll.hidden = !view.removable;
+            removeAll.disabled = busy || adding || removing;
+        }
         const warning = $('runelite-loader-character-warning');
         if (warning) warning.textContent = view.warning && view.warning === latest.error ? '' : view.warning;
         const message = $('runelite-loader-character-message');
@@ -373,6 +384,38 @@
         else render(latest);
     };
 
+    const confirmRemoveAll = async (count) => {
+        const ask = window.electron?.showConfirmationDialog;
+        if (!ask) return window.confirm(`${TEXT.confirmRemoveAll(count)} ${TEXT.confirmRemoveAllDetail}`);
+        const answer = await ask(TEXT.confirmRemoveAll(count), TEXT.confirmRemoveAllDetail, 'Remove all accounts?', 'Cancel', 'Remove all', {
+            defaultId: 0,
+            cancelId: 0,
+            confirmIndex: 1
+        });
+        return answer === true;
+    };
+
+    const removeAllCharacters = async () => {
+        if (!api()?.removeCharacters || busy || adding || removing) return;
+        const count = Array.isArray(characterData?.characters) ? characterData.characters.length : 0;
+        if (!count || !(await confirmRemoveAll(count))) return;
+        removing = true;
+        characterMessage = '';
+        renderCharacters();
+        let result;
+        try {
+            result = await api().removeCharacters();
+        } catch (error) {
+            result = { error: TEXT.failed };
+        }
+        removing = false;
+        if (result && Array.isArray(result.characters)) characterData = result;
+        expired = [];
+        if (!result?.error) characterMessage = TEXT.removedAll(result?.removed ?? count);
+        if (result?.error) render({ ...latest, error: result.error });
+        else render({ ...latest, error: '' });
+    };
+
     const refresh = async () => {
         refreshRecorder();
         refreshCharacters();
@@ -463,6 +506,7 @@
         $('runelite-loader-character-select')?.addEventListener('change', (event) => chooseCharacter(event.target.value));
         $('runelite-loader-proxy-select')?.addEventListener('change', (event) => chooseProxy(event.target.value));
         $('runelite-loader-add-account')?.addEventListener('click', () => addAccount());
+        $('runelite-loader-remove-accounts')?.addEventListener('click', () => removeAllCharacters());
         document.querySelectorAll('.mode-option').forEach((option) => {
             option.addEventListener('click', () => choose(option.dataset.mode));
         });
