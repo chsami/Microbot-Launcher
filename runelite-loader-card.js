@@ -29,6 +29,7 @@
         confirmRemoveAll: (count) => `Remove ${count === 1 ? 'your Jagex character' : `all ${count} Jagex characters`} from this launcher?`,
         confirmRemoveAllDetail:
             "Their saved logins are deleted from this computer, so RuneLite won't log in as them. Your game accounts are not affected, and you can add them again with Add Jagex account.",
+        removeLater: 'Nothing was removed because RuneLite is starting or a Jagex login is open. Try again in a moment.',
         removedAll: (count) => (count === 1 ? 'Removed 1 character.' : `Removed ${count} characters.`),
         noneAdded: "No new characters. Your existing characters' logins were renewed.",
         lastUsed: (name) => `${name} (last used)`,
@@ -399,7 +400,10 @@
         if (!api()?.removeCharacters || busy || adding || removing) return;
         const count = Array.isArray(characterData?.characters) ? characterData.characters.length : 0;
         if (!count || !(await confirmRemoveAll(count))) return;
-        if (busy || adding || removing) return;
+        if (busy || adding || removing) {
+            if (!removing) render({ ...latest, error: TEXT.removeLater });
+            return;
+        }
         removing = true;
         characterMessage = '';
         renderCharacters();
