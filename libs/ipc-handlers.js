@@ -450,40 +450,19 @@ module.exports = async function (deps) {
         }
     });
 
-    /*
-     * Read the profiles from the %USERPROFILE%/.runelite/profiles.json
-     * and filter out profiles with negative ID, returning the name strings
-     * so that the frontend can populate the profile select element
-     */
-    function readProfileNames(report = () => {}) {
-        const user = process.env.USERPROFILE || process.env.HOME;
-        const profilesPath = path.join(
-            user,
-            '.runelite',
-            'microbot-profiles',
-            'profiles.json'
-        );
-        if (fs.existsSync(profilesPath)) {
-            try {
-                const data = fs.readFileSync(profilesPath, 'utf8');
-                const object = JSON.parse(data);
-                return object.profiles
-                    .filter(
-                        (profile) =>
-                            profile.id > 0 && profile.name !== 'default'
-                    )
-                    .map((profile) => profile.name);
-            } catch (error) {
-                report(`Error reading profiles file: ${error}`);
-                return { error: error.message };
-            }
-        } else {
-            report('Profiles file does not exist');
-            return { error: 'Profiles file does not exist' };
-        }
-    }
+    const profiles = require(path.join(projectDir, 'libs', 'launcher-profiles.js'))({
+        fs,
+        path,
+        microbotDir,
+        homeDir: process.env.USERPROFILE || process.env.HOME,
+        log
+    });
 
-    ipcMain.handle('list-profiles', async () => readProfileNames((message) => log.error(message)));
+    ipcMain.handle('list-profiles', async () => profiles.names());
+    ipcMain.handle('list-profile-details', async () => profiles.details());
+    ipcMain.handle('create-profile', async (event, name) => profiles.create(name));
+    ipcMain.handle('rename-profile', async (event, from, to) => profiles.rename(from, to));
+    ipcMain.handle('delete-profile', async (event, name) => profiles.remove(name));
 
     ipcMain.handle('launcher-version', async () => {
         return packageVersion;
@@ -608,7 +587,7 @@ module.exports = async function (deps) {
             if (result?.error) throw new Error(result.error);
         },
         proxyChoices: require(path.join(projectDir, 'libs', 'proxy-choices.js'))({ fs, path, microbotDir }),
-        listProfiles: () => readProfileNames(),
+        listProfiles: () => profiles.names(),
         listVersions: () =>
             listClientJars(fs, microbotDir)
                 .filter((entry) => entry.kind === 'official')

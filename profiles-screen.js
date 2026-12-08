@@ -2,16 +2,17 @@
     'use strict';
 
     const NAME_MAX = 32;
-    const NAME_PATTERN = /^[A-Za-z0-9 _-]+$/;
     const DEFAULT_NAME = 'default';
 
     const state = {
-        saved: [],
-        names: [],
+        profiles: [],
         query: '',
         editing: null,
         confirming: null,
+        busy: false,
     };
+
+    const names = () => state.profiles.map((profile) => profile.name);
 
     const $ = (id) => document.getElementById(id);
 
@@ -36,7 +37,6 @@
 
     const ICONS = {
         rename: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
-        duplicate: ['M9 9h11v11H9z', 'M5 15V5h10'],
         remove: ['M6 6l12 12', 'M18 6L6 18'],
     };
 
@@ -62,31 +62,6 @@
 
     const displayName = (name) => (name === DEFAULT_NAME ? 'Default' : name);
 
-    const validateName = (raw, others, original = null) => {
-        const name = raw.trim();
-        if (!name) return 'Enter a name for the profile.';
-        if (name.length > NAME_MAX) return `Use ${NAME_MAX} characters or fewer.`;
-        if (!NAME_PATTERN.test(name)) return 'Use letters, numbers, spaces, dashes or underscores.';
-        const lower = name.toLowerCase();
-        if (lower === DEFAULT_NAME) return 'Default is reserved. Choose another name.';
-        if (others.some((other) => other.toLowerCase() === lower && other !== original)) {
-            return 'A profile with that name already exists.';
-        }
-        return '';
-    };
-
-    const copyName = (base, names) => {
-        const taken = new Set(names.map((name) => name.toLowerCase()));
-        const withSuffix = (suffix) => `${base.slice(0, NAME_MAX - suffix.length).trim()}${suffix}`;
-        let candidate = withSuffix(' copy');
-        let index = 2;
-        while (taken.has(candidate.toLowerCase())) {
-            candidate = withSuffix(` copy ${index}`);
-            index += 1;
-        }
-        return candidate;
-    };
-
     const sortNames = (names) => [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
     const activeName = () => $('profile')?.value || DEFAULT_NAME;
@@ -97,7 +72,7 @@
     };
 
     const updateSummary = () => {
-        const count = state.names.length + 1;
+        const count = state.profiles.length + 1;
         const summary = $('profiles-summary');
         if (summary) {
             summary.textContent = `${count} ${count === 1 ? 'profile' : 'profiles'} on this PC`;
@@ -120,14 +95,21 @@
         return line;
     };
 
-    const isSaved = (name) => name === DEFAULT_NAME || state.saved.includes(name);
+    const isPending = (name) => state.profiles.some((profile) => profile.pending && profile.name === name);
 
     const buildMeta = (name) => {
         const meta = document.createElement('div');
         meta.className = 'profile-meta';
         const chip = document.createElement('span');
         chip.className = 'sync-chip local';
-        chip.textContent = name === DEFAULT_NAME ? 'Built in' : 'On this PC';
+        if (name === DEFAULT_NAME) {
+            chip.textContent = 'Built in';
+        } else if (isPending(name)) {
+            chip.textContent = 'New';
+            chip.title = 'Set up the first time you start a client with this profile';
+        } else {
+            chip.textContent = 'On this PC';
+        }
         meta.appendChild(chip);
         return meta;
     };
@@ -184,19 +166,16 @@
         const actions = document.createElement('div');
         actions.className = 'profile-actions';
         const inUse = name === activeName();
-        const saved = isSaved(name);
         const use = button(inUse ? 'profile-use-button is-current' : 'profile-use-button', inUse ? 'In use' : 'Use', {
             'data-action': 'use',
             'data-name': name,
         });
-        use.disabled = inUse || !saved;
-        if (!saved) use.title = 'Available after the preview is saved';
+        use.disabled = inUse;
         actions.appendChild(use);
 
-        if (name !== DEFAULT_NAME) {
+        if (isPending(name)) {
             actions.append(
                 iconButton('rename', name, `Rename ${name}`, ICONS.rename),
-                iconButton('duplicate', name, `Duplicate ${name}`, ICONS.duplicate),
                 iconButton('delete', name, `Delete ${name}`, ICONS.remove, 'profile-delete-button')
             );
         }
@@ -210,7 +189,7 @@
         const empty = $('profiles-empty');
         if (!list) return;
         const query = state.query.trim().toLowerCase();
-        const visible = [DEFAULT_NAME, ...sortNames(state.names)].filter(
+        const visible = [DEFAULT_NAME, ...sortNames(names())].filter(
             (name) => !query || displayName(name).toLowerCase().includes(query)
         );
         list.replaceChildren(...visible.map(buildRow));
@@ -219,15 +198,36 @@
     };
 
     const load = async () => {
-        let names = [];
+        let profiles = [];
         try {
-            const result = await window.electron.listProfiles();
-            if (Array.isArray(result)) names = result;
+            const result = await window.electron.listProfileDetails();
+            if (Array.isArray(result)) profiles = result;
         } catch (error) {
-            names = [];
+            profiles = [];
         }
-        state.saved = names.filter((name) => name.toLowerCase() !== DEFAULT_NAME);
-        state.names = [...state.saved];
+        state.profiles = profiles.filter(
+            (profile) => typeof profile?.name === 'string' && profile.name.toLowerCase() !== DEFAULT_NAME
+        );
+    };
+
+    const syncSelect = (selected) => {
+        const select = $('profile');
+        if (!select) return;
+        const options = [DEFAULT_NAME, ...names()].map((name) => new Option(displayName(name), name));
+        select.replaceChildren(...options);
+        select.value = names().includes(selected) ? selected : DEFAULT_NAME;
+    };
+
+    const run = async (action) => {
+        if (state.busy) return null;
+        state.busy = true;
+        try {
+            return await action();
+        } catch (error) {
+            return { error: 'Something went wrong. Try again.' };
+        } finally {
+            state.busy = false;
+        }
     };
 
     const hideNewForm = () => {
@@ -256,31 +256,47 @@
         input?.select();
     };
 
-    const finishEdit = (original, raw) => {
-        const others = state.names.filter((name) => name !== original);
-        const error = validateName(raw, others, original);
-        if (error) {
-            setError(error);
+    const finishEdit = async (original, raw) => {
+        const wasActive = activeName() === original;
+        const result = await run(() => window.electron.renameProfile(original, raw));
+        if (!result) return;
+        if (result.error) {
+            setError(result.error);
             document.querySelector('.profile-edit-input')?.focus();
             return;
         }
-        const name = raw.trim();
-        state.names = state.names.map((existing) => (existing === original ? name : existing));
+        await load();
+        syncSelect(wasActive ? result.name : activeName());
         state.editing = null;
         setError('');
         render();
     };
 
-    const duplicate = (name) => {
-        const copy = copyName(name, state.names.concat(DEFAULT_NAME));
-        state.names = [...state.names, copy];
+    const remove = async (name) => {
+        const result = await run(() => window.electron.deleteProfile(name));
+        if (!result) return;
+        if (result.error) {
+            setError(result.error);
+            return;
+        }
+        await load();
+        syncSelect(activeName() === name ? DEFAULT_NAME : activeName());
+        state.confirming = null;
         setError('');
         render();
     };
 
-    const remove = (name) => {
-        state.names = state.names.filter((existing) => existing !== name);
-        state.confirming = null;
+    const createProfile = async (input) => {
+        const result = await run(() => window.electron.createProfile(input.value));
+        if (!result) return;
+        if (result.error) {
+            setError(result.error);
+            input.focus();
+            return;
+        }
+        await load();
+        syncSelect(activeName());
+        hideNewForm();
         setError('');
         render();
     };
@@ -376,17 +392,7 @@
         });
         $('profiles-new-form')?.addEventListener('submit', (event) => {
             event.preventDefault();
-            const input = $('profiles-new-input');
-            const error = validateName(input.value, state.names);
-            if (error) {
-                setError(error);
-                input.focus();
-                return;
-            }
-            state.names = [...state.names, input.value.trim()];
-            hideNewForm();
-            setError('');
-            render();
+            createProfile($('profiles-new-input'));
         });
 
         $('profiles-list')?.addEventListener('click', (event) => {
@@ -396,7 +402,6 @@
             const name = target.dataset.name;
             if (action === 'use') useProfile(name);
             if (action === 'rename') startEdit(name);
-            if (action === 'duplicate') duplicate(name);
             if (action === 'delete') {
                 state.editing = null;
                 state.confirming = name;
