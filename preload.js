@@ -6,6 +6,16 @@ contextBridge.exposeInMainWorld('electron', {
         read: () => ipcRenderer.invoke('theme:read'),
         write: (value) => ipcRenderer.invoke('theme:write', value)
     },
+    themes: {
+        list: (only) => ipcRenderer.invoke('themes:list', only),
+        save: (theme, id) => ipcRenderer.invoke('themes:save', theme, id),
+        remove: (id) => ipcRenderer.invoke('themes:delete', id),
+        images: () => ipcRenderer.invoke('themes:images'),
+        image: (name) => ipcRenderer.invoke('themes:image', name),
+        exportFile: (id) => ipcRenderer.invoke('themes:export', id),
+        openFolder: () => ipcRenderer.invoke('themes:open-folder'),
+        openGuide: () => ipcRenderer.invoke('themes:open-guide')
+    },
     minimizeWindow: () => ipcRenderer.invoke('minimize-window'),
     maximizeWindow: () => ipcRenderer.invoke('maximize-window'),
     startAuthFlow: (proxy) => ipcRenderer.invoke('start-auth-flow', proxy),
@@ -51,6 +61,10 @@ contextBridge.exposeInMainWorld('electron', {
     removeCustomClientJar: (version) =>
         ipcRenderer.invoke('remove-custom-client-jar', version),
     listProfiles: () => ipcRenderer.invoke('list-profiles'),
+    listProfileDetails: () => ipcRenderer.invoke('list-profile-details'),
+    createProfile: (name) => ipcRenderer.invoke('create-profile', name),
+    renameProfile: (from, to) => ipcRenderer.invoke('rename-profile', from, to),
+    deleteProfile: (name) => ipcRenderer.invoke('delete-profile', name),
     launcherVersion: () => ipcRenderer.invoke('launcher-version'),
     logError: (message) => ipcRenderer.invoke('log-error', message),
     errorAlert: (options) => ipcRenderer.invoke('error-alert', options),
@@ -118,6 +132,7 @@ contextBridge.exposeInMainWorld('electron', {
         setCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:set-character', accountId),
         setProxy: (proxyId) => ipcRenderer.invoke('runelite-loader:set-proxy', proxyId),
         login: (accountId) => ipcRenderer.invoke('runelite-loader:login', accountId),
+        removeCharacters: () => ipcRenderer.invoke('runelite-loader:remove-characters'),
         onLaunchStatus: (func) => ipcRenderer.on('runelite-loader:launch-status', (event, data) => func(data)),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
     },

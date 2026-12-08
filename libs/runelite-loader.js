@@ -719,6 +719,7 @@ module.exports = function setupRuneliteLoader(deps) {
     ipcMain.handle('runelite-loader:set-character', (_event, accountId) => characters.choose(accountId));
     ipcMain.handle('runelite-loader:set-proxy', (_event, proxyId) => characters.chooseProxy(proxyId));
     ipcMain.handle('runelite-loader:login', (_event, accountId) => characters.login(accountId));
+    ipcMain.handle('runelite-loader:remove-characters', () => characters.removeAll());
 
     const javaForTools = () => findJava({ install: true });
 

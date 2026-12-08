@@ -921,7 +921,7 @@ async function initializeLauncher() {
     document.getElementById('titlebar-version').textContent =
         'v' + microbotLauncherVersion;
 
-    if (properties['client'] === '0.0.0') {
+    if (properties['client'] === '0.0.0' && clientVersion) {
         document.getElementById('loader-container').style.display = 'block';
         const result = await window.electron.downloadClient(clientVersion);
         if (result?.error) {
@@ -930,6 +930,14 @@ async function initializeLauncher() {
         } else {
             properties['client'] = clientVersion;
         }
+    }
+
+    // Nightly has its own download messages, and the periodic check skips it.
+    if (properties['client'] === '0.0.0' && !clientVersion && properties[CLIENT_CHANNEL] !== 'nightly') {
+        showErrorToast(
+            'Could not reach microbot.cloud to download the Microbot client. Check your internet connection. The launcher tries again every 5 minutes and shows Update Now when the download is ready, or restart the launcher to try now.',
+            { logs: false }
+        );
     }
 
     document.getElementById('loader-container').style.display = 'none';
@@ -992,12 +1000,7 @@ async function initializeLauncher() {
 
     await checkForClientUpdate(properties);
 
-    iii = setInterval(async () => {
-        const properties = await window.electron.readProperties();
-        await checkForClientUpdate(properties);
-        await refreshNightlyInfo(true);
-        await syncPlanProxies();
-    }, 5 * 60 * 1000); // 5 minutes
+    startUpdateChecks();
 
     await handleJagexAccountLogic(properties);
 
@@ -1777,6 +1780,16 @@ async function downloadClientIfNotExist(version) {
     return { exists: true };
 }
 
+function startUpdateChecks() {
+    if (iii) clearInterval(iii);
+    iii = setInterval(async () => {
+        const properties = await window.electron.readProperties();
+        await checkForClientUpdate(properties);
+        await refreshNightlyInfo(true);
+        await syncPlanProxies();
+    }, 5 * 60 * 1000); // 5 minutes
+}
+
 function updateNowBtn() {
     document
         .querySelector('#update-now-btn')
@@ -1784,14 +1797,30 @@ function updateNowBtn() {
             if (iii) clearInterval(iii);
             document.querySelector('#update-available').style = 'display:none';
             document.getElementById('loader-container').style.display = 'block';
+            // The banner holds the only Update Now button: bring it back so a failed update can be retried.
+            const offerRetry = () => {
+                startUpdateChecks();
+                document.getElementById('loader-container').style.display =
+                    'none';
+                if (!isNightlyChannel()) {
+                    document.querySelector('#update-available').style =
+                        'display:flex';
+                }
+            };
             const clientVersion = rememberLatestClientVersion(
                 await window.electron.fetchClientVersion()
             );
+            if (!clientVersion) {
+                offerRetry();
+                window.electron.errorAlert(
+                    'Could not check the latest client version. Check your internet connection and try again.'
+                );
+                return;
+            }
             const result = await window.electron.downloadClient(clientVersion);
             if (result?.error) {
                 window.electron.errorAlert(result.error);
-                document.getElementById('loader-container').style.display =
-                    'none';
+                offerRetry();
                 return;
             }
 
@@ -1802,6 +1831,7 @@ function updateNowBtn() {
             properties['client'] = clientVersion;
             await window.electron.writeProperties(properties);
 
+            startUpdateChecks();
             document.getElementById('loader-container').style.display = 'none';
         });
 }
@@ -2426,6 +2456,12 @@ async function checkForClientUpdate(properties) {
     const clientVersion = rememberLatestClientVersion(
         await window.electron.fetchClientVersion()
     );
+    if (!clientVersion) {
+        window.electron.logError(
+            'Could not check the latest client version; skipping the update check.'
+        );
+        return;
+    }
     window.electron.logError(
         `Current client version: ${clientVersion}, properties client version: ${properties['client']}`
     );
@@ -2536,6 +2572,7 @@ function loadLandingPageWebview() {
             scrollbarPageLoaded = true;
             scrollbarCssKey = null; // a navigation drops the old CSS
             applyWebviewScrollbar(webview);
+            window.Christmas?.decorateWebview(webview);
             if (!webview.getURL().startsWith('https://www.themicrobot.com')) {
                 webviewOverlay?.classList.add('hidden');
                 return;
@@ -2604,11 +2641,16 @@ async function orderClientJarsByVersion() {
     return Array.isArray(clientJars) ? clientJars : [];
 }
 
+/**
+ * Remembers a fetched latest client version and returns it.
+ * A failed fetch ({ error }) returns null: the latest version is unknown, and the remembered one may be out of date.
+ */
 function rememberLatestClientVersion(version) {
     if (typeof version === 'string' && version) {
         latestClientVersion = version;
+        return version;
     }
-    return version;
+    return null;
 }
 
 /**
@@ -2684,6 +2726,12 @@ async function checkForOutdatedLaunch() {
         )
     );
 
+    if (!latestVersion) {
+        window.electron.logError(
+            `Could not check the latest client version; launching ${selectedVersion} without the outdated-version check.`
+        );
+        return;
+    }
     window.electron.logError(
         `Selected version: ${selectedVersion}, Latest version: ${latestVersion}`
     );
