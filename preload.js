@@ -61,6 +61,10 @@ contextBridge.exposeInMainWorld('electron', {
     removeCustomClientJar: (version) =>
         ipcRenderer.invoke('remove-custom-client-jar', version),
     listProfiles: () => ipcRenderer.invoke('list-profiles'),
+    listProfileDetails: () => ipcRenderer.invoke('list-profile-details'),
+    createProfile: (name) => ipcRenderer.invoke('create-profile', name),
+    renameProfile: (from, to) => ipcRenderer.invoke('rename-profile', from, to),
+    deleteProfile: (name) => ipcRenderer.invoke('delete-profile', name),
     launcherVersion: () => ipcRenderer.invoke('launcher-version'),
     logError: (message) => ipcRenderer.invoke('log-error', message),
     errorAlert: (options) => ipcRenderer.invoke('error-alert', options),
