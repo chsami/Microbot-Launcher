@@ -53,12 +53,14 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: microbot-launcher-exe-latest
+                  retention-days: 14
                   path: filtered/
 
             - name: Upload project assets
               uses: actions/upload-artifact@v4
               with:
                   name: microbot-launcher-assets
+                  retention-days: 14
                   path: |
                       css/**
                       images/**
