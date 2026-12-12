@@ -53,6 +53,7 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: microbot-launcher-linux-latest
+                  retention-days: 14
                   path: |
                       dist/*.AppImage
                       dist/latest-linux.yml

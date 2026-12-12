@@ -62,4 +62,5 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: microbot-launcher-mac-latest
+                  retention-days: 14
                   path: ${{ steps.find_dmg.outputs.dmg_path }}
