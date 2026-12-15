@@ -1489,6 +1489,44 @@ webview#website {
     color: var(--on-gold);
 }
 
+.account-card--quiet {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0 2px;
+    background: none;
+    border: none;
+}
+
+.account-card--quiet .account-avatar,
+.account-card--quiet .account-hint {
+    display: none;
+}
+
+.account-card--quiet .account-name {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.account-card.account-card--quiet .account-action {
+    padding: 4px 2px;
+    background: none;
+    border: none;
+    border-radius: 0;
+    color: var(--muted);
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+
+.account-card.account-card--quiet .account-action:hover,
+.account-card.account-card--quiet .account-action:focus-visible {
+    background: none;
+    color: var(--text-strong);
+}
+
 .account-text {
     flex: 1;
     min-width: 0;
