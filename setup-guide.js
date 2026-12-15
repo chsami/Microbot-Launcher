@@ -5,7 +5,38 @@
     const CANCEL_LOGIN_TEXT = 'Cancel login';
     const NAMES_SHOWN = 3;
 
-    const shouldAutoShow = (properties) => properties?.[HIDE_KEY] !== true;
+    const SEEN_KEY = 'setup_guide_seen';
+
+    const shouldAutoShow = (properties) => properties?.[HIDE_KEY] !== true && properties?.[SEEN_KEY] !== true;
+
+    const isHidden = (properties) => properties?.[HIDE_KEY] === true;
+
+    const readProps = (win) =>
+        typeof win.withProperties === 'function'
+            ? win.withProperties((properties) => properties)
+            : win.electron.readProperties();
+
+    // Serialises the read-merge-write fallback so two saves never work from the same snapshot.
+    let saveChain = Promise.resolve();
+
+    const saveProperty = (win, key, value) => {
+        const write = async (properties) => {
+            const merged = { ...(properties || {}), [key]: value };
+            await win.electron.writeProperties(merged);
+        };
+        if (typeof win.withProperties === 'function') return win.withProperties(write);
+        const run = saveChain.then(async () => write(await win.electron.readProperties()));
+        saveChain = run.catch(() => {});
+        return run;
+    };
+
+    // Opens the guide once on its own: read the flags, open, then remember it was shown.
+    const autoShow = async (win, canOpen, open) => {
+        const properties = await win.electron.readProperties();
+        if (!shouldAutoShow(properties) || !canOpen()) return;
+        if (open() === false) return;
+        await saveProperty(win, SEEN_KEY, true);
+    };
 
     const parseTargets = (value) => String(value ?? '').split(/\s+/).filter(Boolean);
 
@@ -38,7 +69,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { HIDE_KEY, shouldAutoShow, parseTargets, jagexStatus, microbotStatus };
+        module.exports = { HIDE_KEY, SEEN_KEY, shouldAutoShow, isHidden, readProps, saveProperty, autoShow, parseTargets, jagexStatus, microbotStatus };
         return;
     }
 
@@ -280,26 +311,14 @@
         state.refresh = 0;
     };
 
-    const readProperties = () =>
-        typeof window.withProperties === 'function'
-            ? window.withProperties((properties) => properties)
-            : window.electron.readProperties();
-
     const syncHideCheckbox = async () => {
-        $('guide-hide').checked = !shouldAutoShow(await readProperties());
+        $('guide-hide').checked = isHidden(await readProps(window));
     };
 
-    const saveHidden = async (hidden) => {
-        const write = async (properties) => {
-            properties[HIDE_KEY] = hidden;
-            await window.electron.writeProperties(properties);
-        };
-        if (typeof window.withProperties === 'function') return window.withProperties(write);
-        return write(await window.electron.readProperties());
-    };
+    const saveHidden = (hidden) => saveProperty(window, HIDE_KEY, hidden);
 
     const open = (index = 0) => {
-        if (steps.length === 0) return;
+        if (steps.length === 0) return false;
         if (!state.open && !state.paused) state.returnFocus = document.activeElement;
         state.open = true;
         state.paused = false;
@@ -308,6 +327,7 @@
         render();
         syncHideCheckbox().catch(() => {});
         setTimeout(() => $('guide-card')?.focus(), 0);
+        return true;
     };
 
     const close = () => {
@@ -470,8 +490,7 @@
 
     window.openSetupGuide = (title) => open(Math.max(0, steps.findIndex((step) => step.dataset.title === title)));
     window.maybeShowSetupGuide = async () => {
-        const properties = await window.electron.readProperties();
-        if (shouldAutoShow(properties) && !state.open && !state.paused) open(0);
+        await autoShow(window, () => !state.open && !state.paused, () => open(0)).catch(logSaveError);
     };
 
     init();
