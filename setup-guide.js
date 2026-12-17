@@ -5,7 +5,38 @@
     const CANCEL_LOGIN_TEXT = 'Cancel login';
     const NAMES_SHOWN = 3;
 
-    const shouldAutoShow = (properties) => properties?.[HIDE_KEY] !== true;
+    const SEEN_KEY = 'setup_guide_seen';
+
+    const shouldAutoShow = (properties) => properties?.[HIDE_KEY] !== true && properties?.[SEEN_KEY] !== true;
+
+    const readProps = (win) =>
+        typeof win.withProperties === 'function'
+            ? win.withProperties((properties) => properties)
+            : win.electron.readProperties();
+
+    // Serialises the read-merge-write fallback so two saves never work from the same snapshot.
+    let saveChain = Promise.resolve();
+
+    const saveProperty = (win, key, value) => {
+        const write = async (properties) => {
+            const merged = { ...(properties || {}), [key]: value };
+            await win.electron.writeProperties(merged);
+        };
+        if (typeof win.withProperties === 'function') return win.withProperties(write);
+        const run = saveChain.then(async () => write(await win.electron.readProperties()));
+        saveChain = run.catch(() => {});
+        return run;
+    };
+
+    // Opens the guide on its own when it has not been seen or hidden. Returns true if it opened;
+    // the caller marks it seen when the player closes it (markSeen).
+    const autoShow = async (win, canOpen, open) => {
+        const properties = await win.electron.readProperties();
+        if (!shouldAutoShow(properties) || !canOpen()) return false;
+        return open() !== false;
+    };
+
+    const markSeen = (win) => saveProperty(win, SEEN_KEY, true);
 
     const parseTargets = (value) => String(value ?? '').split(/\s+/).filter(Boolean);
 
@@ -38,7 +69,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { HIDE_KEY, shouldAutoShow, parseTargets, jagexStatus, microbotStatus };
+        module.exports = { HIDE_KEY, SEEN_KEY, shouldAutoShow, readProps, saveProperty, autoShow, markSeen, parseTargets, jagexStatus, microbotStatus };
         return;
     }
 
@@ -280,37 +311,23 @@
         state.refresh = 0;
     };
 
-    const readProperties = () =>
-        typeof window.withProperties === 'function'
-            ? window.withProperties((properties) => properties)
-            : window.electron.readProperties();
-
-    const syncHideCheckbox = async () => {
-        $('guide-hide').checked = !shouldAutoShow(await readProperties());
-    };
-
-    const saveHidden = async (hidden) => {
-        const write = async (properties) => {
-            properties[HIDE_KEY] = hidden;
-            await window.electron.writeProperties(properties);
-        };
-        if (typeof window.withProperties === 'function') return window.withProperties(write);
-        return write(await window.electron.readProperties());
-    };
-
     const open = (index = 0) => {
-        if (steps.length === 0) return;
+        if (steps.length === 0) return false;
         if (!state.open && !state.paused) state.returnFocus = document.activeElement;
         state.open = true;
         state.paused = false;
         state.index = Math.max(0, Math.min(steps.length - 1, index));
         showOverlay();
         render();
-        syncHideCheckbox().catch(() => {});
         setTimeout(() => $('guide-card')?.focus(), 0);
+        return true;
     };
 
     const close = () => {
+        if (state.autoOpened) {
+            state.autoOpened = false;
+            markSeen(window).catch(logSaveError);
+        }
         state.open = false;
         state.paused = false;
         hideOverlay();
@@ -430,16 +447,11 @@
                 go(state.index + 1);
                 return;
             }
-            $('guide-hide').checked = true;
-            saveHidden(true).catch(logSaveError);
             close();
         });
         $('guide-stepper')?.addEventListener('click', (event) => {
             const button = event.target.closest('.guide-stepper-item');
             if (button) go(Number(button.dataset.index));
-        });
-        $('guide-hide')?.addEventListener('change', (event) => {
-            saveHidden(event.target.checked).catch(logSaveError);
         });
         $('guide-resume-open')?.addEventListener('click', () => open(state.index));
         $('guide-resume-dismiss')?.addEventListener('click', close);
@@ -470,8 +482,11 @@
 
     window.openSetupGuide = (title) => open(Math.max(0, steps.findIndex((step) => step.dataset.title === title)));
     window.maybeShowSetupGuide = async () => {
-        const properties = await window.electron.readProperties();
-        if (shouldAutoShow(properties) && !state.open && !state.paused) open(0);
+        try {
+            state.autoOpened = await autoShow(window, () => !state.open && !state.paused, () => open(0));
+        } catch (error) {
+            window.electron.logError?.(`Failed to auto-open the setup guide: ${error?.message || error}`);
+        }
     };
 
     init();
