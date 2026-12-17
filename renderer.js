@@ -251,7 +251,8 @@ function updateSessionEmail(email) {
     const signedIn = Boolean(currentSessionEmail);
     toggleClass(sessionContainer, 'hidden', !authAvailable() || (mockAuthEnabled && !signedIn));
     toggleClass(sessionContainer, 'signed-in', signedIn);
-    emailLabel.textContent = signedIn ? currentSessionEmail : 'Not signed in';
+    toggleClass(sessionContainer, 'account-card--quiet', !signedIn);
+    emailLabel.textContent = signedIn ? currentSessionEmail : 'Microbot account (optional)';
     emailLabel.title = signedIn ? currentSessionEmail : '';
     const hint = $('session-hint');
     if (hint) hint.textContent = signedIn ? 'Microbot account' : 'Sign in or create a free account';
