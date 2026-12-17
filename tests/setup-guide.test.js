@@ -1,4 +1,4 @@
-const { HIDE_KEY, SEEN_KEY, shouldAutoShow, isHidden, autoShow, saveProperty, parseTargets, jagexStatus, microbotStatus } = require('../setup-guide.js');
+const { HIDE_KEY, SEEN_KEY, shouldAutoShow, autoShow, markSeen, saveProperty, parseTargets, jagexStatus, microbotStatus } = require('../setup-guide.js');
 
 describe('setup guide startup', () => {
     test('shows on startup until the player hides it', () => {
@@ -19,22 +19,22 @@ describe('setup guide startup', () => {
         expect(shouldAutoShow(props)).toBe(expected);
     });
 
-    test('checkbox reflects hide only', () => {
-        expect(isHidden({ setup_guide_seen: true })).toBe(false);
-        expect(isHidden({ hide_setup_guide: true })).toBe(true);
-        expect(isHidden({})).toBe(false);
-    });
-
     const fakeWin = (props) => {
         const win = { written: null, electron: { readProperties: async () => ({ ...props }), writeProperties: async (p) => { win.written = p; } } };
         return win;
     };
 
-    test('auto-open writes setup_guide_seen and keeps other props', async () => {
+    test('auto-open does not write until the player closes the guide', async () => {
         const win = fakeWin({ keep: 'me' });
         const open = jest.fn();
-        await autoShow(win, () => true, open);
+        expect(await autoShow(win, () => true, open)).toBe(true);
         expect(open).toHaveBeenCalled();
+        expect(win.written).toBeNull();
+    });
+
+    test('markSeen on close writes setup_guide_seen and keeps other props', async () => {
+        const win = fakeWin({ keep: 'me' });
+        await markSeen(win);
         expect(win.written).toEqual({ keep: 'me', setup_guide_seen: true });
     });
 
@@ -54,10 +54,16 @@ describe('setup guide startup', () => {
         expect(win.written).toBeNull();
     });
 
-    test('no seen write when open does nothing', async () => {
+    test('open failure reports false and writes nothing', async () => {
         const win = fakeWin({});
-        await autoShow(win, () => true, () => false);
+        expect(await autoShow(win, () => true, () => false)).toBe(false);
         expect(win.written).toBeNull();
+    });
+
+    test('the do-not-show-again checkbox is gone and the footer explains the once-only rule', () => {
+        const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+        expect(html).not.toContain('guide-hide');
+        expect(html).toContain('This guide opens by itself only once. You can open it again any time from the menu under Setup guide.');
     });
 
     test('saveProperty persists when read returns null', async () => {

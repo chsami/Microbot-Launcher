@@ -9,8 +9,6 @@
 
     const shouldAutoShow = (properties) => properties?.[HIDE_KEY] !== true && properties?.[SEEN_KEY] !== true;
 
-    const isHidden = (properties) => properties?.[HIDE_KEY] === true;
-
     const readProps = (win) =>
         typeof win.withProperties === 'function'
             ? win.withProperties((properties) => properties)
@@ -30,13 +28,15 @@
         return run;
     };
 
-    // Opens the guide once on its own: read the flags, open, then remember it was shown.
+    // Opens the guide on its own when it has not been seen or hidden. Returns true if it opened;
+    // the caller marks it seen when the player closes it (markSeen).
     const autoShow = async (win, canOpen, open) => {
         const properties = await win.electron.readProperties();
-        if (!shouldAutoShow(properties) || !canOpen()) return;
-        if (open() === false) return;
-        await saveProperty(win, SEEN_KEY, true);
+        if (!shouldAutoShow(properties) || !canOpen()) return false;
+        return open() !== false;
     };
+
+    const markSeen = (win) => saveProperty(win, SEEN_KEY, true);
 
     const parseTargets = (value) => String(value ?? '').split(/\s+/).filter(Boolean);
 
@@ -69,7 +69,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { HIDE_KEY, SEEN_KEY, shouldAutoShow, isHidden, readProps, saveProperty, autoShow, parseTargets, jagexStatus, microbotStatus };
+        module.exports = { HIDE_KEY, SEEN_KEY, shouldAutoShow, readProps, saveProperty, autoShow, markSeen, parseTargets, jagexStatus, microbotStatus };
         return;
     }
 
@@ -311,12 +311,6 @@
         state.refresh = 0;
     };
 
-    const syncHideCheckbox = async () => {
-        $('guide-hide').checked = isHidden(await readProps(window));
-    };
-
-    const saveHidden = (hidden) => saveProperty(window, HIDE_KEY, hidden);
-
     const open = (index = 0) => {
         if (steps.length === 0) return false;
         if (!state.open && !state.paused) state.returnFocus = document.activeElement;
@@ -325,12 +319,15 @@
         state.index = Math.max(0, Math.min(steps.length - 1, index));
         showOverlay();
         render();
-        syncHideCheckbox().catch(() => {});
         setTimeout(() => $('guide-card')?.focus(), 0);
         return true;
     };
 
     const close = () => {
+        if (state.autoOpened) {
+            state.autoOpened = false;
+            markSeen(window).catch(logSaveError);
+        }
         state.open = false;
         state.paused = false;
         hideOverlay();
@@ -450,16 +447,11 @@
                 go(state.index + 1);
                 return;
             }
-            $('guide-hide').checked = true;
-            saveHidden(true).catch(logSaveError);
             close();
         });
         $('guide-stepper')?.addEventListener('click', (event) => {
             const button = event.target.closest('.guide-stepper-item');
             if (button) go(Number(button.dataset.index));
-        });
-        $('guide-hide')?.addEventListener('change', (event) => {
-            saveHidden(event.target.checked).catch(logSaveError);
         });
         $('guide-resume-open')?.addEventListener('click', () => open(state.index));
         $('guide-resume-dismiss')?.addEventListener('click', close);
@@ -490,7 +482,11 @@
 
     window.openSetupGuide = (title) => open(Math.max(0, steps.findIndex((step) => step.dataset.title === title)));
     window.maybeShowSetupGuide = async () => {
-        await autoShow(window, () => !state.open && !state.paused, () => open(0)).catch(logSaveError);
+        try {
+            state.autoOpened = await autoShow(window, () => !state.open && !state.paused, () => open(0));
+        } catch (error) {
+            window.electron.logError?.(`Failed to auto-open the setup guide: ${error?.message || error}`);
+        }
     };
 
     init();
