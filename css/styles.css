@@ -1498,6 +1498,12 @@ webview#website {
     border: none;
 }
 
+:root[data-theme-image="on"] .account-card--quiet {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
 .account-card--quiet .account-avatar,
 .account-card--quiet .account-hint {
     display: none;

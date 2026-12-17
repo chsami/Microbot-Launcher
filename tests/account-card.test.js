@@ -73,4 +73,10 @@ describe('account card', () => {
         update('');
         expect(elements['user-session'].classList.has('account-card--quiet')).toBe(true);
     });
+
+    test('the quiet card stays out of the snow catchers and keeps a faint background on theme images', () => {
+        const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        expect(read('libs/christmas.js')).toContain('.account-card:not(.account-card--quiet) .account-action.primary');
+        expect(read('css/styles.css')).toMatch(/:root\[data-theme-image="on"\] \.account-card--quiet \{[^}]*background: color-mix/);
+    });
 });
