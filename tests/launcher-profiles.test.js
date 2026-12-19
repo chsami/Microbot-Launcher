@@ -114,6 +114,18 @@ describe('launcher profiles', () => {
         expect(readAccounts()).toEqual([{ accountId: 'a', profile: 'default' }]);
     });
 
+    test('the default profile for new accounts follows a rename and is cleared on delete', () => {
+        const props = path.join(microbotDir, 'resource_versions.json');
+        fs.writeFileSync(props, JSON.stringify({ default_profile: 'Alt', client_ram: '2g' }));
+        const profiles = make();
+        profiles.create('Alt');
+
+        profiles.rename('Alt', 'Alt two');
+        expect(JSON.parse(fs.readFileSync(props, 'utf8'))).toEqual({ default_profile: 'Alt two', client_ram: '2g' });
+        profiles.remove('Alt two');
+        expect(JSON.parse(fs.readFileSync(props, 'utf8'))).toEqual({ client_ram: '2g' });
+    });
+
     test('leaves profiles the client already set up to the client', () => {
         writeClientProfiles(JSON.stringify({ profiles: [{ id: 3, name: 'Main' }] }));
         const profiles = make();

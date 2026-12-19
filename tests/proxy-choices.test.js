@@ -63,4 +63,51 @@ describe('proxy choices', () => {
         expect(choices.accountIdFor('123').slice(2)).not.toBe(choices.idFor('123'));
         expect(setupProxyChoices({ fs, path, microbotDir: tempDir() }).profileIdFor('main')).not.toBe(choices.profileIdFor('main'));
     });
+
+    describe('an account remembers which saved proxy it uses, never its address', () => {
+        const PLAN_OLD = 'socks5://planuser:oldpass@198.51.100.20:1080';
+        const PLAN_NEW = 'socks5://planuser:newpass@198.51.100.20:1080';
+        const OWN = '192.0.2.10:1080:me:secret';
+        const props = (planAddress) => ({ proxies: [{ name: 'Mine', address: OWN }, { name: 'Plan', address: planAddress, planId: 'p-1' }] });
+
+        test('a reference holds no address or login, and still finds a plan proxy after its login rotated', () => {
+            const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+            const own = choices.proxyRef(OWN, props(PLAN_OLD));
+            const plan = choices.proxyRef(PLAN_OLD, props(PLAN_OLD));
+            expect(own).toMatch(/^id:[A-Za-z0-9_-]{22}$/);
+            expect(plan).toBe('plan:p-1');
+            expect(JSON.stringify([own, plan])).not.toMatch(/secret|pass|192\.0\.2|198\.51/);
+            expect(choices.resolveProxyRef(own, props(PLAN_NEW), [])).toBe(OWN);
+            expect(choices.resolveProxyRef(plan, props(PLAN_NEW), [])).toBe(PLAN_NEW);
+        });
+
+        test('a removed proxy resolves to missing; none stays none; an old full address is marked to migrate', () => {
+            const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+            const ref = choices.proxyRef(OWN, props(PLAN_OLD));
+            const view = choices.withLaunchProxies([
+                { accountId: 'a', launchProxy: ref },
+                { accountId: 'b', launchProxy: 'none' },
+                { accountId: 'c', launchProxy: OWN },
+                { accountId: 'd' }
+            ], { proxies: [] });
+            expect(view.map((a) => a.launchProxy)).toEqual(['missing', 'none', OWN, undefined]);
+            expect(view[2].launchProxyLegacy).toBe(true);
+            expect(view[0].launchProxyLegacy).toBeUndefined();
+        });
+    });
+
+    test('a reference resolves only against the saved proxy list and plan entries, not login proxies', () => {
+        const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+        const LOGIN = '192.0.2.30:1080';
+        const ref = choices.proxyRef(LOGIN, { proxies: [{ name: '', address: LOGIN }] });
+        const view = choices.withLaunchProxies([{ accountId: 'a', proxyIp: LOGIN, launchProxy: ref }], { proxyip: LOGIN, proxies: [] });
+        expect(view[0].launchProxy).toBe('missing');
+    });
+
+    test('an old address whose plan login rotated still migrates to its plan entry', () => {
+        const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+        const props = { proxies: [{ name: 'Plan', address: 'socks5://u:new@198.51.100.20:1080', planId: 'p-9' }] };
+        expect(choices.proxyRef('socks5://u:old@198.51.100.20:1080', props)).toBe('plan:p-9');
+    });
+
 });

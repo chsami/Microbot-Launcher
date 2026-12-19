@@ -1,9 +1,13 @@
 const {
     DEFAULT_PROFILE,
+    DIRECT_PROXY,
     STABLE_VERSION_PATTERN,
     buildStartOptions,
+    hwidSpoofFor,
+    isRamSetting,
     profileNames,
-    ramChoicesFor
+    ramChoicesFor,
+    ramFor
 } = require('./start-options.js');
 
 const MAX_PROFILE_LENGTH = 128;
@@ -59,9 +63,11 @@ module.exports = function setupProfileLauncher(deps) {
         return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     };
 
+    // the saved proxy reference each account keeps is resolved to its address here (see proxy-choices.js)
     const readAccounts = () => {
         const value = readJson('accounts.json', []);
-        return Array.isArray(value) ? value.filter((account) => typeof account?.accountId === 'string') : [];
+        const accounts = Array.isArray(value) ? value.filter((account) => typeof account?.accountId === 'string') : [];
+        return proxyChoices.withLaunchProxies(accounts, readProperties());
     };
 
     const listOf = (what, read) => {
@@ -148,12 +154,24 @@ module.exports = function setupProfileLauncher(deps) {
 
     const choosableProxies = (properties) => proxyChoices.savedProxies(properties, readAccounts());
 
+    // the account's own launch proxy: '' to start direct, an address from the saved proxy list, or null when it is no
+    // longer saved (a login proxy or the last proxy picked does not count as saved)
+    const accountProxy = (account, properties) => {
+        const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
+        if (!launch || launch === DIRECT_PROXY) return '';
+        const listed = (Array.isArray(properties.proxies) ? properties.proxies : []).some((entry) => entry?.address?.trim() === launch);
+        return listed ? launch : null;
+    };
+    const ACCOUNT_PROXY_GONE = "This account's proxy is no longer saved in the launcher. Pick a proxy for it in the launcher, then start it again.";
+
     const listProxies = () => {
         const accounts = readAccounts();
-        const proxies = proxyChoices.savedProxies(readProperties(), accounts);
+        const properties = readProperties();
+        const proxies = proxyChoices.savedProxies(properties, accounts);
         const suggested = {};
         const ownProxies = accounts.map((account) => {
-            const own = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+            // the account's own proxy, else (not set up yet) the one it logged in through
+            const own = (account.launchProxy ? accountProxy(account, properties) : account.proxyIp?.trim()) || '';
             if (own) suggested[profileName(account.profile)] = proxyChoices.idFor(own);
             return { accountId: account.accountId, profile: profileName(account.profile), proxyId: own ? proxyChoices.idFor(own) : null };
         });
@@ -203,7 +221,7 @@ module.exports = function setupProfileLauncher(deps) {
             }
             version = options.version;
         }
-        if (typeof options.ram !== 'string' || !ramChoicesFor(properties).includes(options.ram)) {
+        if (typeof options.ram !== 'string' || (!ramChoicesFor(properties).includes(options.ram) && options.ram !== ramFor(account, properties))) {
             return refuse('That client RAM amount is not one of the launcher\'s choices.');
         }
         if (typeof options.hwidSpoof !== 'boolean') return refuse('Spoof hardware IDs must be on or off.');
@@ -215,6 +233,9 @@ module.exports = function setupProfileLauncher(deps) {
                     : undefined;
             if (!chosen) return refuse('That proxy is no longer saved in the launcher on this PC.');
             proxyIp = chosen.address;
+        } else if (accountProxy(account, properties) === null) {
+            // the account's own proxy is gone: not started from the real IP
+            return problem('unknown-proxy', 'Unknown Proxy', ACCOUNT_PROXY_GONE);
         }
         return {
             choice: { profile, account, channel: options.channel, version, ram: options.ram, hwidSpoof: options.hwidSpoof, proxyIp }
@@ -286,6 +307,13 @@ module.exports = function setupProfileLauncher(deps) {
                 return problem('unknown-proxy', 'Unknown Proxy', 'That proxy is no longer saved in the launcher.');
             }
             proxyIp = chosen.address;
+        } else {
+            // no proxy chosen: the account's own, never quietly direct when that one is gone
+            const own = accountProxy(target.account, properties);
+            if (own === null) {
+                return problem('unknown-proxy', 'Unknown Proxy', ACCOUNT_PROXY_GONE);
+            }
+            proxyIp = own;
         }
         const resolved = await resolveVersion(properties.client_channel === 'nightly' ? 'nightly' : 'stable', properties.version_pref);
         if (resolved.problem) return resolved;
@@ -294,8 +322,10 @@ module.exports = function setupProfileLauncher(deps) {
         return startClient(profile, target.account, {
             version: resolved.version,
             proxy: { proxyIp },
-            ramPreference: typeof properties.client_ram === 'string' ? properties.client_ram : '',
-            hwidSpoof: properties.hwid_spoof === 'true'
+            ramPreference: isRamSetting(target.account.clientRam)
+                ? target.account.clientRam.trim()
+                : typeof properties.client_ram === 'string' ? properties.client_ram : '',
+            hwidSpoof: hwidSpoofFor(target.account, properties)
         });
     };
 

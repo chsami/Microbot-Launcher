@@ -841,6 +841,23 @@ describe('runelite-loader', () => {
             expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(false);
         });
 
+        test('a launch proxy saved on a Jagex account is for the Microbot client only and never reaches RuneLite', async () => {
+            fs.mkdirSync(path.dirname(agentJar), { recursive: true });
+            fs.writeFileSync(agentJar, JAR);
+            fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
+            fs.writeFileSync(path.join(dir, 'accounts.json'), JSON.stringify([{ accountId: '1', displayName: 'A', launchProxy: '203.0.113.7:1080:ana:s3cret' }]));
+            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: null }));
+            for (const role of [false, true]) {
+                admin = role;
+                const { launchSpawn } = launchable();
+                const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+                const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+                await loader.state();
+                expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+                expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(false);
+            }
+        });
+
         test('double clicks start RuneLite once', async () => {
             const { launchSpawn } = launchable();
             const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };

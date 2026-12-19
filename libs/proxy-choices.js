@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 
 const KEY_FILE = 'proxy-id-key';
+// an account whose saved proxy was removed from the list; Play asks and dashboard starts refuse
+const MISSING_PROXY = 'missing';
 const PROXY_URI_PATTERN = /^([a-z][a-z0-9+.-]*):\/\/(?:(.*)@)?([^@/]+)\/?$/i;
 const SUPPORTED_PROXY_SCHEMES = ['socks', 'socks5'];
 
@@ -74,7 +76,57 @@ module.exports = function setupProxyChoices({ fs, path, microbotDir }) {
         return proxies.map((proxy) => ({ ...proxy, id: idFor(proxy.address) }));
     };
 
-    return { savedProxies, idFor, accountIdFor, profileIdFor };
+    // An account keeps a reference to a saved proxy, never its address or login: "plan:<planId>" for a proxy from the
+    // Microbot plan (its login rotates), else "id:<id>" as in savedProxies. "none" means direct.
+    const planEntries = (properties) =>
+        (Array.isArray(properties?.proxies) ? properties.proxies : []).filter((entry) => typeof entry?.planId === 'string' && entry.planId);
+
+    const sameEndpoint = (a, b) => {
+        const one = parseProxyEndpoint(a);
+        const two = parseProxyEndpoint(b);
+        return Boolean(one && two && one.host === two.host && one.port === two.port);
+    };
+
+    // a plan proxy is matched by its address, or by host and port when its login rotated since it was saved
+    const proxyRef = (address, properties) => {
+        const value = typeof address === 'string' ? address.trim() : '';
+        const plans = planEntries(properties);
+        const plan = plans.find((entry) => typeof entry.address === 'string' && entry.address.trim() === value) ||
+            plans.find((entry) => sameEndpoint(entry.address, value));
+        return plan ? `plan:${plan.planId}` : `id:${idFor(value)}`;
+    };
+
+    // the saved address a reference points at, or null when that proxy is no longer saved
+    const resolveProxyRef = (ref, properties, accounts) => {
+        if (typeof ref !== 'string') return null;
+        if (ref.startsWith('plan:')) {
+            const plan = planEntries(properties).find((entry) => entry.planId === ref.slice(5));
+            return plan && parseProxyEndpoint(plan.address) ? plan.address.trim() : null;
+        }
+        if (ref.startsWith('id:')) {
+            // only the saved proxy list: a login proxy or the last proxy picked is not a saved proxy
+            const listed = (Array.isArray(properties?.proxies) ? properties.proxies : [])
+                .map((entry) => (typeof entry?.address === 'string' ? entry.address.trim() : ''))
+                .find((address) => address && parseProxyEndpoint(address) && idFor(address) === ref.slice(3));
+            return listed || null;
+        }
+        return null;
+    };
+
+    const isProxyRef = (value) => typeof value === 'string' && /^(id|plan):[A-Za-z0-9_-]+$/.test(value);
+
+    // accounts as the launcher works with them: references resolved to addresses, "missing" for a removed proxy;
+    // an address saved by an earlier build is passed through and marked so it is moved to a reference
+    const withLaunchProxies = (accounts, properties) =>
+        accounts.map((account) => {
+            const launch = account?.launchProxy;
+            if (isProxyRef(launch)) return { ...account, launchProxy: resolveProxyRef(launch, properties, accounts) || MISSING_PROXY };
+            if (typeof launch === 'string' && parseProxyEndpoint(launch)) return { ...account, launchProxyLegacy: true };
+            return account;
+        });
+
+    return { savedProxies, idFor, accountIdFor, profileIdFor, proxyRef, resolveProxyRef, isProxyRef, withLaunchProxies };
 };
 
 module.exports.parseProxyEndpoint = parseProxyEndpoint;
+module.exports.MISSING_PROXY = MISSING_PROXY;

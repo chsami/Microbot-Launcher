@@ -67,6 +67,33 @@ describe('launching a profile without the launcher window', () => {
         expect(deps.downloadClient).not.toHaveBeenCalled();
     });
 
+    test("starts through the account's own proxy when none is chosen; its No proxy starts direct", async () => {
+        const own = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: '10.0.0.8:1080' }, JAGEX_ALT] });
+        await own.launchProfile('main');
+        expect(own.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '10.0.0.8:1080' });
+        expect(own.listProxies().accounts[0].proxyId).toBe(own.listProxies().proxies.find((p) => p.label.includes('10.0.0.8')).id);
+        const direct = setup({ accounts: [{ ...JAGEX_MAIN, proxyIp: '10.0.0.8:1080', launchProxy: 'none' }, JAGEX_ALT] });
+        await direct.launchProfile('main');
+        expect(direct.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '' });
+        expect(direct.listProxies().accounts[0].proxyId).toBeNull();
+    });
+
+    test('resolves the reference an account keeps, and refuses one whose proxy was removed', async () => {
+        const viaRef = setup();
+        const ref = `id:${viaRef.deps.proxyChoices.idFor('10.0.0.8:1080')}`;
+        fs.writeFileSync(path.join(viaRef.deps.microbotDir, 'accounts.json'), JSON.stringify([{ ...JAGEX_MAIN, launchProxy: ref }, JAGEX_ALT]));
+        await viaRef.launchProfile('main');
+        expect(viaRef.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '10.0.0.8:1080' });
+        const gone = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' }, JAGEX_ALT] });
+        await expect(gone.launchProfile('main')).resolves.toMatchObject({ problem: { kind: 'unknown-proxy' } });
+    });
+
+    test("refuses to start an account whose own proxy is no longer saved, instead of starting direct", async () => {
+        const { deps, launchProfile } = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: '192.0.2.50:1080' }, JAGEX_ALT] });
+        await expect(launchProfile('main')).resolves.toMatchObject({ problem: { kind: 'unknown-proxy' } });
+        expect(deps.launch).not.toHaveBeenCalled();
+    });
+
     test('starts without a proxy unless one is chosen, even when one was last picked in the launcher', async () => {
         const { deps, launchProfile } = setup();
         await launchProfile('alt');
@@ -171,6 +198,24 @@ describe('launching a profile without the launcher window', () => {
         const { deps, launchProfile } = setup({ properties: { hwid_spoof: 'true' } });
         await launchProfile('main');
         expect(deps.launch.mock.calls[0][0].hwidSpoof).toBe(true);
+    });
+
+    test("an account's own hardware ID choice beats the saved default", async () => {
+        const { deps, launchProfile } = setup({
+            accounts: [{ ...JAGEX_MAIN, hwidSpoof: false }, JAGEX_ALT],
+            properties: { hwid_spoof: 'true' }
+        });
+        await launchProfile('main');
+        expect(deps.launch.mock.calls[0][0].hwidSpoof).toBe(false);
+    });
+
+    test("an account's own RAM beats the launcher-wide RAM", async () => {
+        const { deps, launchProfile } = setup({
+            accounts: [{ ...JAGEX_MAIN, clientRam: '4g' }, JAGEX_ALT],
+            properties: { client_ram: '2g' }
+        });
+        await launchProfile('main');
+        expect(deps.launch.mock.calls[0][0].ramPreference).toBe('4g');
     });
 
     test('a profile no Jagex account uses is refused', async () => {
@@ -366,8 +411,9 @@ describe('starting with options chosen on the dashboard', () => {
         });
         const altProxy = listProxies().suggested.alt;
         expect(reported.accounts).toEqual([
-            { id: accountId('111'), label: 'Zezima', profileId: profileId('main'), proxyId: null, clientLinkId: null },
-            { id: accountId('222'), label: 'Lynx', profileId: profileId('alt'), proxyId: altProxy, clientLinkId: null }
+            // Zezima has no proxy of its own, so it gets the proxy Play would use (the launcher-wide one)
+            { id: accountId('111'), label: 'Zezima', profileId: profileId('main'), ram: '2g', hwidSpoof: false, proxyId: expect.any(String), clientLinkId: null },
+            { id: accountId('222'), label: 'Lynx', profileId: profileId('alt'), ram: '2g', hwidSpoof: false, proxyId: altProxy, clientLinkId: null }
         ]);
         expect(reported.profiles).toEqual([
             { id: profileId('default'), label: 'Default', clientLinkId: null },
@@ -397,6 +443,22 @@ describe('starting with options chosen on the dashboard', () => {
         const offline = setup();
         offline.deps.fetchLatestVersion.mockRejectedValue(new Error('offline'));
         await expect(offline.startOptions()).resolves.toMatchObject({ latestVersion: null, versions: ['2.6.43'] });
+    });
+
+    test("accepts the chosen account's own RAM even when it is not one of the standard choices", async () => {
+        const { launchOptions, choose, deps } = await prepare({
+            accounts: [{ ...JAGEX_MAIN, clientRam: '3g' }, JAGEX_ALT]
+        });
+        await expect(launchOptions(choose({ ram: '3g' }), { onAccepted: () => {} })).resolves.toEqual({ started: true });
+        expect(deps.launch.mock.calls[0][0].ramPreference).toBe('3g');
+    });
+
+    test('refuses a dashboard start without a proxy for an account whose own proxy was removed', async () => {
+        const { launchOptions, choose, deps } = await prepare({ accounts: [{ ...JAGEX_MAIN, launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' }, JAGEX_ALT] });
+        await expect(launchOptions(choose({ proxyId: null }), { onAccepted: () => {} })).resolves.toMatchObject({
+            problem: { kind: 'unknown-proxy', message: expect.stringContaining("This account's proxy is no longer saved") }
+        });
+        expect(deps.launch).not.toHaveBeenCalled();
     });
 
     test('starts the chosen account with an explicit stable version and the chosen settings', async () => {

@@ -10,6 +10,8 @@
         editing: null,
         confirming: null,
         busy: false,
+        // the starred profile: new accounts start with it (resource_versions.json default_profile)
+        defaultProfile: DEFAULT_NAME,
     };
 
     const names = () => state.profiles.map((profile) => profile.name);
@@ -38,6 +40,7 @@
     const ICONS = {
         rename: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
         remove: ['M6 6l12 12', 'M18 6L6 18'],
+        star: ['M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z'],
     };
 
     const button = (className, label, attributes = {}) => {
@@ -165,6 +168,17 @@
 
         const actions = document.createElement('div');
         actions.className = 'profile-actions';
+        const starred = name === state.defaultProfile;
+        const star = iconButton(
+            'default',
+            name,
+            starred ? `${displayName(name)} is the Default profile: new accounts start with it` : `Make ${displayName(name)} the Default profile for new accounts`,
+            ICONS.star,
+            'profile-default-button'
+        );
+        star.setAttribute('aria-pressed', starred ? 'true' : 'false');
+        if (starred) star.querySelector('svg')?.setAttribute('fill', 'currentColor');
+        actions.appendChild(star);
         const inUse = name === activeName();
         const use = button(inUse ? 'profile-use-button is-current' : 'profile-use-button', inUse ? 'In use' : 'Use', {
             'data-action': 'use',
@@ -204,6 +218,12 @@
             if (Array.isArray(result)) profiles = result;
         } catch (error) {
             profiles = [];
+        }
+        try {
+            const saved = (await window.electron.readProperties())?.default_profile;
+            state.defaultProfile = typeof saved === 'string' && saved ? saved : DEFAULT_NAME;
+        } catch (error) {
+            state.defaultProfile = DEFAULT_NAME;
         }
         state.profiles = profiles.filter(
             (profile) => typeof profile?.name === 'string' && profile.name.toLowerCase() !== DEFAULT_NAME
@@ -349,6 +369,28 @@
         $('profiles-sign-in')?.classList.toggle('auth-hidden', Boolean(email));
     };
 
+    // one starred profile; starring Default clears the saved choice
+    const starDefault = async (name) => {
+        const save = async (properties) => {
+            if (name === DEFAULT_NAME) delete properties.default_profile;
+            else properties.default_profile = name;
+            await window.electron.writeProperties(properties);
+            window.labelProfileOptions?.(properties);
+        };
+        try {
+            await (typeof window.withProperties === 'function'
+                ? window.withProperties(save)
+                : save(await window.electron.readProperties()));
+        } catch (error) {
+            window.electron.logError?.(`Could not save the default profile: ${error?.message || error}`);
+            setError('Could not save the Default profile. Try again.');
+            return;
+        }
+        setError('');
+        state.defaultProfile = name;
+        render();
+    };
+
     const open = async () => {
         await Promise.all([load(), renderCloudCard()]);
         state.query = '';
@@ -401,6 +443,7 @@
             const action = target.dataset.action;
             const name = target.dataset.name;
             if (action === 'use') useProfile(name);
+            if (action === 'default') starDefault(name);
             if (action === 'rename') startEdit(name);
             if (action === 'delete') {
                 state.editing = null;

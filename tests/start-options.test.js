@@ -1,4 +1,4 @@
-const { buildStartOptions, ramChoicesFor, sanitizeRam } = require('../libs/start-options.js');
+const { buildStartOptions, hwidSpoofFor, ramChoicesFor, sanitizeRam } = require('../libs/start-options.js');
 
 const ids = {
     account: (accountId) => `a_${accountId}`,
@@ -32,9 +32,10 @@ describe('start options sent to the dashboard', () => {
     test('lists accounts, profiles, versions and RAM, with what Play would use as defaults', () => {
         expect(build()).toEqual({
             accounts: [
-                { id: 'a_111', label: 'Zezima', profileId: 'p_default', proxyId: null, clientLinkId: null },
-                { id: 'a_222', label: 'Lynx', profileId: 'p_default', proxyId: 'x_25', clientLinkId: null },
-                { id: 'a_333', label: 'Iron Ted', profileId: 'p_alt', proxyId: null, clientLinkId: null }
+                // accounts without their own proxy use the proxy Play would use
+                { id: 'a_111', label: 'Zezima', profileId: 'p_default', ram: '2g', hwidSpoof: false, proxyId: 'x_13', clientLinkId: null },
+                { id: 'a_222', label: 'Lynx', profileId: 'p_default', ram: '2g', hwidSpoof: false, proxyId: 'x_25', clientLinkId: null },
+                { id: 'a_333', label: 'Iron Ted', profileId: 'p_alt', ram: '2g', hwidSpoof: false, proxyId: 'x_13', clientLinkId: null }
             ],
             profiles: [
                 { id: 'p_default', label: 'Default', clientLinkId: null },
@@ -87,6 +88,46 @@ describe('start options sent to the dashboard', () => {
         expect(build({ properties: {} }).defaults.version).toBeNull();
         const nightly = build({ properties: { version_pref: '2.6.44', client_channel: 'nightly' } }).defaults;
         expect(nightly).toMatchObject({ channel: 'nightly', version: null });
+    });
+
+    test("an account's own hardware ID choice beats the saved default, and only a real on/off counts", () => {
+        expect(hwidSpoofFor({ hwidSpoof: false }, { hwid_spoof: 'true' })).toBe(false);
+        expect(hwidSpoofFor({ hwidSpoof: true }, { hwid_spoof: 'false' })).toBe(true);
+        expect(hwidSpoofFor({}, { hwid_spoof: 'true' })).toBe(true);
+        expect(hwidSpoofFor({ hwidSpoof: 'true' }, { hwid_spoof: 'false' })).toBe(false);
+        expect(hwidSpoofFor(null, { hwid_spoof: 'true' })).toBe(true);
+        const accounts = [{ ...ACCOUNTS[0], hwidSpoof: false }, ...ACCOUNTS.slice(1)];
+        expect(build({ accounts, properties: { hwid_spoof: 'true', selected_account: '111' } }).defaults.hwidSpoof).toBe(false);
+    });
+
+    test("an account's own RAM and launch proxy beat the launcher-wide ones; none means direct", () => {
+        const own = (extra) => build({ accounts: [{ ...ACCOUNTS[0], ...extra }, ...ACCOUNTS.slice(1)], properties: { client_ram: '2g', proxyip: '10.0.0.8:1080', selected_account: '111' } }).defaults;
+        expect(own({})).toMatchObject({ ram: '2g', proxyId: 'x_13' });
+        expect(own({ clientRam: '4g' }).ram).toBe('4g');
+        expect(own({ clientRam: 'lots' }).ram).toBe('2g');
+        expect(own({ launchProxy: 'none' }).proxyId).toBeNull();
+        expect(own({ launchProxy: '10.0.0.2:1080:bob:hunter2', proxyIp: '10.0.0.9:1080' }).proxyId).toBe('x_25');
+    });
+
+    test("the dashboard's RAM choices include the default account's own RAM", () => {
+        const accounts = [{ ...ACCOUNTS[0], clientRam: '3g' }, ...ACCOUNTS.slice(1)];
+        const options = build({ accounts, properties: { client_ram: '2g', selected_account: '111' } });
+        expect(options.defaults.ram).toBe('3g');
+        expect(options.ramChoices).toContain('3g');
+    });
+
+    test('each account row carries its own RAM, spoof and proxy for dashboard starts', () => {
+        const accounts = [
+            { ...ACCOUNTS[0], clientRam: '3g', hwidSpoof: true, launchProxy: 'none' },
+            { ...ACCOUNTS[1], clientRam: '6g', hwidSpoof: false, launchProxy: '10.0.0.8:1080' },
+            ACCOUNTS[2]
+        ];
+        const rows = build({ accounts, properties: { client_ram: '2g', hwid_spoof: 'true', proxyip: '10.0.0.8:1080' } }).accounts;
+        expect(rows.map(({ ram, hwidSpoof, proxyId }) => ({ ram, hwidSpoof, proxyId }))).toEqual([
+            { ram: '3g', hwidSpoof: true, proxyId: null },
+            { ram: '6g', hwidSpoof: false, proxyId: 'x_13' },
+            { ram: '2g', hwidSpoof: true, proxyId: 'x_13' }
+        ]);
     });
 
     test('RAM and hardware ID spoofing follow the saved settings, like the Play screen', () => {
