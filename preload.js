@@ -49,6 +49,11 @@ contextBridge.exposeInMainWorld('electron', {
     removeAccounts: () => ipcRenderer.invoke('remove-accounts'),
     setProfileJagexAccount: (account, profile) =>
         ipcRenderer.invoke('set-profile-jagex', account, profile),
+    setLaunchSettingJagexAccount: (account, key, value) =>
+        ipcRenderer.invoke('set-launch-setting-jagex', account, key, value),
+    setHwidSpoofJagexAccount: (account, enabled) =>
+        ipcRenderer.invoke('set-hwid-spoof-jagex', account, enabled),
+    completeAccountSetups: (defaults) => ipcRenderer.invoke('complete-account-setups', defaults),
     clientExists: (version) => ipcRenderer.invoke('client-exists', version),
     launcherExists: () => ipcRenderer.invoke('launcher-exists'),
     overwriteCredentialProperties: (character) =>

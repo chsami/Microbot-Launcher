@@ -8,6 +8,13 @@ const MAX_VERSIONS = 20;
 const MAX_LABEL_LENGTH = 80;
 const MAX_PROFILE_LENGTH = 128;
 
+// launchProxy on an account: this value means start direct, not the launcher-wide proxy
+const DIRECT_PROXY = 'none';
+
+function isRamSetting(value) {
+    return typeof value === 'string' && /^\d+(\.\d+)?[mg]$/i.test(value.trim());
+}
+
 function sanitizeRam(value) {
     if (typeof value !== 'string') return DEFAULT_CLIENT_RAM;
     const match = value.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)([mg])$/);
@@ -54,6 +61,8 @@ function playAccount(accounts, properties) {
 }
 
 function playProxyAddress(account, properties) {
+    const launch = typeof account?.launchProxy === 'string' ? account.launchProxy.trim() : '';
+    if (launch) return launch === DIRECT_PROXY ? '' : launch;
     const own = typeof account?.proxyIp === 'string' ? account.proxyIp.trim() : '';
     if (own) return own;
     return typeof properties.proxyip === 'string' ? properties.proxyip.trim() : '';
@@ -111,18 +120,31 @@ function buildStartOptions({
             profileId: profileIdOf(account?.profile),
             channel,
             version: channel === 'stable' ? stableVersion(properties.version_pref) : null,
-            ram: sanitizeRam(properties.client_ram),
-            hwidSpoof: properties.hwid_spoof === 'true',
+            ram: ramFor(account, properties),
+            hwidSpoof: hwidSpoofFor(account, properties),
             proxyId: proxyIdOf(playProxyAddress(account, properties))
         }
     };
 }
 
+// an account's own RAM wins; accounts that never chose follow the launcher-wide RAM
+function ramFor(account, properties) {
+    return sanitizeRam(isRamSetting(account?.clientRam) ? account.clientRam : properties?.client_ram);
+}
+
+// an account's own on/off wins; accounts that never chose follow the saved default, so nobody's ID changes on upgrade
+function hwidSpoofFor(account, properties) {
+    return typeof account?.hwidSpoof === 'boolean' ? account.hwidSpoof : properties?.hwid_spoof === 'true';
+}
+
 module.exports = {
     DEFAULT_PROFILE,
+    DIRECT_PROXY,
     RAM_CHOICES,
     STABLE_VERSION_PATTERN,
     buildStartOptions,
+    hwidSpoofFor,
+    isRamSetting,
     profileNames,
     profileName,
     ramChoicesFor,

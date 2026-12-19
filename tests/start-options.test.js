@@ -1,4 +1,4 @@
-const { buildStartOptions, ramChoicesFor, sanitizeRam } = require('../libs/start-options.js');
+const { buildStartOptions, hwidSpoofFor, ramChoicesFor, sanitizeRam } = require('../libs/start-options.js');
 
 const ids = {
     account: (accountId) => `a_${accountId}`,
@@ -87,6 +87,25 @@ describe('start options sent to the dashboard', () => {
         expect(build({ properties: {} }).defaults.version).toBeNull();
         const nightly = build({ properties: { version_pref: '2.6.44', client_channel: 'nightly' } }).defaults;
         expect(nightly).toMatchObject({ channel: 'nightly', version: null });
+    });
+
+    test("an account's own hardware ID choice beats the saved default, and only a real on/off counts", () => {
+        expect(hwidSpoofFor({ hwidSpoof: false }, { hwid_spoof: 'true' })).toBe(false);
+        expect(hwidSpoofFor({ hwidSpoof: true }, { hwid_spoof: 'false' })).toBe(true);
+        expect(hwidSpoofFor({}, { hwid_spoof: 'true' })).toBe(true);
+        expect(hwidSpoofFor({ hwidSpoof: 'true' }, { hwid_spoof: 'false' })).toBe(false);
+        expect(hwidSpoofFor(null, { hwid_spoof: 'true' })).toBe(true);
+        const accounts = [{ ...ACCOUNTS[0], hwidSpoof: false }, ...ACCOUNTS.slice(1)];
+        expect(build({ accounts, properties: { hwid_spoof: 'true', selected_account: '111' } }).defaults.hwidSpoof).toBe(false);
+    });
+
+    test("an account's own RAM and launch proxy beat the launcher-wide ones; none means direct", () => {
+        const own = (extra) => build({ accounts: [{ ...ACCOUNTS[0], ...extra }, ...ACCOUNTS.slice(1)], properties: { client_ram: '2g', proxyip: '10.0.0.8:1080', selected_account: '111' } }).defaults;
+        expect(own({})).toMatchObject({ ram: '2g', proxyId: 'x_13' });
+        expect(own({ clientRam: '4g' }).ram).toBe('4g');
+        expect(own({ clientRam: 'lots' }).ram).toBe('2g');
+        expect(own({ launchProxy: 'none' }).proxyId).toBeNull();
+        expect(own({ launchProxy: '10.0.0.2:1080:bob:hunter2', proxyIp: '10.0.0.9:1080' }).proxyId).toBe('x_25');
     });
 
     test('RAM and hardware ID spoofing follow the saved settings, like the Play screen', () => {

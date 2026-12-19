@@ -2,6 +2,8 @@ const {
     DEFAULT_PROFILE,
     STABLE_VERSION_PATTERN,
     buildStartOptions,
+    hwidSpoofFor,
+    isRamSetting,
     profileNames,
     ramChoicesFor
 } = require('./start-options.js');
@@ -294,8 +296,10 @@ module.exports = function setupProfileLauncher(deps) {
         return startClient(profile, target.account, {
             version: resolved.version,
             proxy: { proxyIp },
-            ramPreference: typeof properties.client_ram === 'string' ? properties.client_ram : '',
-            hwidSpoof: properties.hwid_spoof === 'true'
+            ramPreference: isRamSetting(target.account.clientRam)
+                ? target.account.clientRam.trim()
+                : typeof properties.client_ram === 'string' ? properties.client_ram : '',
+            hwidSpoof: hwidSpoofFor(target.account, properties)
         });
     };
 

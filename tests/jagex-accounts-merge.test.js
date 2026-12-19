@@ -27,6 +27,17 @@ describe('mergeAccounts', () => {
         });
     });
 
+    test('logging an account in again through another proxy makes that its launch proxy; no proxy keeps it', () => {
+        const existing = [{ accountId: 'a', displayName: 'A', proxyIp: '192.0.2.1:1080', launchProxy: '192.0.2.1:1080', clientRam: '4g' }];
+        const fetched = [{ accountId: 'a', displayName: 'A' }];
+        const moved = mergeAccounts(existing, fetched, 's2', 'now', { proxyIp: '192.0.2.2:1080' }).accounts[0];
+        expect(moved).toMatchObject({ proxyIp: '192.0.2.2:1080', launchProxy: '192.0.2.2:1080', clientRam: '4g' });
+        const same = mergeAccounts(existing, fetched, 's2', 'now', { proxyIp: '192.0.2.1:1080' }).accounts[0];
+        expect(same.launchProxy).toBe('192.0.2.1:1080');
+        const direct = mergeAccounts([{ ...existing[0], launchProxy: 'none' }], fetched, 's2', 'now', { proxyIp: '' }).accounts[0];
+        expect(direct.launchProxy).toBe('none');
+    });
+
     test('fills display names of every existing unnamed character', () => {
         const fetched = [
             { accountId: 'fake-char-1', displayName: 'FakeOne', userHash: 'fake-hash-a' },

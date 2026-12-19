@@ -254,7 +254,11 @@ function mergeAccounts(existingAccounts, fetchedAccounts, sessionId, now, accoun
             continue;
         }
         const current = accounts[index];
-        const next = { ...current, ...fetched, ...fieldsFor(false), sessionId };
+        const fields = fieldsFor(false);
+        const next = { ...current, ...fetched, ...fields, sessionId };
+        // logged in again through another proxy: the account now plays through that one
+        const loginProxy = typeof fields.proxyIp === 'string' ? fields.proxyIp.trim() : '';
+        if (loginProxy && loginProxy !== current.proxyIp && typeof current.launchProxy === 'string') next.launchProxy = loginProxy;
         if (!hasDisplayName(fetched)) {
             next.displayName = current.displayName;
         }

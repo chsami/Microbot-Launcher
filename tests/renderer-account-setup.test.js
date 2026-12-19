@@ -1,0 +1,341 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const { element, select, flush, findAll } = require('./__fixtures__/renderer-dom.js');
+const { completeAccountSetups } = require('../libs/accounts-loader.js');
+
+const P7 = '203.0.113.7:1080';
+const P9 = '198.51.100.9:1080';
+
+// Account C: no proxy, spoof on, 10 GB. Account F: another profile, 2 GB, spoof on, Proxy 7. Account K shares Proxy 7.
+const C = { accountId: 'c', displayName: 'Account C', profile: 'default', clientRam: '10g', hwidSpoof: true, launchProxy: 'none' };
+const F = { accountId: 'f', displayName: 'Account F', profile: 'Alpha', clientRam: '2g', hwidSpoof: true, launchProxy: P7 };
+const K = { accountId: 'k', displayName: 'Account K', profile: 'default', clientRam: '1g', hwidSpoof: false, launchProxy: P7 };
+
+describe('each account owns its profile, RAM, spoof and proxy', () => {
+    let context;
+    let electron;
+    let elements;
+    let properties;
+    let accountsFile;
+
+    const clone = (value) => JSON.parse(JSON.stringify(value));
+    const setAccount = (id, change) => {
+        const account = accountsFile.find((a) => a.accountId === id);
+        if (!account) return { error: 'Account not found' };
+        change(account);
+        return { success: true };
+    };
+
+    const boot = async () => {
+        elements = {
+            character: select(),
+            profile: select(),
+            'client-ram': select(),
+            'hwid-spoof': element({ checked: false }),
+            'proxy-ip': select(),
+            'account-setup-note': element({ textContent: '' }),
+            'loader-container': element(),
+            'accounts-dropdown-container': element(),
+            play: element(),
+            logout: element(),
+            'add-accounts': element()
+        };
+        ['1g', '2g', '4g'].forEach((value) => elements['client-ram'].appendChild({ value, dataset: {} }));
+        const noop = () => {};
+        electron = {
+            ipcRenderer: { receive: noop },
+            logError: noop,
+            errorAlert: jest.fn(),
+            readProperties: async () => clone(properties),
+            writeProperties: jest.fn(async (p) => { properties = clone(p); }),
+            readAccounts: async () => clone(accountsFile),
+            listProfiles: async () => ['Alpha', 'Beta'],
+            completeAccountSetups: jest.fn(async (defaults) => {
+                const changed = completeAccountSetups(accountsFile, defaults);
+                return { success: true, changed };
+            }),
+            setProfileJagexAccount: jest.fn(async (id, profile) => setAccount(id, (a) => { a.profile = profile; })),
+            setHwidSpoofJagexAccount: jest.fn(async (id, on) => setAccount(id, (a) => { a.hwidSpoof = on; })),
+            setLaunchSettingJagexAccount: jest.fn(async (id, key, value) => setAccount(id, (a) => { a[key] = value; })),
+            showConfirmationDialog: jest.fn(async () => false),
+            openClient: jest.fn(async () => ({})),
+            alerts: null
+        };
+        context = vm.createContext({
+            window: { electron, addEventListener: noop },
+            document: {
+                getElementById: (id) => elements[id] || null,
+                createElement: () => element(),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener: noop,
+                removeEventListener: noop,
+                body: element()
+            },
+            Event: class { constructor(type) { this.type = type; } },
+            console,
+            setImmediate,
+            requestAnimationFrame: (fn) => fn(),
+            getComputedStyle: () => ({ getPropertyValue: () => '' }),
+            sessionStorage: { getItem: () => null, setItem: noop }
+        });
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8'), context);
+        vm.runInContext('resolveLaunchVersion = async () => "2.0.0"; recordClientUse = async () => {}; maybeShowProxyLoginInfo = async () => {};', context);
+        vm.runInContext('wireAccountChange();', context);
+        context.populateProfileSelector(['Alpha', 'Beta'], null);
+        await context.setupRamInput();
+        await context.setupHwidSpoofInput();
+        await context.setupProxyInput();
+        const data = await context.safeReadAccounts();
+        vm.runInContext(`accounts = ${JSON.stringify(data)};`, context);
+        await context.selectStartupAccount(data);
+        await settle();
+    };
+    const settle = async () => {
+        for (let i = 0; i < 6; i++) await flush();
+    };
+    const pick = async (id) => {
+        context.updateCharacterSelection(id, { suppressRender: true });
+        await settle();
+    };
+    const shown = () => ({
+        profile: elements.profile.value,
+        ram: elements['client-ram'].value,
+        spoof: elements['hwid-spoof'].checked,
+        proxy: elements['proxy-ip'].value
+    });
+    const change = async (id, value) => {
+        const el = elements[id];
+        if (id === 'hwid-spoof') el.checked = value;
+        else el.value = value;
+        for (const fn of el.listeners.change || []) await fn({ target: el });
+        await settle();
+    };
+
+    beforeEach(async () => {
+        properties = {
+            client_ram: '4g',
+            hwid_spoof: 'false',
+            proxyip: P9,
+            proxies: [{ name: 'Proxy 7', address: P7 }, { name: 'Proxy 9', address: P9 }]
+        };
+        accountsFile = [clone(C), clone(F), clone(K)];
+        await boot();
+    });
+
+    test('C to F to C: all four values swap in place and each account comes back exactly', async () => {
+        await pick('c');
+        expect(shown()).toEqual({ profile: 'default', ram: '10g', spoof: true, proxy: '' });
+        await pick('f');
+        expect(shown()).toEqual({ profile: 'Alpha', ram: '2g', spoof: true, proxy: P7 });
+        expect(elements['account-setup-note'].textContent).toBe('Saved for Account F');
+        await pick('c');
+        expect(shown()).toEqual({ profile: 'default', ram: '10g', spoof: true, proxy: '' });
+        expect(elements['account-setup-note'].textContent).toBe('Saved for Account C');
+    });
+
+    test('a change saves to the selected account only', async () => {
+        await pick('c');
+        await change('client-ram', '4g');
+        await change('hwid-spoof', false);
+        await change('proxy-ip', P9);
+        await change('profile', 'Beta');
+        expect(accountsFile.find((a) => a.accountId === 'c')).toMatchObject({ clientRam: '4g', hwidSpoof: false, launchProxy: P9, profile: 'Beta' });
+        expect(accountsFile.find((a) => a.accountId === 'f')).toEqual(F);
+        await pick('f');
+        expect(shown()).toEqual({ profile: 'Alpha', ram: '2g', spoof: true, proxy: P7 });
+    });
+
+    test('No proxy is a remembered choice: picking it saves direct on the account and Play starts direct', async () => {
+        await pick('f');
+        await change('proxy-ip', '');
+        expect(accountsFile.find((a) => a.accountId === 'f').launchProxy).toBe('none');
+        await context.openClient();
+        expect(electron.openClient.mock.calls[0][1]).toEqual({ proxyIp: '' });
+        expect(electron.showConfirmationDialog).not.toHaveBeenCalled();
+    });
+
+    test('after a restart both accounts keep their setup, and the starred one opens first', async () => {
+        properties.preferred_account = 'f';
+        await boot();
+        expect(elements.character.value).toBe('f');
+        expect(shown()).toEqual({ profile: 'Alpha', ram: '2g', spoof: true, proxy: P7 });
+        await pick('c');
+        expect(shown()).toEqual({ profile: 'default', ram: '10g', spoof: true, proxy: '' });
+    });
+
+    test('K shares Proxy 7 with F and starts through it without a warning', async () => {
+        await pick('k');
+        expect(shown().proxy).toBe(P7);
+        await context.openClient();
+        expect(electron.showConfirmationDialog).not.toHaveBeenCalled();
+        expect(electron.openClient.mock.calls[0][1]).toEqual({ proxyIp: P7 });
+    });
+
+    test('the proxy menu says who uses each proxy', async () => {
+        await pick('c');
+        const labels = elements['proxy-ip'].options.map((o) => o.textContent);
+        // the selected account is not repeated: the closed menu stays as short as before
+        expect(labels).toContain('No proxy');
+        expect(labels.find((l) => l.startsWith('Proxy 7'))).toBe('Proxy 7 (203.0.113.7:1080) · also used by Account F, Account K');
+        // the selected entry keeps its plain name, so the closed menu looks as before
+        await pick('f');
+        const after = elements['proxy-ip'].options.map((o) => o.textContent);
+        expect(after).toContain('Proxy 7 (203.0.113.7:1080)');
+        expect(after).toContain('No proxy · also used by Account C');
+        expect(labels.find((l) => l.startsWith('Proxy 9'))).toBe('Proxy 9 (198.51.100.9:1080)');
+    });
+
+    test('the profile menu marks the default profile and who uses each profile', async () => {
+        properties.default_profile = 'Beta';
+        await boot();
+        const labels = elements.profile.options.map((o) => o.textContent);
+        expect(labels).toEqual(['Default', 'Alpha · also used by Account F', 'Beta · default for new accounts']);
+        // the menu is filled again when profiles change; the labels come back with it
+        context.populateProfileSelector(['Alpha', 'Beta'], 'default');
+        expect(elements.profile.options.map((o) => o.textContent)).toEqual(labels);
+    });
+
+    test('each account row shows a star icon and one line with its setup', async () => {
+        properties.preferred_account = 'f';
+        await boot();
+        context.renderAccountsList();
+        const toggle = findAll(elements['accounts-dropdown-container'], (n) => n.className === 'accounts-dropdown-toggle')[0];
+        toggle.listeners.click.forEach((fn) => fn({ stopPropagation() {}, preventDefault() {} }));
+        const lines = findAll(elements['accounts-dropdown-container'], (n) => n.className === 'account-option-meta').map((n) => n.textContent);
+        expect(lines).toEqual([
+            'Default · 10 GB · Spoof on · No proxy',
+            'Alpha · 2 GB · Spoof on · Proxy 7',
+            'Default · 1 GB · Spoof off · Proxy 7'
+        ]);
+        const stars = findAll(elements['accounts-dropdown-container'], (n) => n.className === 'account-option-star');
+        expect(stars.map((s) => s.attributes['aria-pressed'])).toEqual(['false', 'true', 'false']);
+        expect(stars.every((s) => /<svg/.test(s.innerHTML))).toBe(true);
+    });
+
+    test('existing accounts start from the shared values they used before (migration)', async () => {
+        const LOGIN = '192.0.2.5:1080';
+        accountsFile = [{ accountId: 'old1', displayName: 'Old 1' }, { accountId: 'old2', displayName: 'Old 2', profile: 'Alpha', proxyIp: LOGIN }];
+        properties.hwid_spoof = 'true';
+        await boot();
+        expect(accountsFile).toEqual([
+            { accountId: 'old1', displayName: 'Old 1', profile: 'default', clientRam: '4g', hwidSpoof: true, launchProxy: P9 },
+            { accountId: 'old2', displayName: 'Old 2', profile: 'Alpha', proxyIp: LOGIN, clientRam: '4g', hwidSpoof: true, launchProxy: LOGIN }
+        ]);
+        // the proxy it logged in through joins the saved list, as selecting the account used to do
+        expect(properties.proxies.map((p) => p.address)).toContain(LOGIN);
+        expect(properties.proxyip).toBe(P9);
+    });
+
+    test('a new account starts from the default profile plus the RAM, spoof and proxy of the account used last', async () => {
+        properties.default_profile = 'Beta';
+        await pick('c');
+        await change('client-ram', '2g');
+        await change('proxy-ip', '');
+        accountsFile.push({ accountId: 'n', displayName: 'Account N' });
+        const data = await context.safeReadAccounts();
+        expect(data.find((a) => a.accountId === 'n')).toEqual({
+            accountId: 'n', displayName: 'Account N', profile: 'Beta', clientRam: '2g', hwidSpoof: true, launchProxy: 'none'
+        });
+    });
+
+    test('a proxy removed from the list asks before starting; Cancel starts nothing', async () => {
+        accountsFile[1].launchProxy = '192.0.2.99:1080';
+        await boot();
+        await pick('f');
+        expect(shown().proxy).toBe('');
+        await context.openClient();
+        expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(electron.showConfirmationDialog.mock.calls[0])).not.toContain('192.0.2.99');
+        expect(electron.openClient).not.toHaveBeenCalled();
+        electron.showConfirmationDialog.mockResolvedValueOnce(true);
+        await context.openClient();
+        expect(electron.openClient.mock.calls[0][1]).toEqual({ proxyIp: '' });
+    });
+
+    test('redrawing the proxy menu (proxy manager, plan sync) keeps showing the account proxy', async () => {
+        await pick('f');
+        context.renderProxySelect(context.readSavedProxies(properties), P9);
+        expect(shown().proxy).toBe(P7);
+    });
+
+    test('migration on start-up uses the saved values, even when an account with its own values is already selected', async () => {
+        accountsFile.push({ accountId: 'old', displayName: 'Old' });
+        vm.runInContext(`accounts = ${JSON.stringify([C, F, K])}; setupsCompletedOnce = false;`, context);
+        await pick('f');
+        vm.runInContext('setupsCompletedOnce = false;', context);
+        await context.safeReadAccounts();
+        expect(accountsFile.find((a) => a.accountId === 'old')).toMatchObject({ clientRam: '4g', hwidSpoof: false, launchProxy: P9 });
+    });
+
+    test('two reads at once both get the completed accounts', async () => {
+        accountsFile.push({ accountId: 'n', displayName: 'Account N' });
+        const [a, b] = await Promise.all([context.safeReadAccounts(), context.safeReadAccounts()]);
+        expect(a.find((x) => x.accountId === 'n').launchProxy).toBeTruthy();
+        expect(b.find((x) => x.accountId === 'n').launchProxy).toBeTruthy();
+    });
+
+    test('an invalid saved value is repaired', async () => {
+        accountsFile[0].clientRam = 'lots';
+        const data = await context.safeReadAccounts();
+        expect(data.find((x) => x.accountId === 'c').clientRam).toMatch(/^\d+[mg]$/);
+    });
+
+    test('a profile change that finishes after another account was picked saves on the first account only', async () => {
+        await pick('c');
+        let release;
+        electron.setProfileJagexAccount.mockImplementationOnce((id, profile) => new Promise((r) => { release = () => r(setAccount(id, (a) => { a.profile = profile; })); }));
+        elements.profile.value = 'Beta';
+        const done = elements.profile.listeners.change[0]({ target: elements.profile });
+        context.updateCharacterSelection('f', { suppressRender: true });
+        release();
+        await done;
+        await settle();
+        expect(accountsFile.find((a) => a.accountId === 'c').profile).toBe('Beta');
+        expect(vm.runInContext("accounts.find((a) => a.accountId === 'f').profile", context)).toBe('Alpha');
+    });
+
+    test('a plan proxy whose login rotated still counts its accounts', async () => {
+        properties.proxies = [{ name: 'Plan', address: '203.0.113.7:1080:user:newpass', planId: 'p1' }, { name: 'Proxy 9', address: P9 }];
+        accountsFile[1].launchProxy = '203.0.113.7:1080:user:oldpass';
+        accountsFile[2].launchProxy = '203.0.113.7:1080:user:oldpass';
+        await boot();
+        await pick('c');
+        expect(elements['proxy-ip'].options.map((o) => o.textContent)).toContain('Plan (203.0.113.7:1080) · also used by Account F, Account K');
+    });
+
+    test('Play right after a switch starts the new account with its own setup, even before the menus catch up', async () => {
+        await pick('c');
+        elements.character.value = 'f';
+        await context.openClient();
+        const [, proxy, account, ram, spoof] = electron.openClient.mock.calls[0];
+        expect({ proxy, profile: account.profile, ram, spoof }).toEqual({ proxy: { proxyIp: P7 }, profile: 'Alpha', ram: '2g', spoof: true });
+        await settle();
+    });
+
+    test('first run with no accounts shows the saved values and the default profile', async () => {
+        accountsFile = [];
+        properties.default_profile = 'Beta';
+        await boot();
+        expect(shown()).toEqual({ profile: 'Beta', ram: '4g', spoof: false, proxy: P9 });
+        expect(elements['account-setup-note'].textContent).toBe('');
+    });
+
+    test('removing a proxy that accounts use says which and keeps it on Cancel', async () => {
+        elements['proxy-list'] = element();
+        await pick('c');
+        context.renderProxyList(context.readSavedProxies(properties), '');
+        const removes = findAll(elements['proxy-list'], (n) => n.className === 'proxy-row-remove');
+        await removes[0].listeners.click[0]();
+        expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
+        expect(electron.showConfirmationDialog.mock.calls[0][1]).toContain('Account F, Account K');
+        expect(properties.proxies.map((p) => p.address)).toContain(P7);
+        // the selected account is named too when it is one of them
+        await pick('f');
+        context.renderProxyList(context.readSavedProxies(properties), '');
+        await findAll(elements['proxy-list'], (n) => n.className === 'proxy-row-remove')[0].listeners.click[0]();
+        expect(electron.showConfirmationDialog.mock.calls[1][1]).toContain('Account F, Account K');
+    });
+});

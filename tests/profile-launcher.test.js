@@ -173,6 +173,24 @@ describe('launching a profile without the launcher window', () => {
         expect(deps.launch.mock.calls[0][0].hwidSpoof).toBe(true);
     });
 
+    test("an account's own hardware ID choice beats the saved default", async () => {
+        const { deps, launchProfile } = setup({
+            accounts: [{ ...JAGEX_MAIN, hwidSpoof: false }, JAGEX_ALT],
+            properties: { hwid_spoof: 'true' }
+        });
+        await launchProfile('main');
+        expect(deps.launch.mock.calls[0][0].hwidSpoof).toBe(false);
+    });
+
+    test("an account's own RAM beats the launcher-wide RAM", async () => {
+        const { deps, launchProfile } = setup({
+            accounts: [{ ...JAGEX_MAIN, clientRam: '4g' }, JAGEX_ALT],
+            properties: { client_ram: '2g' }
+        });
+        await launchProfile('main');
+        expect(deps.launch.mock.calls[0][0].ramPreference).toBe('4g');
+    });
+
     test('a profile no Jagex account uses is refused', async () => {
         const { deps, launchProfile } = setup();
         await expect(launchProfile('ironman')).resolves.toMatchObject({ problem: { kind: 'jagex-account-needed', title: 'Jagex Account Needed' } });

@@ -1,3 +1,12 @@
+const { parseProxyEndpoint } = require('./proxy-choices.js');
+const { DIRECT_PROXY, isRamSetting } = require('./start-options.js');
+
+// per-account launch settings; a missing field means the account follows the launcher-wide value
+const LAUNCH_SETTINGS = {
+    clientRam: isRamSetting,
+    launchProxy: (value) => value === DIRECT_PROXY || Boolean(parseProxyEndpoint(value))
+};
+
 function orderAccounts(accounts) {
     accounts.sort(
         (a, b) => new Date(b.createdOn) - new Date(a.createdOn)
@@ -165,6 +174,83 @@ module.exports = async function (deps) {
             return { error: error.message };
         }
     });
+
+    // one read-change-write of a single account in accounts.json
+    const updateAccount = (accountID, change) => {
+        try {
+            const accounts = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            const account = Array.isArray(accounts) ? accounts.find((acc) => acc.accountId === accountID) : null;
+            if (!account) return { error: 'Account not found' };
+            change(account);
+            fs.writeFileSync(filePath, JSON.stringify(accounts, null, 2));
+            return { success: true };
+        } catch (error) {
+            log.error(error.message);
+            return { error: error.message };
+        }
+    };
+
+    // gives every account its own profile, RAM, spoof and proxy, from the values it used before (one write)
+    ipcMain.handle('complete-account-setups', async (event, defaults) => {
+        try {
+            if (!fs.existsSync(filePath)) return { success: true, changed: false };
+            const accounts = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            if (!Array.isArray(accounts)) return { error: 'Accounts data is in an unexpected format.' };
+            const changed = completeAccountSetups(accounts, defaults);
+            if (changed) fs.writeFileSync(filePath, JSON.stringify(accounts, null, 2));
+            return { success: true, changed };
+        } catch (error) {
+            log.error(error.message);
+            return { error: error.message };
+        }
+    });
+
+    // value null clears the account's own setting
+    ipcMain.handle('set-launch-setting-jagex', async (event, accountID, key, value) => {
+        const valid = Object.prototype.hasOwnProperty.call(LAUNCH_SETTINGS, key) ? LAUNCH_SETTINGS[key] : null;
+        if (!valid || (value !== null && (typeof value !== 'string' || !valid(value.trim())))) {
+            return { error: 'That setting is not valid.' };
+        }
+        return updateAccount(accountID, (account) => {
+            if (value === null) delete account[key];
+            else account[key] = value.trim();
+        });
+    });
+
+    ipcMain.handle('set-hwid-spoof-jagex', async (event, accountID, enabled) => {
+        if (typeof enabled !== 'boolean') return { error: 'Hardware ID spoofing must be on or off.' };
+        return updateAccount(accountID, (account) => {
+            account.hwidSpoof = enabled;
+        });
+    });
 };
 
+// Every account owns its profile, RAM, spoof and proxy. An account without them (saved before this, or just added)
+// takes the values it would have launched with: its pinned or last profile, the given RAM and spoof, and the proxy
+// it logged in through, else the given proxy. Returns whether anything changed.
+function completeAccountSetups(accounts, defaults = {}) {
+    const ram = isRamSetting(defaults.clientRam) ? defaults.clientRam.trim().toLowerCase() : '1g';
+    const proxy = typeof defaults.launchProxy === 'string' && LAUNCH_SETTINGS.launchProxy(defaults.launchProxy.trim())
+        ? defaults.launchProxy.trim()
+        : DIRECT_PROXY;
+    const profile = typeof defaults.profile === 'string' && defaults.profile.trim() ? defaults.profile.trim() : 'default';
+    let changed = false;
+    for (const account of accounts) {
+        if (!account || typeof account !== 'object') continue;
+        const before = JSON.stringify(account);
+        if (typeof account.preferredProfile === 'string' && account.preferredProfile.trim()) account.profile = account.preferredProfile.trim();
+        delete account.preferredProfile;
+        if (typeof account.profile !== 'string' || !account.profile.trim()) account.profile = profile;
+        if (!isRamSetting(account.clientRam)) account.clientRam = ram;
+        if (typeof account.hwidSpoof !== 'boolean') account.hwidSpoof = defaults.hwidSpoof === true;
+        if (typeof account.launchProxy !== 'string' || !LAUNCH_SETTINGS.launchProxy(account.launchProxy.trim())) {
+            const own = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+            account.launchProxy = own && parseProxyEndpoint(own) ? own : proxy;
+        }
+        if (JSON.stringify(account) !== before) changed = true;
+    }
+    return changed;
+}
+
 module.exports.orderAccounts = orderAccounts;
+module.exports.completeAccountSetups = completeAccountSetups;
