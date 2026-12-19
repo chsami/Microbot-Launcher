@@ -147,12 +147,28 @@ module.exports = async function (deps) {
                 return { error: 'No accounts found to refresh' };
             }
 
+            // a session logged in without a proxy refreshes through the account's own saved proxy when it has one, so Jagex
+            // never sees the real IP of an account the launcher shows behind a proxy
+            let properties = {};
+            try {
+                const propertiesPath = path.join(microbotDir, 'resource_versions.json');
+                if (fs.existsSync(propertiesPath)) properties = JSON.parse(fs.readFileSync(propertiesPath, 'utf8')) || {};
+            } catch (err) {
+                log.warn(`Could not read the saved proxies for refresh: ${err.message}`);
+            }
+            const viewed = require(path.join(projectDir, 'libs', 'proxy-choices.js'))({ fs, path, microbotDir })
+                .withLaunchProxies(accountsData, properties);
+            const ownProxy = (account) => {
+                const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
+                return launch && launch !== 'none' && launch !== 'missing' ? launch : '';
+            };
+
             const proxyBySession = new Map();
-            for (const account of accountsData) {
+            for (const account of viewed) {
                 if (!account?.sessionId || proxyBySession.has(account.sessionId)) continue;
                 proxyBySession.set(
                     account.sessionId,
-                    typeof account.proxyIp === 'string' ? account.proxyIp : proxy?.proxyIp
+                    typeof account.proxyIp === 'string' ? account.proxyIp.trim() || ownProxy(account) : proxy?.proxyIp
                 );
             }
             if (proxyBySession.size === 0) {
