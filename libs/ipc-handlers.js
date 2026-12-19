@@ -162,45 +162,57 @@ module.exports = async function (deps) {
 
             // the login proxy, else the account's own saved proxy, else (older accounts) the proxy the launcher shows;
             // null when the account's saved proxy was removed: that session is not refreshed from the real IP
-            const refreshProxy = (account) => {
-                const login = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
-                const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
-                if (login) return login;
-                if (launch === 'missing') return null;
-                if (launch && launch !== 'none') return launch;
-                return (launch || typeof account.proxyIp === 'string') ? '' : proxy?.proxyIp;
-            };
-
-            const proxyBySession = new Map();
-            let skippedSessions = 0;
+            // One refresh per Jagex session, through: the login proxy of any of its characters, else a character's own
+            // saved proxy, else (older accounts) the proxy the launcher shows. A session with a character whose saved
+            // proxy was removed is not refreshed rather than refreshed from the real IP.
+            const sessions = new Map();
             for (const account of viewed) {
-                if (!account?.sessionId || proxyBySession.has(account.sessionId)) continue;
-                const chosen = refreshProxy(account);
-                if (chosen === null) {
-                    proxyBySession.set(account.sessionId, null);
-                    skippedSessions++;
-                    continue;
-                }
-                proxyBySession.set(account.sessionId, chosen);
+                if (!account?.sessionId) continue;
+                if (!sessions.has(account.sessionId)) sessions.set(account.sessionId, []);
+                sessions.get(account.sessionId).push(account);
             }
-            if (proxyBySession.size === 0) {
+            if (sessions.size === 0) {
                 return { error: 'No sessionId found in accounts.json' };
             }
+            const text = (value) => (typeof value === 'string' ? value.trim() : '');
+            const sessionProxy = (characters) => {
+                const login = characters.map((account) => text(account.proxyIp)).find(Boolean);
+                if (login) return login;
+                if (characters.some((account) => text(account.launchProxy) === 'missing')) return null;
+                const own = characters.map((account) => text(account.launchProxy)).find((launch) => launch && launch !== 'none');
+                if (own) return own;
+                const first = characters[0];
+                return (text(first.launchProxy) || typeof first.proxyIp === 'string') ? '' : proxy?.proxyIp;
+            };
 
-            let failedSessions = skippedSessions;
-            for (const [sessionId, proxyIp] of proxyBySession) {
-                if (proxyIp === null) continue;
+            let failedSessions = 0;
+            const skippedNames = [];
+            let skippedSessions = 0;
+            for (const [sessionId, characters] of sessions) {
+                const proxyIp = sessionProxy(characters);
+                if (proxyIp === null) {
+                    skippedSessions++;
+                    characters
+                        .filter((account) => text(account.launchProxy) === 'missing')
+                        .forEach((account) => skippedNames.push(text(account.displayName) || 'a Jagex account'));
+                    continue;
+                }
                 const status = await refreshSession(writeAccountsToFile, sessionId, proxyIp);
                 if (!status || !status.ok) {
                     failedSessions++;
                 }
             }
-            const warning =
-                failedSessions > 0
-                    ? `${failedSessions} of ${proxyBySession.size} Jagex session(s) could not be refreshed (expired or proxy unreachable?). Please log in again with those accounts.`
-                    : undefined;
-            if (failedSessions === proxyBySession.size) {
-                return { error: warning, failedSessions };
+            const refreshed = sessions.size - skippedSessions;
+            const warnings = [];
+            if (failedSessions > 0) {
+                warnings.push(`${failedSessions} of ${refreshed} Jagex session(s) could not be refreshed (expired or proxy unreachable?). Please log in again with those accounts.`);
+            }
+            if (skippedSessions > 0) {
+                warnings.push(`Not refreshed because their proxy was removed: ${skippedNames.join(', ')}. Pick a proxy for them, then refresh again.`);
+            }
+            const warning = warnings.length ? warnings.join(' ') : undefined;
+            if (failedSessions + skippedSessions === sessions.size) {
+                return { error: warning, failedSessions, skippedSessions };
             }
 
             // Re-read accounts after refresh
@@ -211,6 +223,7 @@ module.exports = async function (deps) {
                     success: true,
                     accounts: Array.isArray(updatedAccounts) ? proxyChoices.withLaunchProxies(updatedAccounts, properties) : updatedAccounts,
                     failedSessions,
+                    skippedSessions,
                     warning
                 };
             } catch (err) {

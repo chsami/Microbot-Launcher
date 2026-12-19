@@ -268,7 +268,7 @@ describe('refresh-accounts IPC handler', () => {
         fs.writeFileSync(
             path.join(testTempDir, 'accounts.json'),
             JSON.stringify([
-                { accountId: 'g1', sessionId: 'SESSION_G', proxyIp: '', launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' },
+                { accountId: 'g1', displayName: 'Account G', sessionId: 'SESSION_G', proxyIp: '', launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' },
                 { accountId: 'h1', sessionId: 'SESSION_H', launchProxy: 'none' }
             ])
         );
@@ -277,7 +277,10 @@ describe('refresh-accounts IPC handler', () => {
         const result = await registeredHandlers['refresh-accounts']({}, { proxyIp: '' });
 
         expect(writeAccountsToFile.mock.calls).toEqual([['SESSION_H']]);
-        expect(result.failedSessions).toBe(1);
+        // reported apart from sessions that failed, naming the account
+        expect(result.failedSessions).toBe(0);
+        expect(result.skippedSessions).toBe(1);
+        expect(result.warning).toContain('Not refreshed because their proxy was removed: Account G.');
     });
 
     test('refresh-accounts hands back accounts with their saved proxies resolved, never raw references', async () => {
@@ -292,6 +295,26 @@ describe('refresh-accounts IPC handler', () => {
         const result = await registeredHandlers['refresh-accounts']({}, { proxyIp: '' });
 
         expect(result.accounts[0].launchProxy).toBe('4.4.4.4:1080');
+    });
+
+    test('refresh-accounts looks at every character of a session, not only the first one', async () => {
+        const { startLoginProxy } = require('../libs/login-proxy.js');
+        startLoginProxy.mockImplementation(async (uri) => ({ httpOptions: { via: uri }, close: jest.fn(async () => {}) }));
+        const props = { proxies: [{ name: 'Home', address: '4.4.4.4:1080' }] };
+        fs.writeFileSync(path.join(testTempDir, 'resource_versions.json'), JSON.stringify(props));
+        const ref = require('../libs/proxy-choices.js')({ fs, path, microbotDir: testTempDir }).proxyRef('4.4.4.4:1080', props);
+        fs.writeFileSync(
+            path.join(testTempDir, 'accounts.json'),
+            JSON.stringify([
+                { accountId: 'j1', sessionId: 'SESSION_J', proxyIp: '', launchProxy: 'none' },
+                { accountId: 'j2', sessionId: 'SESSION_J', proxyIp: '', launchProxy: ref }
+            ])
+        );
+        writeAccountsToFile.mockResolvedValue({ ok: true });
+
+        await registeredHandlers['refresh-accounts']({}, { proxyIp: '' });
+
+        expect(writeAccountsToFile.mock.calls).toEqual([['SESSION_J', { via: 'socks5://4.4.4.4:1080' }]]);
     });
 
     test('refresh-accounts keeps refreshing other sessions when one stored proxy cannot start', async () => {
