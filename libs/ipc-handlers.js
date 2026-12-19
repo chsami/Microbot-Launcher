@@ -154,29 +154,42 @@ module.exports = async function (deps) {
                 const propertiesPath = path.join(microbotDir, 'resource_versions.json');
                 if (fs.existsSync(propertiesPath)) properties = JSON.parse(fs.readFileSync(propertiesPath, 'utf8')) || {};
             } catch (err) {
-                log.warn(`Could not read the saved proxies for refresh: ${err.message}`);
+                // the message of a JSON error can quote the file, which holds proxy logins
+                log.warn(`Could not read the saved proxies for refresh (${err.name}).`);
             }
-            const viewed = require(path.join(projectDir, 'libs', 'proxy-choices.js'))({ fs, path, microbotDir })
-                .withLaunchProxies(accountsData, properties);
-            const ownProxy = (account) => {
+            const proxyChoices = require(path.join(projectDir, 'libs', 'proxy-choices.js'))({ fs, path, microbotDir });
+            const viewed = proxyChoices.withLaunchProxies(accountsData, properties);
+
+            // the login proxy, else the account's own saved proxy, else (older accounts) the proxy the launcher shows;
+            // null when the account's saved proxy was removed: that session is not refreshed from the real IP
+            const refreshProxy = (account) => {
+                const login = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
                 const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
-                return launch && launch !== 'none' && launch !== 'missing' ? launch : '';
+                if (login) return login;
+                if (launch === 'missing') return null;
+                if (launch && launch !== 'none') return launch;
+                return (launch || typeof account.proxyIp === 'string') ? '' : proxy?.proxyIp;
             };
 
             const proxyBySession = new Map();
+            let skippedSessions = 0;
             for (const account of viewed) {
                 if (!account?.sessionId || proxyBySession.has(account.sessionId)) continue;
-                proxyBySession.set(
-                    account.sessionId,
-                    typeof account.proxyIp === 'string' ? account.proxyIp.trim() || ownProxy(account) : proxy?.proxyIp
-                );
+                const chosen = refreshProxy(account);
+                if (chosen === null) {
+                    proxyBySession.set(account.sessionId, null);
+                    skippedSessions++;
+                    continue;
+                }
+                proxyBySession.set(account.sessionId, chosen);
             }
             if (proxyBySession.size === 0) {
                 return { error: 'No sessionId found in accounts.json' };
             }
 
-            let failedSessions = 0;
+            let failedSessions = skippedSessions;
             for (const [sessionId, proxyIp] of proxyBySession) {
+                if (proxyIp === null) continue;
                 const status = await refreshSession(writeAccountsToFile, sessionId, proxyIp);
                 if (!status || !status.ok) {
                     failedSessions++;
@@ -194,7 +207,12 @@ module.exports = async function (deps) {
             try {
                 const updatedRaw = fs.readFileSync(accountsPath, 'utf8');
                 const updatedAccounts = JSON.parse(updatedRaw);
-                return { success: true, accounts: updatedAccounts, failedSessions, warning };
+                return {
+                    success: true,
+                    accounts: Array.isArray(updatedAccounts) ? proxyChoices.withLaunchProxies(updatedAccounts, properties) : updatedAccounts,
+                    failedSessions,
+                    warning
+                };
             } catch (err) {
                 log.error('Failed to read updated accounts.json after refresh:', err.message);
                 return { success: true, failedSessions, warning };

@@ -1032,6 +1032,8 @@ function wireAccountChange() {
             } else {
                 await syncLaunchSettings(null);
             }
+            // another account was picked while this one was shown; that pick saves and shows itself
+            if (document.getElementById('character')?.value !== selectedAccount) return;
             refreshAccountDashboardSwitch();
             await syncHwidSpoofSwitch();
             if (!restoringSelectedAccount) {
@@ -3085,8 +3087,9 @@ async function setupHwidSpoofInput() {
 async function syncHwidSpoofSwitch() {
     const checkbox = document.getElementById('hwid-spoof');
     if (!checkbox) return;
-    const account = selectedJagexAccount();
     const properties = await window.electron.readProperties();
+    // read after the wait: the account selected now, not the one selected when this started
+    const account = selectedJagexAccount();
     checkbox.checked = typeof account?.hwidSpoof === 'boolean' ? account.hwidSpoof : properties['hwid_spoof'] === 'true';
 }
 

@@ -40,7 +40,8 @@ module.exports = async function (deps) {
             const value = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
             return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
         } catch (error) {
-            log.warn(`Could not read the launcher settings: ${error.message}`);
+            // the message of a JSON error can quote the file, which holds proxy logins
+            log.warn(`Could not read the launcher settings (${error.name}).`);
             return {};
         }
     };

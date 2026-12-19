@@ -417,4 +417,22 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(electron.completeAccountSetups).toHaveBeenCalled();
         expect(properties.proxies.map((p) => p.address)).toContain(LEGACY);
     });
+
+    test('a slower switch handler for an earlier pick does not save or show that account after a later pick', async () => {
+        await pick('c');
+        electron.writeProperties.mockClear();
+        let release;
+        const slow = new Promise((r) => { release = r; });
+        const fastRead = electron.readProperties;
+        electron.readProperties = jest.fn(async () => { await slow; return fastRead(); });
+        context.updateCharacterSelection('f', { suppressRender: true });
+        await flush();
+        electron.readProperties = fastRead;
+        context.updateCharacterSelection('k', { suppressRender: true });
+        await settle();
+        release();
+        await settle();
+        expect(properties.selected_account).toBe('k');
+        expect(shown()).toEqual({ profile: 'default', ram: '1g', spoof: false, proxy: P7 });
+    });
 });
