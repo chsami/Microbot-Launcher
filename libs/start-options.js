@@ -104,7 +104,10 @@ function buildStartOptions({
             id: ids.account(entry.accountId),
             label: cleanLabel(entry.displayName, 'Jagex account'),
             profileId: profileIdOf(entry.profile),
-            proxyId: proxyIdOf(entry.proxyIp),
+            // each account's own setup, so a dashboard start of this account uses its values
+            ram: ramFor(entry, properties),
+            hwidSpoof: hwidSpoofFor(entry, properties),
+            proxyId: proxyIdOf(playProxyAddress(entry, properties)),
             clientLinkId: linkIdOf(linkedAccounts, entry.accountId)
         })),
         profiles: names.map((name) => ({

@@ -81,9 +81,18 @@ module.exports = function setupProxyChoices({ fs, path, microbotDir }) {
     const planEntries = (properties) =>
         (Array.isArray(properties?.proxies) ? properties.proxies : []).filter((entry) => typeof entry?.planId === 'string' && entry.planId);
 
+    const sameEndpoint = (a, b) => {
+        const one = parseProxyEndpoint(a);
+        const two = parseProxyEndpoint(b);
+        return Boolean(one && two && one.host === two.host && one.port === two.port);
+    };
+
+    // a plan proxy is matched by its address, or by host and port when its login rotated since it was saved
     const proxyRef = (address, properties) => {
         const value = typeof address === 'string' ? address.trim() : '';
-        const plan = planEntries(properties).find((entry) => typeof entry.address === 'string' && entry.address.trim() === value);
+        const plans = planEntries(properties);
+        const plan = plans.find((entry) => typeof entry.address === 'string' && entry.address.trim() === value) ||
+            plans.find((entry) => sameEndpoint(entry.address, value));
         return plan ? `plan:${plan.planId}` : `id:${idFor(value)}`;
     };
 
@@ -95,7 +104,11 @@ module.exports = function setupProxyChoices({ fs, path, microbotDir }) {
             return plan && parseProxyEndpoint(plan.address) ? plan.address.trim() : null;
         }
         if (ref.startsWith('id:')) {
-            return savedProxies(properties, accounts).find((proxy) => proxy.id === ref.slice(3))?.address || null;
+            // only the saved proxy list: a login proxy or the last proxy picked is not a saved proxy
+            const listed = (Array.isArray(properties?.proxies) ? properties.proxies : [])
+                .map((entry) => (typeof entry?.address === 'string' ? entry.address.trim() : ''))
+                .find((address) => address && parseProxyEndpoint(address) && idFor(address) === ref.slice(3));
+            return listed || null;
         }
         return null;
     };

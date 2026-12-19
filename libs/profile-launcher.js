@@ -154,12 +154,15 @@ module.exports = function setupProfileLauncher(deps) {
 
     const choosableProxies = (properties) => proxyChoices.savedProxies(properties, readAccounts());
 
-    // the account's own launch proxy: '' to start direct, a saved address, or null when it is no longer saved
+    // the account's own launch proxy: '' to start direct, an address from the saved proxy list, or null when it is no
+    // longer saved (a login proxy or the last proxy picked does not count as saved)
     const accountProxy = (account, properties) => {
         const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
         if (!launch || launch === DIRECT_PROXY) return '';
-        return choosableProxies(properties).some((proxy) => proxy.address === launch) ? launch : null;
+        const listed = (Array.isArray(properties.proxies) ? properties.proxies : []).some((entry) => entry?.address?.trim() === launch);
+        return listed ? launch : null;
     };
+    const ACCOUNT_PROXY_GONE = "This account's proxy is no longer saved in the launcher. Pick a proxy for it in the launcher, then start it again.";
 
     const listProxies = () => {
         const accounts = readAccounts();
@@ -230,6 +233,9 @@ module.exports = function setupProfileLauncher(deps) {
                     : undefined;
             if (!chosen) return refuse('That proxy is no longer saved in the launcher on this PC.');
             proxyIp = chosen.address;
+        } else if (accountProxy(account, properties) === null) {
+            // the account's own proxy is gone: not started from the real IP
+            return problem('unknown-proxy', 'Unknown Proxy', ACCOUNT_PROXY_GONE);
         }
         return {
             choice: { profile, account, channel: options.channel, version, ram: options.ram, hwidSpoof: options.hwidSpoof, proxyIp }
@@ -305,7 +311,7 @@ module.exports = function setupProfileLauncher(deps) {
             // no proxy chosen: the account's own, never quietly direct when that one is gone
             const own = accountProxy(target.account, properties);
             if (own === null) {
-                return problem('unknown-proxy', 'Unknown Proxy', "This account's proxy is no longer saved in the launcher. Pick a proxy for it in the launcher, then start it again.");
+                return problem('unknown-proxy', 'Unknown Proxy', ACCOUNT_PROXY_GONE);
             }
             proxyIp = own;
         }

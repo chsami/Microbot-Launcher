@@ -32,9 +32,10 @@ describe('start options sent to the dashboard', () => {
     test('lists accounts, profiles, versions and RAM, with what Play would use as defaults', () => {
         expect(build()).toEqual({
             accounts: [
-                { id: 'a_111', label: 'Zezima', profileId: 'p_default', proxyId: null, clientLinkId: null },
-                { id: 'a_222', label: 'Lynx', profileId: 'p_default', proxyId: 'x_25', clientLinkId: null },
-                { id: 'a_333', label: 'Iron Ted', profileId: 'p_alt', proxyId: null, clientLinkId: null }
+                // accounts without their own proxy use the proxy Play would use
+                { id: 'a_111', label: 'Zezima', profileId: 'p_default', ram: '2g', hwidSpoof: false, proxyId: 'x_13', clientLinkId: null },
+                { id: 'a_222', label: 'Lynx', profileId: 'p_default', ram: '2g', hwidSpoof: false, proxyId: 'x_25', clientLinkId: null },
+                { id: 'a_333', label: 'Iron Ted', profileId: 'p_alt', ram: '2g', hwidSpoof: false, proxyId: 'x_13', clientLinkId: null }
             ],
             profiles: [
                 { id: 'p_default', label: 'Default', clientLinkId: null },
@@ -113,6 +114,20 @@ describe('start options sent to the dashboard', () => {
         const options = build({ accounts, properties: { client_ram: '2g', selected_account: '111' } });
         expect(options.defaults.ram).toBe('3g');
         expect(options.ramChoices).toContain('3g');
+    });
+
+    test('each account row carries its own RAM, spoof and proxy for dashboard starts', () => {
+        const accounts = [
+            { ...ACCOUNTS[0], clientRam: '3g', hwidSpoof: true, launchProxy: 'none' },
+            { ...ACCOUNTS[1], clientRam: '6g', hwidSpoof: false, launchProxy: '10.0.0.8:1080' },
+            ACCOUNTS[2]
+        ];
+        const rows = build({ accounts, properties: { client_ram: '2g', hwid_spoof: 'true', proxyip: '10.0.0.8:1080' } }).accounts;
+        expect(rows.map(({ ram, hwidSpoof, proxyId }) => ({ ram, hwidSpoof, proxyId }))).toEqual([
+            { ram: '3g', hwidSpoof: true, proxyId: null },
+            { ram: '6g', hwidSpoof: false, proxyId: 'x_13' },
+            { ram: '2g', hwidSpoof: true, proxyId: 'x_13' }
+        ]);
     });
 
     test('RAM and hardware ID spoofing follow the saved settings, like the Play screen', () => {

@@ -95,4 +95,19 @@ describe('proxy choices', () => {
             expect(view[0].launchProxyLegacy).toBeUndefined();
         });
     });
+
+    test('a reference resolves only against the saved proxy list and plan entries, not login proxies', () => {
+        const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+        const LOGIN = '192.0.2.30:1080';
+        const ref = choices.proxyRef(LOGIN, { proxies: [{ name: '', address: LOGIN }] });
+        const view = choices.withLaunchProxies([{ accountId: 'a', proxyIp: LOGIN, launchProxy: ref }], { proxyip: LOGIN, proxies: [] });
+        expect(view[0].launchProxy).toBe('missing');
+    });
+
+    test('an old address whose plan login rotated still migrates to its plan entry', () => {
+        const choices = setupProxyChoices({ fs, path, microbotDir: tempDir() });
+        const props = { proxies: [{ name: 'Plan', address: 'socks5://u:new@198.51.100.20:1080', planId: 'p-9' }] };
+        expect(choices.proxyRef('socks5://u:old@198.51.100.20:1080', props)).toBe('plan:p-9');
+    });
+
 });

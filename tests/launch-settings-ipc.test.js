@@ -102,4 +102,14 @@ describe('saving RAM or a launch proxy on one account', () => {
             expect(read().map((a) => a.launchProxy)).toEqual([expect.stringMatching(/^id:/), expect.stringMatching(/^id:/)]);
         });
     });
+
+    test('a profile name for new accounts that is not a plain name falls back to default', async () => {
+        fs.writeFileSync(file, JSON.stringify([{ accountId: 'a1' }, { accountId: 'b1' }]));
+        await handlers['complete-account-setups']({}, { profile: '--evil -Dx=1' });
+        expect(read().map((a) => a.profile)).toEqual(['default', 'default']);
+        fs.writeFileSync(file, JSON.stringify([{ accountId: 'a1' }]));
+        await handlers['complete-account-setups']({}, { profile: 'Main_2 alt-1' });
+        expect(read()[0].profile).toBe('Main_2 alt-1');
+    });
+
 });

@@ -254,7 +254,10 @@ function completeAccountSetups(accounts, defaults = {}, toRef = (address) => add
         ? defaults.launchProxy.trim()
         : DIRECT_PROXY;
     const store = (address) => (address === DIRECT_PROXY ? DIRECT_PROXY : toRef(address));
-    const profile = typeof defaults.profile === 'string' && defaults.profile.trim() ? defaults.profile.trim() : 'default';
+    // the name reaches the client as -profile=, so only a plain profile name is accepted
+    const profile = typeof defaults.profile === 'string' && /^[A-Za-z0-9 _-]{1,32}$/.test(defaults.profile.trim())
+        ? defaults.profile.trim()
+        : 'default';
     let changed = false;
     for (const account of accounts) {
         if (!account || typeof account !== 'object') continue;

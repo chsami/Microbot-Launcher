@@ -411,8 +411,9 @@ describe('starting with options chosen on the dashboard', () => {
         });
         const altProxy = listProxies().suggested.alt;
         expect(reported.accounts).toEqual([
-            { id: accountId('111'), label: 'Zezima', profileId: profileId('main'), proxyId: null, clientLinkId: null },
-            { id: accountId('222'), label: 'Lynx', profileId: profileId('alt'), proxyId: altProxy, clientLinkId: null }
+            // Zezima has no proxy of its own, so it gets the proxy Play would use (the launcher-wide one)
+            { id: accountId('111'), label: 'Zezima', profileId: profileId('main'), ram: '2g', hwidSpoof: false, proxyId: expect.any(String), clientLinkId: null },
+            { id: accountId('222'), label: 'Lynx', profileId: profileId('alt'), ram: '2g', hwidSpoof: false, proxyId: altProxy, clientLinkId: null }
         ]);
         expect(reported.profiles).toEqual([
             { id: profileId('default'), label: 'Default', clientLinkId: null },
@@ -450,6 +451,14 @@ describe('starting with options chosen on the dashboard', () => {
         });
         await expect(launchOptions(choose({ ram: '3g' }), { onAccepted: () => {} })).resolves.toEqual({ started: true });
         expect(deps.launch.mock.calls[0][0].ramPreference).toBe('3g');
+    });
+
+    test('refuses a dashboard start without a proxy for an account whose own proxy was removed', async () => {
+        const { launchOptions, choose, deps } = await prepare({ accounts: [{ ...JAGEX_MAIN, launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' }, JAGEX_ALT] });
+        await expect(launchOptions(choose({ proxyId: null }), { onAccepted: () => {} })).resolves.toMatchObject({
+            problem: { kind: 'unknown-proxy', message: expect.stringContaining("This account's proxy is no longer saved") }
+        });
+        expect(deps.launch).not.toHaveBeenCalled();
     });
 
     test('starts the chosen account with an explicit stable version and the chosen settings', async () => {
