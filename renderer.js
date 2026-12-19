@@ -1002,8 +1002,9 @@ function wireAccountChange() {
                 const result = await window.electron.setProfileJagexAccount(account.accountId, profile);
                 if (result?.error) {
                     window.electron.errorAlert(`Couldn't save the profile for ${shownName(account, 'this account')}: ${result.error}`);
+                    if (selectedJagexAccount()?.accountId === account.accountId) event.target.value = effectiveProfile(currentEntry(account));
                 } else {
-                    account.profile = profile;
+                    currentEntry(account).profile = profile;
                 }
             }
             labelProfileOptions(await window.electron.readProperties());
@@ -1195,7 +1196,8 @@ function accountSetupLine(account) {
 async function syncLaunchSettings(account) {
     const properties = await window.electron.readProperties();
     // another account was picked meanwhile; its own change event shows its settings
-    if (account && account.accountId !== document.getElementById('character')?.value) return;
+    const selected = document.getElementById('character')?.value;
+    if (account ? account.accountId !== selected : accounts?.some((x) => x.accountId === selected)) return;
     const ramSelect = document.getElementById('client-ram');
     if (ramSelect) {
         ensureRamOption(ramSelect, sanitizeRamPreference(ownLaunchSetting(account, 'clientRam') || properties['client_ram']));
@@ -1221,9 +1223,15 @@ async function saveLaunchSetting(account, key, value) {
         window.electron.errorAlert(`Couldn't save the setting for ${shownName(account, 'this account')}: ${result.error}`);
         return false;
     }
-    if (value === null) delete account[key];
-    else account[key] = value;
+    const entry = currentEntry(account);
+    if (value === null) delete entry[key];
+    else entry[key] = value;
     return true;
+}
+
+// the account's entry in the accounts list as it is now: a read since the save started replaces the objects
+function currentEntry(account) {
+    return accounts?.find((x) => x.accountId === account.accountId) || account;
 }
 
 // Play starts the account's own saved setup rather than what the menus show, which can lag a switch by a moment.
@@ -3070,7 +3078,7 @@ async function setupHwidSpoofInput() {
             if (result?.error) {
                 window.electron.errorAlert(`Couldn't save the hardware ID setting for ${account.displayName || 'this account'}: ${result.error}`);
             } else {
-                account.hwidSpoof = wanted;
+                currentEntry(account).hwidSpoof = wanted;
             }
             // another account may have been picked while this saved: show whatever is selected now
             await syncHwidSpoofSwitch();
@@ -3175,7 +3183,8 @@ async function setupRamInput() {
         const account = selectedJagexAccount();
         if (account) {
             if (account.clientRam !== normalized && !(await saveLaunchSetting(account, 'clientRam', normalized))) {
-                ensureRamOption(ramSelect, sanitizeRamPreference(account.clientRam));
+                const shown = selectedJagexAccount() || account;
+                ensureRamOption(ramSelect, sanitizeRamPreference(shown.clientRam));
             }
             return;
         }

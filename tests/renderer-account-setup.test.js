@@ -435,4 +435,48 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(properties.selected_account).toBe('k');
         expect(shown()).toEqual({ profile: 'default', ram: '1g', spoof: false, proxy: P7 });
     });
+
+    test('a profile that fails to save shows the saved profile again', async () => {
+        await pick('f');
+        electron.setProfileJagexAccount.mockResolvedValueOnce({ error: 'disk full' });
+        await change('profile', 'Beta');
+        expect(shown().profile).toBe('Alpha');
+    });
+
+    test('a save that finishes after the accounts were read again updates the current entry', async () => {
+        await pick('f');
+        electron.setLaunchSettingJagexAccount.mockImplementationOnce(async (id, key, value) => {
+            vm.runInContext('accounts = JSON.parse(JSON.stringify(accounts));', context);
+            return setAccount(id, (a) => { a[key] = value; });
+        });
+        await change('client-ram', '4g');
+        expect(vm.runInContext("accounts.find((a) => a.accountId === 'f').clientRam", context)).toBe('4g');
+    });
+
+    test('a RAM save that fails after another account was picked leaves that account on its own RAM', async () => {
+        await pick('c');
+        let release;
+        electron.setLaunchSettingJagexAccount.mockImplementationOnce(() => new Promise((r) => { release = () => r({ error: 'disk full' }); }));
+        elements['client-ram'].value = '4g';
+        const done = elements['client-ram'].listeners.change[0]({ target: elements['client-ram'] });
+        await pick('f');
+        release();
+        await done;
+        expect(shown().ram).toBe('2g');
+    });
+
+    test('defaults for no account selected are not drawn over an account picked meanwhile', async () => {
+        await pick('f');
+        let release;
+        const fastRead = electron.readProperties;
+        electron.readProperties = jest.fn(async () => { await new Promise((r) => { release = r; }); return fastRead(); });
+        elements.character.value = '';
+        const done = context.syncLaunchSettings(null);
+        electron.readProperties = fastRead;
+        elements.character.value = 'f';
+        release();
+        await done;
+        expect(shown().ram).toBe('2g');
+        expect(shown().profile).toBe('Alpha');
+    });
 });
