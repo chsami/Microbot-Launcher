@@ -245,7 +245,7 @@ module.exports = async function (deps) {
 };
 
 // Every account owns its profile, RAM, spoof and proxy. An account without them (saved before this, or just added)
-// takes the values it would have launched with: its pinned or last profile, the given RAM and spoof, and the proxy
+// takes the values it would have launched with: its last profile, the given RAM and spoof, and the proxy
 // it logged in through, else the given proxy. Proxies are stored through toRef (a reference, see proxy-choices.js); an
 // address saved by an earlier build is moved to a reference too. Returns whether anything changed.
 function completeAccountSetups(accounts, defaults = {}, toRef = (address) => address) {
@@ -262,8 +262,6 @@ function completeAccountSetups(accounts, defaults = {}, toRef = (address) => add
     for (const account of accounts) {
         if (!account || typeof account !== 'object') continue;
         const before = JSON.stringify(account);
-        if (typeof account.preferredProfile === 'string' && account.preferredProfile.trim()) account.profile = account.preferredProfile.trim();
-        delete account.preferredProfile;
         if (typeof account.profile !== 'string' || !account.profile.trim()) account.profile = profile;
         if (!isRamSetting(account.clientRam)) account.clientRam = ram;
         if (typeof account.hwidSpoof !== 'boolean') account.hwidSpoof = defaults.hwidSpoof === true;

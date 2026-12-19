@@ -90,7 +90,8 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await context.setupProxyInput();
         const data = await context.safeReadAccounts();
         vm.runInContext(`accounts = ${JSON.stringify(data)};`, context);
-        await context.selectStartupAccount(data);
+        await context.setupSidebarLayout(data.length);
+        await context.restoreSelectedAccountIfAny();
         await settle();
     };
     const settle = async () => {
@@ -157,8 +158,8 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(electron.showConfirmationDialog).not.toHaveBeenCalled();
     });
 
-    test('after a restart both accounts keep their setup, and the starred one opens first', async () => {
-        properties.preferred_account = 'f';
+    test('after a restart both accounts keep their setup, and the last one used opens first', async () => {
+        properties.selected_account = 'f';
         await boot();
         expect(elements.character.value).toBe('f');
         expect(shown()).toEqual({ profile: 'Alpha', ram: '2g', spoof: true, proxy: P7 });
@@ -198,8 +199,8 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(elements.profile.options.map((o) => o.textContent)).toEqual(labels);
     });
 
-    test('each account row shows a star icon and one line with its setup', async () => {
-        properties.preferred_account = 'f';
+    test('each account row shows one line with its setup', async () => {
+        properties.selected_account = 'f';
         await boot();
         context.renderAccountsList();
         const toggle = findAll(elements['accounts-dropdown-container'], (n) => n.className === 'accounts-dropdown-toggle')[0];
@@ -210,9 +211,6 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
             'Alpha · 2 GB · Spoof on · Proxy 7',
             'Default · 1 GB · Spoof off · Proxy 7'
         ]);
-        const stars = findAll(elements['accounts-dropdown-container'], (n) => n.className === 'account-option-star');
-        expect(stars.map((s) => s.attributes['aria-pressed'])).toEqual(['false', 'true', 'false']);
-        expect(stars.every((s) => /<svg/.test(s.innerHTML))).toBe(true);
     });
 
     test('existing accounts start from the shared values they used before (migration)', async () => {
@@ -378,8 +376,8 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(accountsFile.find((a) => a.accountId === 'old')).toMatchObject({ clientRam: '4g', launchProxy: P9 });
     });
 
-    test("setting up the RAM menu after start-up keeps the starred account's RAM", async () => {
-        properties.preferred_account = 'f';
+    test("setting up the RAM menu after start-up keeps the selected account's RAM", async () => {
+        properties.selected_account = 'f';
         await boot();
         await context.setupRamInput();
         expect(shown().ram).toBe('2g');
