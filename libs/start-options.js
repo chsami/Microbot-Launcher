@@ -114,7 +114,8 @@ function buildStartOptions({
         })),
         versions: [...new Set(versions.map(stableVersion).filter(Boolean))].slice(0, MAX_VERSIONS),
         latestVersion: stableVersion(latestVersion),
-        ramChoices: ramChoicesFor(properties),
+        // the default account's own RAM is offered too, so the dashboard accepts the default it is given
+        ramChoices: [...new Set([...ramChoicesFor(properties), ramFor(account, properties)])],
         defaults: {
             accountId: account ? ids.account(account.accountId) : null,
             profileId: profileIdOf(account?.profile),
@@ -148,5 +149,6 @@ module.exports = {
     profileNames,
     profileName,
     ramChoicesFor,
+    ramFor,
     sanitizeRam
 };

@@ -338,4 +338,38 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await findAll(elements['proxy-list'], (n) => n.className === 'proxy-row-remove')[0].listeners.click[0]();
         expect(electron.showConfirmationDialog.mock.calls[1][1]).toContain('Account F, Account K');
     });
+
+    test('a proxy or RAM change that fails to save shows the saved value again', async () => {
+        await pick('f');
+        electron.setLaunchSettingJagexAccount.mockResolvedValueOnce({ error: 'disk full' });
+        await change('proxy-ip', P9);
+        expect(shown().proxy).toBe(P7);
+        electron.setLaunchSettingJagexAccount.mockResolvedValueOnce({ error: 'disk full' });
+        await change('client-ram', '4g');
+        expect(shown().ram).toBe('2g');
+        expect(electron.errorAlert).toHaveBeenCalledTimes(2);
+    });
+
+    test('Use in the proxy manager saves on the account selected when it was pressed', async () => {
+        elements['proxy-list'] = element();
+        await pick('c');
+        context.renderProxyList(context.readSavedProxies(properties), '');
+        const use = findAll(elements['proxy-list'], (n) => n.className === 'proxy-row-use')[1];
+        const done = use.listeners.click[0]();
+        elements.character.value = 'k';
+        await done;
+        await settle();
+        expect(accountsFile.find((a) => a.accountId === 'c').launchProxy).toBe(P9);
+        expect(accountsFile.find((a) => a.accountId === 'k').launchProxy).toBe(P7);
+    });
+
+    test('a failed first migration still migrates from the saved values on the next read', async () => {
+        await pick('f');
+        accountsFile.push({ accountId: 'old', displayName: 'Old' });
+        vm.runInContext('setupsCompletedOnce = false;', context);
+        electron.completeAccountSetups.mockResolvedValueOnce({ error: 'busy' });
+        await context.safeReadAccounts();
+        await context.safeReadAccounts();
+        expect(accountsFile.find((a) => a.accountId === 'old')).toMatchObject({ clientRam: '4g', launchProxy: P9 });
+    });
 });

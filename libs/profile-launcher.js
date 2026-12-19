@@ -5,7 +5,8 @@ const {
     hwidSpoofFor,
     isRamSetting,
     profileNames,
-    ramChoicesFor
+    ramChoicesFor,
+    ramFor
 } = require('./start-options.js');
 
 const MAX_PROFILE_LENGTH = 128;
@@ -205,7 +206,7 @@ module.exports = function setupProfileLauncher(deps) {
             }
             version = options.version;
         }
-        if (typeof options.ram !== 'string' || !ramChoicesFor(properties).includes(options.ram)) {
+        if (typeof options.ram !== 'string' || (!ramChoicesFor(properties).includes(options.ram) && options.ram !== ramFor(account, properties))) {
             return refuse('That client RAM amount is not one of the launcher\'s choices.');
         }
         if (typeof options.hwidSpoof !== 'boolean') return refuse('Spoof hardware IDs must be on or off.');

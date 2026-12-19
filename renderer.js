@@ -1012,6 +1012,8 @@ function wireAccountChange() {
             if (latestAccounts) {
                 accounts = latestAccounts;
             }
+            // another account was picked meanwhile; its own change event shows it
+            if (document.getElementById('character')?.value !== selectedAccount) return;
             const accountsData = latestAccounts ?? accounts;
 
             if (selectedAccount && selectedAccount !== 'none') {
@@ -1063,8 +1065,10 @@ let setupsCompletedOnce = false;
 // saved values, with the default profile; the proxy it logged in through wins, as selecting it always did.
 async function completeSetups(list) {
     const firstRead = !setupsCompletedOnce;
-    setupsCompletedOnce = true;
-    if (!window.electron.completeAccountSetups || !list.some(needsSetup)) return false;
+    if (!window.electron.completeAccountSetups || !list.some(needsSetup)) {
+        setupsCompletedOnce = true;
+        return false;
+    }
     const last = firstRead ? null : selectedJagexAccount();
     const properties = await withProperties(async (props) => {
         // login proxies join the saved list so the proxy menu can show them
@@ -1093,6 +1097,7 @@ async function completeSetups(list) {
         window.electron.logError(`Could not give every account its own setup: ${result.error}`);
         return false;
     }
+    setupsCompletedOnce = true;
     // true even when an overlapping read did the writing, so this caller reads the completed file too
     return true;
 }
@@ -3156,7 +3161,9 @@ async function setupRamInput() {
 
         const account = selectedJagexAccount();
         if (account) {
-            if (account.clientRam !== normalized) await saveLaunchSetting(account, 'clientRam', normalized);
+            if (account.clientRam !== normalized && !(await saveLaunchSetting(account, 'clientRam', normalized))) {
+                ensureRamOption(ramSelect, sanitizeRamPreference(account.clientRam));
+            }
             return;
         }
 
@@ -3366,9 +3373,10 @@ function renderProxyList(proxies, selected) {
         useButton.textContent = inUse ? 'In use' : 'Use';
         useButton.disabled = inUse;
         useButton.addEventListener('click', async () => {
-            await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
             const account = selectedJagexAccount();
-            if (account && (await saveLaunchSetting(account, 'launchProxy', proxy.address))) renderProxySelect(knownProxies, proxy.address);
+            await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
+            if (account) await saveLaunchSetting(account, 'launchProxy', proxy.address);
+            renderProxySelect(knownProxies, proxy.address);
             focusProxyRow(index, '.proxy-row-name');
         });
 
@@ -3538,6 +3546,7 @@ async function setupProxyInput() {
         const value = event.target.value;
         const account = selectedJagexAccount();
         if (account) {
+            // renderProxySelect shows the account's saved proxy, which stays the old one when saving failed
             await saveLaunchSetting(account, 'launchProxy', value || DIRECT_PROXY);
             renderProxySelect(knownProxies, value);
         } else {

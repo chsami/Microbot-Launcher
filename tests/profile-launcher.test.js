@@ -417,6 +417,14 @@ describe('starting with options chosen on the dashboard', () => {
         await expect(offline.startOptions()).resolves.toMatchObject({ latestVersion: null, versions: ['2.6.43'] });
     });
 
+    test("accepts the chosen account's own RAM even when it is not one of the standard choices", async () => {
+        const { launchOptions, choose, deps } = await prepare({
+            accounts: [{ ...JAGEX_MAIN, clientRam: '3g' }, JAGEX_ALT]
+        });
+        await expect(launchOptions(choose({ ram: '3g' }), { onAccepted: () => {} })).resolves.toEqual({ started: true });
+        expect(deps.launch.mock.calls[0][0].ramPreference).toBe('3g');
+    });
+
     test('starts the chosen account with an explicit stable version and the chosen settings', async () => {
         const { deps, events, launchOptions, choose } = await prepare();
         const accepted = jest.fn();

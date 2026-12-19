@@ -108,6 +108,13 @@ describe('start options sent to the dashboard', () => {
         expect(own({ launchProxy: '10.0.0.2:1080:bob:hunter2', proxyIp: '10.0.0.9:1080' }).proxyId).toBe('x_25');
     });
 
+    test("the dashboard's RAM choices include the default account's own RAM", () => {
+        const accounts = [{ ...ACCOUNTS[0], clientRam: '3g' }, ...ACCOUNTS.slice(1)];
+        const options = build({ accounts, properties: { client_ram: '2g', selected_account: '111' } });
+        expect(options.defaults.ram).toBe('3g');
+        expect(options.ramChoices).toContain('3g');
+    });
+
     test('RAM and hardware ID spoofing follow the saved settings, like the Play screen', () => {
         expect(build({ properties: { client_ram: ' 4G ', hwid_spoof: 'false' } }).defaults).toMatchObject({ ram: '4g', hwidSpoof: false });
         expect(build({ properties: { client_ram: 'lots' } }).defaults.ram).toBe('1g');
