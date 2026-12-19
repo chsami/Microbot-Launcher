@@ -39,7 +39,11 @@ describe('a starred account and a pinned profile per account', () => {
             readProperties: async () => JSON.parse(JSON.stringify(properties)),
             writeProperties: jest.fn(async (p) => { properties = JSON.parse(JSON.stringify(p)); }),
             readAccounts: async () => JSON.parse(JSON.stringify(accountsFile)),
-            setProfileJagexAccount: jest.fn(async () => ({ success: true })),
+            setProfileJagexAccount: jest.fn(async (id, profile) => {
+                const account = accountsFile.find((a) => a.accountId === id);
+                if (account) account.profile = profile;
+                return { success: true };
+            }),
             setPreferredProfileJagexAccount: jest.fn(async (id, profile) => {
                 const account = accountsFile.find((a) => a.accountId === id);
                 if (!account) return { error: 'Account not found' };

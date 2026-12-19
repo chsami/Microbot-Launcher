@@ -372,4 +372,27 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await context.safeReadAccounts();
         expect(accountsFile.find((a) => a.accountId === 'old')).toMatchObject({ clientRam: '4g', launchProxy: P9 });
     });
+
+    test("setting up the RAM menu after start-up keeps the starred account's RAM", async () => {
+        properties.preferred_account = 'f';
+        await boot();
+        await context.setupRamInput();
+        expect(shown().ram).toBe('2g');
+    });
+
+    test('Play reads the accounts again, so a profile renamed or deleted meanwhile is the one it starts', async () => {
+        await pick('f');
+        accountsFile.find((a) => a.accountId === 'f').profile = 'Gamma';
+        await context.openClient();
+        expect(electron.openClient.mock.calls[0][2].profile).toBe('Gamma');
+    });
+
+    test('Use in the proxy manager with an account selected changes only that account', async () => {
+        elements['proxy-list'] = element();
+        await pick('c');
+        context.renderProxyList(context.readSavedProxies(properties), '');
+        await findAll(elements['proxy-list'], (n) => n.className === 'proxy-row-use')[0].listeners.click[0]();
+        expect(accountsFile.find((a) => a.accountId === 'c').launchProxy).toBe(P7);
+        expect(properties.proxyip).toBe(P9);
+    });
 });

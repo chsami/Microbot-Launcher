@@ -544,6 +544,9 @@ async function openClient() {
 
     // Get the selected value
     const selectedValue = selectElement.value;
+    // a profile renamed or deleted since the last read changes the account's saved setup
+    const latestAccounts = await safeReadAccounts();
+    if (latestAccounts) accounts = latestAccounts;
 
     const selectedAccount = accounts?.find(
         (x) => x.accountId === selectedValue
@@ -3153,7 +3156,7 @@ async function setupRamInput() {
         await window.electron.writeProperties(properties);
     }
 
-    ensureRamOption(ramSelect, savedPreference);
+    ensureRamOption(ramSelect, sanitizeRamPreference(ownLaunchSetting(selectedJagexAccount(), 'clientRam') || savedPreference));
 
     const persistPreference = async (rawValue) => {
         const normalized = sanitizeRamPreference(rawValue);
@@ -3374,9 +3377,13 @@ function renderProxyList(proxies, selected) {
         useButton.disabled = inUse;
         useButton.addEventListener('click', async () => {
             const account = selectedJagexAccount();
-            await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
-            if (account) await saveLaunchSetting(account, 'launchProxy', proxy.address);
-            renderProxySelect(knownProxies, proxy.address);
+            if (account) {
+                await saveLaunchSetting(account, 'launchProxy', proxy.address);
+                renderProxySelect(knownProxies, proxy.address);
+                renderProxyList(knownProxies, proxy.address);
+            } else {
+                await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
+            }
             focusProxyRow(index, '.proxy-row-name');
         });
 

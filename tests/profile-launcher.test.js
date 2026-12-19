@@ -67,6 +67,23 @@ describe('launching a profile without the launcher window', () => {
         expect(deps.downloadClient).not.toHaveBeenCalled();
     });
 
+    test("starts through the account's own proxy when none is chosen; its No proxy starts direct", async () => {
+        const own = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: '10.0.0.8:1080' }, JAGEX_ALT] });
+        await own.launchProfile('main');
+        expect(own.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '10.0.0.8:1080' });
+        expect(own.listProxies().accounts[0].proxyId).toBe(own.listProxies().proxies.find((p) => p.label.includes('10.0.0.8')).id);
+        const direct = setup({ accounts: [{ ...JAGEX_MAIN, proxyIp: '10.0.0.8:1080', launchProxy: 'none' }, JAGEX_ALT] });
+        await direct.launchProfile('main');
+        expect(direct.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '' });
+        expect(direct.listProxies().accounts[0].proxyId).toBeNull();
+    });
+
+    test("refuses to start an account whose own proxy is no longer saved, instead of starting direct", async () => {
+        const { deps, launchProfile } = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: '192.0.2.50:1080' }, JAGEX_ALT] });
+        await expect(launchProfile('main')).resolves.toMatchObject({ problem: { kind: 'unknown-proxy' } });
+        expect(deps.launch).not.toHaveBeenCalled();
+    });
+
     test('starts without a proxy unless one is chosen, even when one was last picked in the launcher', async () => {
         const { deps, launchProfile } = setup();
         await launchProfile('alt');

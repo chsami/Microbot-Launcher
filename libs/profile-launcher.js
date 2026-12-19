@@ -1,5 +1,6 @@
 const {
     DEFAULT_PROFILE,
+    DIRECT_PROXY,
     STABLE_VERSION_PATTERN,
     buildStartOptions,
     hwidSpoofFor,
@@ -151,12 +152,21 @@ module.exports = function setupProfileLauncher(deps) {
 
     const choosableProxies = (properties) => proxyChoices.savedProxies(properties, readAccounts());
 
+    // the account's own launch proxy: '' to start direct, a saved address, or null when it is no longer saved
+    const accountProxy = (account, properties) => {
+        const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
+        if (!launch || launch === DIRECT_PROXY) return '';
+        return choosableProxies(properties).some((proxy) => proxy.address === launch) ? launch : null;
+    };
+
     const listProxies = () => {
         const accounts = readAccounts();
         const proxies = proxyChoices.savedProxies(readProperties(), accounts);
         const suggested = {};
         const ownProxies = accounts.map((account) => {
-            const own = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+            const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
+            const login = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+            const own = launch ? (launch === DIRECT_PROXY ? '' : launch) : login;
             if (own) suggested[profileName(account.profile)] = proxyChoices.idFor(own);
             return { accountId: account.accountId, profile: profileName(account.profile), proxyId: own ? proxyChoices.idFor(own) : null };
         });
@@ -289,6 +299,13 @@ module.exports = function setupProfileLauncher(deps) {
                 return problem('unknown-proxy', 'Unknown Proxy', 'That proxy is no longer saved in the launcher.');
             }
             proxyIp = chosen.address;
+        } else {
+            // no proxy chosen: the account's own, never quietly direct when that one is gone
+            const own = accountProxy(target.account, properties);
+            if (own === null) {
+                return problem('unknown-proxy', 'Unknown Proxy', "This account's proxy is no longer saved in the launcher. Pick a proxy for it in the launcher, then start it again.");
+            }
+            proxyIp = own;
         }
         const resolved = await resolveVersion(properties.client_channel === 'nightly' ? 'nightly' : 'stable', properties.version_pref);
         if (resolved.problem) return resolved;
