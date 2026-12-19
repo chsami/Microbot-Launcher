@@ -1,5 +1,8 @@
 let accounts = [];
 let restoringSelectedAccount = false;
+// the starred account the launcher opens on (resource_versions.json); null when none is starred
+const PREFERRED_ACCOUNT = 'preferred_account';
+let preferredAccountId = null;
 // launchProxy on an account that means start direct; same value as libs/start-options.js DIRECT_PROXY
 const DIRECT_PROXY = 'none';
 // an account whose saved proxy was removed from the list (libs/proxy-choices.js MISSING_PROXY)
@@ -833,6 +836,7 @@ async function handleJagexAccountLogic(properties) {
                 return;
             }
             accounts = latestAccounts;
+            await resolvePreferredAccount();
             const newNumberOfAccounts = accounts.length;
 
             const selectedProfile = document.getElementById('profile')?.value;
@@ -1267,6 +1271,43 @@ async function confirmMissingLaunchProxy(account, proxyIp) {
     return confirmed === true;
 }
 
+// call only after accounts were read successfully: a star on an account that is gone is cleared
+function resolvePreferredAccount() {
+    return withProperties(async (props) => {
+        const pinned = props[PREFERRED_ACCOUNT];
+        if (pinned && accounts.some((a) => a.accountId === pinned)) {
+            preferredAccountId = pinned;
+            return pinned;
+        }
+        preferredAccountId = null;
+        if (pinned !== undefined) {
+            delete props[PREFERRED_ACCOUNT];
+            await window.electron.writeProperties(props);
+        }
+        return null;
+    });
+}
+
+function togglePreferredAccount(accountId) {
+    return withProperties(async (props) => {
+        if (props[PREFERRED_ACCOUNT] === accountId) {
+            delete props[PREFERRED_ACCOUNT];
+            preferredAccountId = null;
+        } else {
+            props[PREFERRED_ACCOUNT] = accountId;
+            preferredAccountId = accountId;
+        }
+        await window.electron.writeProperties(props);
+    });
+}
+
+// a starred account is chosen before the first change event, so no other account's proxy or profile is applied on the way
+async function selectStartupAccount(accountsData) {
+    const pinned = accountsData ? await resolvePreferredAccount() : null;
+    await setupSidebarLayout(accounts.length, pinned);
+    if (!pinned) await restoreSelectedAccountIfAny();
+}
+
 window.addEventListener('load', async () => {
     setupAuthUI();
     window.electron.ipcRenderer.receive('auth:changed', () => refreshAuthStatus());
@@ -1506,6 +1547,22 @@ function renderAccountsList() {
             setSelectedAccount(account.accountId);
         });
 
+        const starred = account.accountId === preferredAccountId;
+        const starButton = document.createElement('button');
+        starButton.type = 'button';
+        starButton.className = 'account-option-star';
+        starButton.setAttribute('aria-pressed', starred ? 'true' : 'false');
+        starButton.title = starred
+            ? `Stop opening the launcher on ${label}`
+            : `Open the launcher on ${label} every time`;
+        starButton.setAttribute('aria-label', starButton.title);
+        starButton.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="${starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>`;
+        starButton.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            await togglePreferredAccount(account.accountId);
+            renderAccountsList();
+        });
+
         const deleteButton = document.createElement('button');
         deleteButton.type = 'button';
         deleteButton.className = 'account-option-delete';
@@ -1520,7 +1577,7 @@ function renderAccountsList() {
             await handleAccountDelete(account.accountId);
         });
 
-        optionRow.append(nameButton, deleteButton);
+        optionRow.append(nameButton, starButton, deleteButton);
         return optionRow;
     };
 
@@ -1661,6 +1718,7 @@ async function handleAccountDelete(accountId) {
     }
 
     accounts = updatedAccounts;
+    await resolvePreferredAccount();
     await setupSidebarLayout(accounts.length);
     await updateProfileBasedOnCharacter();
 }
@@ -1679,6 +1737,7 @@ async function removeAccountsHandler() {
 
     // Update the global accounts array
     accounts = [];
+    await resolvePreferredAccount();
 
     // Reset UI to show no accounts state
     await setupSidebarLayout(0);
@@ -1696,8 +1755,8 @@ function setupLogoutButton() {
     logoutBtn?.addEventListener('click', removeAccountsHandler);
 }
 
-async function setupSidebarLayout(amountOfAccounts) {
-    const selectedAccount = document.getElementById('character')?.value;
+async function setupSidebarLayout(amountOfAccounts, startupAccount = null) {
+    const selectedAccount = startupAccount || document.getElementById('character')?.value;
     const playJagexButton = document.getElementById('play');
     const logoutButton = document.getElementById('logout');
     const addAccountsButton = document.getElementById('add-accounts');
@@ -2517,8 +2576,7 @@ async function initUI(properties) {
 
     const accountsData = await safeReadAccounts();
     accounts = accountsData ?? [];
-    await setupSidebarLayout(accounts.length);
-    await restoreSelectedAccountIfAny();
+    await selectStartupAccount(accountsData);
 
     const orderedClientJars = await orderClientJarsByVersion();
     populateSelectElement('client', orderedClientJars);
