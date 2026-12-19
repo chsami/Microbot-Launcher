@@ -3346,7 +3346,17 @@ function renderProxySelect(proxies, selected) {
         proxySelect.appendChild(option);
     }
     const selectedProxy = proxies.find((proxy) => proxy.address === selected);
-    proxySelect.value = selectedProxy ? selected : '';
+    if (launch === MISSING_PROXY || (launch && launch !== DIRECT_PROXY && !selectedProxy)) {
+        // the account's saved proxy is gone: say so instead of showing No proxy, so picking No proxy saves direct
+        const gone = document.createElement('option');
+        gone.value = MISSING_PROXY;
+        gone.textContent = 'Proxy removed: pick one';
+        gone.disabled = true;
+        proxySelect.appendChild(gone);
+        proxySelect.value = MISSING_PROXY;
+    } else {
+        proxySelect.value = selectedProxy ? selected : '';
+    }
     // the other entries say who else uses them; the chosen one keeps its plain name, so the closed menu looks as before
     for (const option of Array.from(proxySelect.options)) {
         if (option.value !== proxySelect.value) option.textContent += usedByText(proxyUsers(option.value));
@@ -3365,6 +3375,9 @@ function renderProxyList(proxies, selected) {
     const list = document.getElementById('proxy-list');
     const empty = document.getElementById('proxy-list-empty');
     if (!list) return;
+    // with an account selected, "In use" marks that account's own proxy, not the one new accounts start with
+    const account = selectedJagexAccount();
+    if (account) selected = resolvedLaunchProxy(ownLaunchSetting(account, 'launchProxy'), proxies);
     list.innerHTML = '';
     if (empty) empty.style.display = proxies.length === 0 ? 'block' : 'none';
     proxies.forEach((proxy, index) => {

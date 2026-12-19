@@ -245,7 +245,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         accountsFile[1].launchProxy = '192.0.2.99:1080';
         await boot();
         await pick('f');
-        expect(shown().proxy).toBe('');
+        expect(shown().proxy).toBe('missing');
         await context.openClient();
         expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
         expect(JSON.stringify(electron.showConfirmationDialog.mock.calls[0])).not.toContain('192.0.2.99');
@@ -401,7 +401,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await boot();
         expect(electron.completeAccountSetups).not.toHaveBeenCalled();
         await pick('f');
-        expect(shown().proxy).toBe('');
+        expect(shown().proxy).toBe('missing');
         context.renderAccountsList();
         await context.openClient();
         expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
@@ -478,5 +478,39 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await done;
         expect(shown().ram).toBe('2g');
         expect(shown().profile).toBe('Alpha');
+    });
+
+    test('the proxy manager marks the proxy of the selected account as in use, never a launcher-wide one it does not use', async () => {
+        elements['proxy-list'] = element();
+        await pick('c');
+        context.renderProxyList(context.readSavedProxies(properties), P7);
+        const rows = findAll(elements['proxy-list'], (n) => typeof n.className === 'string' && n.className.startsWith('proxy-row') && n.className !== 'proxy-row-details' && !n.className.includes('-name') && !n.className.includes('-use') && !n.className.includes('-remove') && !n.className.includes('-location'));
+        expect(rows.map((r) => r.className)).toEqual(['proxy-row', 'proxy-row']);
+        await pick('f');
+        context.renderProxyList(context.readSavedProxies(properties), P9);
+        const after = findAll(elements['proxy-list'], (n) => n.className === 'proxy-row in-use');
+        expect(after).toHaveLength(1);
+    });
+
+    test('adding the first proxy with an account on No proxy keeps that account on No proxy and marks nothing in use', async () => {
+        properties.proxies = [];
+        properties.proxyip = '';
+        await boot();
+        elements['proxy-list'] = element();
+        await pick('c');
+        await context.addProxiesFromText(P7);
+        expect(shown().proxy).toBe('');
+        expect(findAll(elements['proxy-list'], (n) => n.className === 'proxy-row in-use')).toHaveLength(0);
+    });
+
+    test('a removed proxy shows as a selected "Proxy removed: pick one", and picking No proxy saves direct', async () => {
+        accountsFile[1].launchProxy = 'missing';
+        await boot();
+        await pick('f');
+        const placeholder = elements['proxy-ip'].options.find((o) => o.value === 'missing');
+        expect(placeholder.textContent).toBe('Proxy removed: pick one');
+        expect(elements['proxy-ip'].value).toBe('missing');
+        await change('proxy-ip', '');
+        expect(accountsFile[1].launchProxy).toBe('none');
     });
 });
