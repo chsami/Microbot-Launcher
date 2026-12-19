@@ -130,10 +130,10 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(shown()).toEqual({ profile: 'default', ram: '10g', spoof: true, proxy: '' });
         await pick('f');
         expect(shown()).toEqual({ profile: 'Alpha', ram: '2g', spoof: true, proxy: P7 });
-        expect(elements['account-setup-note'].textContent).toBe('Saved for Account F');
+        expect(elements['account-setup-note'].textContent).toBe('These settings apply to Account F only');
         await pick('c');
         expect(shown()).toEqual({ profile: 'default', ram: '10g', spoof: true, proxy: '' });
-        expect(elements['account-setup-note'].textContent).toBe('Saved for Account C');
+        expect(elements['account-setup-note'].textContent).toBe('These settings apply to Account C only');
     });
 
     test('a change saves to the selected account only', async () => {
@@ -192,7 +192,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         properties.default_profile = 'Beta';
         await boot();
         const labels = elements.profile.options.map((o) => o.textContent);
-        expect(labels).toEqual(['Default', 'Alpha · also used by Account F', 'Beta · default for new accounts']);
+        expect(labels).toEqual(['Default', 'Alpha · also used by Account F', 'Beta · Default profile']);
         // the menu is filled again when profiles change; the labels come back with it
         context.populateProfileSelector(['Alpha', 'Beta'], 'default');
         expect(elements.profile.options.map((o) => o.textContent)).toEqual(labels);
@@ -348,6 +348,11 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await change('client-ram', '4g');
         expect(shown().ram).toBe('2g');
         expect(electron.errorAlert).toHaveBeenCalledTimes(2);
+        // the message names the setting and keeps the raw error for the log
+        expect(electron.errorAlert.mock.calls.map((c) => c[0])).toEqual([
+            "Couldn't save the Proxy for Account F. Try again.",
+            "Couldn't save the Client RAM for Account F. Try again."
+        ]);
     });
 
     test('Use in the proxy manager saves on the account selected when it was pressed', async () => {
@@ -512,5 +517,13 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(elements['proxy-ip'].value).toBe('missing');
         await change('proxy-ip', '');
         expect(accountsFile[1].launchProxy).toBe('none');
+    });
+
+    test('the removed-proxy question says the dashboard will not start the account either', async () => {
+        accountsFile[1].launchProxy = 'missing';
+        await boot();
+        await pick('f');
+        await context.openClient();
+        expect(electron.showConfirmationDialog.mock.calls[0][1]).toContain('The web dashboard will not start Account F until you pick a proxy for it.');
     });
 });

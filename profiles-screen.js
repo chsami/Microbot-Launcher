@@ -172,7 +172,7 @@
         const star = iconButton(
             'default',
             name,
-            starred ? `New accounts start with ${displayName(name)}` : `Start new accounts with ${displayName(name)}`,
+            starred ? `${displayName(name)} is the Default profile: new accounts start with it` : `Make ${displayName(name)} the Default profile for new accounts`,
             ICONS.star,
             'profile-default-button'
         );
@@ -377,9 +377,16 @@
             await window.electron.writeProperties(properties);
             window.labelProfileOptions?.(properties);
         };
-        await (typeof window.withProperties === 'function'
-            ? window.withProperties(save)
-            : save(await window.electron.readProperties()));
+        try {
+            await (typeof window.withProperties === 'function'
+                ? window.withProperties(save)
+                : save(await window.electron.readProperties()));
+        } catch (error) {
+            window.electron.logError?.(`Could not save the default profile: ${error?.message || error}`);
+            setError('Could not save the Default profile. Try again.');
+            return;
+        }
+        setError('');
         state.defaultProfile = name;
         render();
     };

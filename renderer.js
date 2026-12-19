@@ -1164,7 +1164,7 @@ function labelProfileOptions(properties) {
         // the chosen entry keeps its plain name: the closed menu looks as before
         option.textContent = option.value === select.value
             ? name
-            : `${name}${option.value === fallback ? ' · default for new accounts' : ''}${usedByText(profileUsers(option.value))}`;
+            : `${name}${option.value === fallback ? ' · Default profile' : ''}${usedByText(profileUsers(option.value))}`;
     }
     repaintSelect(select);
 }
@@ -1214,13 +1214,17 @@ async function syncLaunchSettings(account) {
 
 function showSavedNote(account) {
     const note = document.getElementById('account-setup-note');
-    if (note) note.textContent = account ? `Saved for ${shownName(account, 'this account')}` : '';
+    if (note) note.textContent = account ? `These settings apply to ${shownName(account, 'this account')} only` : '';
 }
+
+const SETTING_NAMES = { clientRam: 'Client RAM', launchProxy: 'Proxy' };
 
 async function saveLaunchSetting(account, key, value) {
     const result = await window.electron.setLaunchSettingJagexAccount(account.accountId, key, value);
     if (result?.error) {
-        window.electron.errorAlert(`Couldn't save the setting for ${shownName(account, 'this account')}: ${result.error}`);
+        // the raw error goes to the log; the player gets the setting's name
+        window.electron.logError(`Could not save ${key}: ${result.error}`);
+        window.electron.errorAlert(`Couldn't save the ${SETTING_NAMES[key] || 'setting'} for ${shownName(account, 'this account')}. Try again.`);
         return false;
     }
     const entry = currentEntry(account);
@@ -1258,7 +1262,7 @@ async function confirmMissingLaunchProxy(account, proxyIp) {
     const name = account.displayName?.trim() || 'this account';
     const confirmed = await window.electron.showConfirmationDialog(
         `The proxy saved for ${name} is gone`,
-        `${name} keeps its own proxy, but that proxy is no longer in your proxy list or Microbot plan. Cancel to pick a proxy for ${name}, or start without a proxy.`,
+        `${name} keeps its own proxy, but that proxy is no longer in your proxy list or Microbot plan. Cancel to pick a proxy for ${name}, or start without a proxy. The web dashboard will not start ${name} until you pick a proxy for it.`,
         'Proxy check',
         'Cancel',
         'Start without a proxy',
