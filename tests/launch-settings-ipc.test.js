@@ -32,7 +32,7 @@ describe('saving RAM or a launch proxy on one account', () => {
         expect(await set('a1', 'launchProxy', 'none')).toEqual({ success: true });
         expect(read()).toEqual([{ accountId: 'a1', proxyIp: '', clientRam: '4g', launchProxy: 'none' }, { accountId: 'b1' }]);
         expect(await set('a1', 'launchProxy', '203.0.113.7:1080:ana:pw')).toEqual({ success: true });
-        expect(read()[0].launchProxy).toBe('203.0.113.7:1080:ana:pw');
+        expect(read()[0].launchProxy).toMatch(/^id:/);
         await set('a1', 'clientRam', null);
         await set('a1', 'launchProxy', null);
         expect(read()).toEqual([{ accountId: 'a1', proxyIp: '' }, { accountId: 'b1' }]);
@@ -60,5 +60,46 @@ describe('saving RAM or a launch proxy on one account', () => {
         const result = await handlers['complete-account-setups']({}, {});
         expect(result.error).toBeTruthy();
         expect(fs.readFileSync(file, 'utf8')).toBe('[{"accountId": "a1",');
+    });
+
+    describe('proxy references in accounts.json', () => {
+        const OWN = '203.0.113.7:1080:ana:pw';
+        const writeProps = (props) => fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify(props));
+
+        test('saving a proxy stores a reference, and reading the accounts gives the address back', async () => {
+            writeProps({ proxies: [{ name: 'Home', address: OWN }] });
+            expect(await set('a1', 'launchProxy', OWN)).toEqual({ success: true });
+            const raw = fs.readFileSync(file, 'utf8');
+            expect(raw).not.toContain('203.0.113.7');
+            expect(raw).not.toContain(':pw');
+            expect(read()[0].launchProxy).toMatch(/^id:/);
+            const view = await handlers['read-accounts']({});
+            expect(view.find((a) => a.accountId === 'a1').launchProxy).toBe(OWN);
+        });
+
+        test('a proxy removed from the list reads as missing, not as direct', async () => {
+            writeProps({ proxies: [{ name: 'Home', address: OWN }] });
+            await set('a1', 'launchProxy', OWN);
+            writeProps({ proxies: [] });
+            const view = await handlers['read-accounts']({});
+            expect(view.find((a) => a.accountId === 'a1').launchProxy).toBe('missing');
+        });
+
+        test('an old full address is migrated to a reference without losing the choice', async () => {
+            writeProps({ proxies: [{ name: 'Home', address: OWN }] });
+            fs.writeFileSync(file, JSON.stringify([{ accountId: 'a1', profile: 'default', clientRam: '2g', hwidSpoof: true, launchProxy: OWN }]));
+            const result = await handlers['complete-account-setups']({}, {});
+            expect(result).toEqual({ success: true, changed: true });
+            expect(read()[0].launchProxy).toMatch(/^id:/);
+            expect(fs.readFileSync(file, 'utf8')).not.toContain(':pw');
+            expect((await handlers['read-accounts']({}))[0].launchProxy).toBe(OWN);
+        });
+
+        test('migration stores the login proxy and the saved proxy as references too', async () => {
+            writeProps({ proxyip: OWN, proxies: [{ name: 'Home', address: OWN }] });
+            fs.writeFileSync(file, JSON.stringify([{ accountId: 'a1' }, { accountId: 'b1', proxyIp: OWN }]));
+            await handlers['complete-account-setups']({}, { launchProxy: OWN });
+            expect(read().map((a) => a.launchProxy)).toEqual([expect.stringMatching(/^id:/), expect.stringMatching(/^id:/)]);
+        });
     });
 });

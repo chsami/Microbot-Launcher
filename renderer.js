@@ -5,6 +5,8 @@ const PREFERRED_ACCOUNT = 'preferred_account';
 let preferredAccountId = null;
 // launchProxy on an account that means start direct; same value as libs/start-options.js DIRECT_PROXY
 const DIRECT_PROXY = 'none';
+// an account whose saved proxy was removed from the list (libs/proxy-choices.js MISSING_PROXY)
+const MISSING_PROXY = 'missing';
 // the profile new accounts start with, and the one shown with no account (resource_versions.json)
 const DEFAULT_PROFILE_KEY = 'default_profile';
 // saved proxies as last drawn in the proxy menu, for the account rows' setup line
@@ -1057,8 +1059,8 @@ function ownLaunchSetting(account, key) {
 function needsSetup(account) {
     const launch = ownLaunchSetting(account, 'launchProxy');
     return !ownLaunchSetting(account, 'profile') || !/^\d+(\.\d+)?[mg]$/i.test(ownLaunchSetting(account, 'clientRam')) ||
-        typeof account?.hwidSpoof !== 'boolean' || !(launch === DIRECT_PROXY || parseProxyEndpoint(launch)) ||
-        account?.preferredProfile !== undefined;
+        typeof account?.hwidSpoof !== 'boolean' || !(launch === DIRECT_PROXY || launch === MISSING_PROXY || parseProxyEndpoint(launch)) ||
+        account?.launchProxyLegacy === true || account?.preferredProfile !== undefined;
 }
 
 // the first read of this run migrates saved accounts from the saved values; later, new accounts copy the account used last
@@ -1078,7 +1080,10 @@ async function completeSetups(list) {
         const proxies = readSavedProxies(props);
         let added = false;
         for (const account of list) {
-            const login = needsSetup(account) && !ownLaunchSetting(account, 'launchProxy') ? ownLaunchSetting(account, 'proxyIp') : '';
+            // the proxy it logged in through, or an address an earlier build saved on it
+            const login = account?.launchProxyLegacy === true
+                ? ownLaunchSetting(account, 'launchProxy')
+                : needsSetup(account) && !ownLaunchSetting(account, 'launchProxy') ? ownLaunchSetting(account, 'proxyIp') : '';
             if (!login || !parseProxyEndpoint(login) || proxies.some((proxy) => proxy.address === login) || rotatedPlanAddress(proxies, login)) continue;
             proxies.push({ name: '', address: login });
             added = true;
@@ -1173,7 +1178,9 @@ function accountSetupLine(account) {
     const profile = effectiveProfile(account);
     const launch = ownLaunchSetting(account, 'launchProxy');
     const saved = knownProxies.find((proxy) => proxy.address === resolvedLaunchProxy(launch, knownProxies));
-    const proxy = !launch || launch === DIRECT_PROXY ? 'No proxy' : saved?.name || proxyLocation(saved || { address: launch });
+    const proxy = !launch || launch === DIRECT_PROXY
+        ? 'No proxy'
+        : launch === MISSING_PROXY ? 'Proxy removed' : saved?.name || proxyLocation(saved || { address: launch });
     return [
         profile === 'default' ? 'Default' : profile,
         formatRamLabel(sanitizeRamPreference(account?.clientRam)),

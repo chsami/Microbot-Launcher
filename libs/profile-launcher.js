@@ -63,9 +63,11 @@ module.exports = function setupProfileLauncher(deps) {
         return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     };
 
+    // the saved proxy reference each account keeps is resolved to its address here (see proxy-choices.js)
     const readAccounts = () => {
         const value = readJson('accounts.json', []);
-        return Array.isArray(value) ? value.filter((account) => typeof account?.accountId === 'string') : [];
+        const accounts = Array.isArray(value) ? value.filter((account) => typeof account?.accountId === 'string') : [];
+        return proxyChoices.withLaunchProxies(accounts, readProperties());
     };
 
     const listOf = (what, read) => {
@@ -161,12 +163,12 @@ module.exports = function setupProfileLauncher(deps) {
 
     const listProxies = () => {
         const accounts = readAccounts();
-        const proxies = proxyChoices.savedProxies(readProperties(), accounts);
+        const properties = readProperties();
+        const proxies = proxyChoices.savedProxies(properties, accounts);
         const suggested = {};
         const ownProxies = accounts.map((account) => {
-            const launch = typeof account.launchProxy === 'string' ? account.launchProxy.trim() : '';
-            const login = typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
-            const own = launch ? (launch === DIRECT_PROXY ? '' : launch) : login;
+            // the account's own proxy, else (not set up yet) the one it logged in through
+            const own = (account.launchProxy ? accountProxy(account, properties) : account.proxyIp?.trim()) || '';
             if (own) suggested[profileName(account.profile)] = proxyChoices.idFor(own);
             return { accountId: account.accountId, profile: profileName(account.profile), proxyId: own ? proxyChoices.idFor(own) : null };
         });

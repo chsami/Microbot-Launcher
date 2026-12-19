@@ -31,7 +31,9 @@ describe('mergeAccounts', () => {
         const existing = [{ accountId: 'a', displayName: 'A', proxyIp: '192.0.2.1:1080', launchProxy: '192.0.2.1:1080', clientRam: '4g' }];
         const fetched = [{ accountId: 'a', displayName: 'A' }];
         const moved = mergeAccounts(existing, fetched, 's2', 'now', { proxyIp: '192.0.2.2:1080' }).accounts[0];
-        expect(moved).toMatchObject({ proxyIp: '192.0.2.2:1080', launchProxy: '192.0.2.2:1080', clientRam: '4g' });
+        // the launcher stores the new login proxy as a reference on its next read; no address is written here
+        expect(moved).toMatchObject({ proxyIp: '192.0.2.2:1080', clientRam: '4g' });
+        expect(moved.launchProxy).toBeUndefined();
         const same = mergeAccounts(existing, fetched, 's2', 'now', { proxyIp: '192.0.2.1:1080' }).accounts[0];
         expect(same.launchProxy).toBe('192.0.2.1:1080');
         const direct = mergeAccounts([{ ...existing[0], launchProxy: 'none' }], fetched, 's2', 'now', { proxyIp: '' }).accounts[0];

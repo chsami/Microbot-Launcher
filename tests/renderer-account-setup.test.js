@@ -395,4 +395,26 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(accountsFile.find((a) => a.accountId === 'c').launchProxy).toBe(P7);
         expect(properties.proxyip).toBe(P9);
     });
+
+    test('an account whose saved proxy was removed says so, starts nothing without asking, and is not re-migrated', async () => {
+        accountsFile[1].launchProxy = 'missing';
+        await boot();
+        expect(electron.completeAccountSetups).not.toHaveBeenCalled();
+        await pick('f');
+        expect(shown().proxy).toBe('');
+        context.renderAccountsList();
+        await context.openClient();
+        expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
+        expect(electron.openClient).not.toHaveBeenCalled();
+        expect(context.accountSetupLine(accountsFile[1])).toBe('Alpha · 2 GB · Spoof on · Proxy removed');
+    });
+
+    test('an address saved by an earlier build is handed back for migration, and joins the saved list first', async () => {
+        const LEGACY = '192.0.2.77:1080';
+        accountsFile[0].launchProxy = LEGACY;
+        accountsFile[0].launchProxyLegacy = true;
+        await boot();
+        expect(electron.completeAccountSetups).toHaveBeenCalled();
+        expect(properties.proxies.map((p) => p.address)).toContain(LEGACY);
+    });
 });

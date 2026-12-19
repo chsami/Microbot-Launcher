@@ -78,6 +78,16 @@ describe('launching a profile without the launcher window', () => {
         expect(direct.listProxies().accounts[0].proxyId).toBeNull();
     });
 
+    test('resolves the reference an account keeps, and refuses one whose proxy was removed', async () => {
+        const viaRef = setup();
+        const ref = `id:${viaRef.deps.proxyChoices.idFor('10.0.0.8:1080')}`;
+        fs.writeFileSync(path.join(viaRef.deps.microbotDir, 'accounts.json'), JSON.stringify([{ ...JAGEX_MAIN, launchProxy: ref }, JAGEX_ALT]));
+        await viaRef.launchProfile('main');
+        expect(viaRef.deps.launch.mock.calls[0][0].proxy).toEqual({ proxyIp: '10.0.0.8:1080' });
+        const gone = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' }, JAGEX_ALT] });
+        await expect(gone.launchProfile('main')).resolves.toMatchObject({ problem: { kind: 'unknown-proxy' } });
+    });
+
     test("refuses to start an account whose own proxy is no longer saved, instead of starting direct", async () => {
         const { deps, launchProfile } = setup({ accounts: [{ ...JAGEX_MAIN, launchProxy: '192.0.2.50:1080' }, JAGEX_ALT] });
         await expect(launchProfile('main')).resolves.toMatchObject({ problem: { kind: 'unknown-proxy' } });
