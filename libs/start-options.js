@@ -21,9 +21,15 @@ function sanitizeRam(value) {
     return match ? `${match[1]}${match[2]}` : DEFAULT_CLIENT_RAM;
 }
 
-function ramChoicesFor(properties) {
-    const saved = sanitizeRam(properties?.client_ram);
-    return RAM_CHOICES.includes(saved) ? [...RAM_CHOICES] : [...RAM_CHOICES, saved];
+function ramChoicesFor(properties, accounts = []) {
+    const choices = [...RAM_CHOICES];
+    const add = (value) => {
+        const saved = sanitizeRam(value);
+        if (!choices.includes(saved)) choices.push(saved);
+    };
+    add(properties?.client_ram);
+    if (Array.isArray(accounts)) accounts.forEach((account) => add(ramFor(account, properties)));
+    return choices;
 }
 
 function profileName(value) {
@@ -117,8 +123,8 @@ function buildStartOptions({
         })),
         versions: [...new Set(versions.map(stableVersion).filter(Boolean))].slice(0, MAX_VERSIONS),
         latestVersion: stableVersion(latestVersion),
-        // the default account's own RAM is offered too, so the dashboard accepts the default it is given
-        ramChoices: [...new Set([...ramChoicesFor(properties), ramFor(account, properties)])],
+        // every account's own RAM is offered too, so the dashboard has a menu entry for any account's RAM
+        ramChoices: ramChoicesFor(properties, usableAccounts),
         defaults: {
             accountId: account ? ids.account(account.accountId) : null,
             profileId: profileIdOf(account?.profile),

@@ -221,7 +221,7 @@ module.exports = function setupProfileLauncher(deps) {
             }
             version = options.version;
         }
-        if (typeof options.ram !== 'string' || (!ramChoicesFor(properties).includes(options.ram) && options.ram !== ramFor(account, properties))) {
+        if (typeof options.ram !== 'string' || !ramChoicesFor(properties, accounts).includes(options.ram)) {
             return refuse('That client RAM amount is not one of the launcher\'s choices.');
         }
         if (typeof options.hwidSpoof !== 'boolean') return refuse('Spoof hardware IDs must be on or off.');

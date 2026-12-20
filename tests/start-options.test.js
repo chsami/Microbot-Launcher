@@ -116,6 +116,18 @@ describe('start options sent to the dashboard', () => {
         expect(options.ramChoices).toContain('3g');
     });
 
+    test("the dashboard's RAM choices include non-default accounts' custom RAM too", () => {
+        const accounts = [
+            { ...ACCOUNTS[0], clientRam: '2g' },
+            { ...ACCOUNTS[1], clientRam: '10g' },
+            { ...ACCOUNTS[2], clientRam: '3g' }
+        ];
+        const options = build({ accounts, properties: { client_ram: '2g', selected_account: '111' } });
+        expect(options.defaults.ram).toBe('2g');
+        expect(options.ramChoices).toContain('10g');
+        expect(options.ramChoices).toContain('3g');
+    });
+
     test('each account row carries its own RAM, spoof and proxy for dashboard starts', () => {
         const accounts = [
             { ...ACCOUNTS[0], clientRam: '3g', hwidSpoof: true, launchProxy: 'none' },

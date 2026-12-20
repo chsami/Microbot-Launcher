@@ -453,6 +453,15 @@ describe('starting with options chosen on the dashboard', () => {
         expect(deps.launch.mock.calls[0][0].ramPreference).toBe('3g');
     });
 
+    test("offers and accepts another account's custom RAM in dashboard start options", async () => {
+        const { startOptions, launchOptions, choose, deps } = await prepare({
+            accounts: [{ ...JAGEX_MAIN, clientRam: '2g' }, { ...JAGEX_ALT, clientRam: '10g' }]
+        });
+        expect((await startOptions()).ramChoices).toContain('10g');
+        await expect(launchOptions(choose({ ram: '10g' }), { onAccepted: () => {} })).resolves.toEqual({ started: true });
+        expect(deps.launch.mock.calls[0][0].ramPreference).toBe('10g');
+    });
+
     test('refuses a dashboard start without a proxy for an account whose own proxy was removed', async () => {
         const { launchOptions, choose, deps } = await prepare({ accounts: [{ ...JAGEX_MAIN, launchProxy: 'id:AAAAAAAAAAAAAAAAAAAAAA' }, JAGEX_ALT] });
         await expect(launchOptions(choose({ proxyId: null }), { onAccepted: () => {} })).resolves.toMatchObject({

@@ -17,7 +17,7 @@ describe('the hardware ID switch follows the selected account', () => {
         const noop = () => {};
         electron = {
             ipcRenderer: { receive: noop },
-            logError: noop,
+            logError: jest.fn(),
             errorAlert: jest.fn(),
             readProperties: async () => ({ ...properties }),
             writeProperties: jest.fn(async (p) => (properties = { ...p })),
@@ -75,14 +75,16 @@ describe('the hardware ID switch follows the selected account', () => {
         expect(checkbox.checked).toBe(false);
     });
 
-    test('a failed save puts the switch back and says so', async () => {
+    test('a failed save puts the switch back, logs the raw error, and shows a plain message', async () => {
         character.value = 'b1';
         await context.syncHwidSpoofSwitch();
         electron.setHwidSpoofJagexAccount.mockResolvedValueOnce({ error: 'Account not found' });
         checkbox.checked = false;
         await onChange();
         expect(checkbox.checked).toBe(true);
+        expect(electron.logError).toHaveBeenCalledWith(expect.stringContaining('Account not found'));
         expect(electron.errorAlert).toHaveBeenCalledTimes(1);
+        expect(electron.errorAlert).toHaveBeenCalledWith("Couldn't save the hardware ID setting for Bob. Try again.");
     });
 
     test('switching account while a save is in flight never changes the newly selected account', async () => {

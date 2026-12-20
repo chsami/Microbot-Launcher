@@ -46,7 +46,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         const noop = () => {};
         electron = {
             ipcRenderer: { receive: noop },
-            logError: noop,
+            logError: jest.fn(),
             errorAlert: jest.fn(),
             readProperties: async () => clone(properties),
             writeProperties: jest.fn(async (p) => { properties = clone(p); }),
@@ -188,11 +188,11 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(labels.find((l) => l.startsWith('Proxy 9'))).toBe('Proxy 9 (198.51.100.9:1080)');
     });
 
-    test('the profile menu marks the default profile and who uses each profile', async () => {
+    test('the profile menu marks the profile new accounts start on and who uses each profile', async () => {
         properties.default_profile = 'Beta';
         await boot();
         const labels = elements.profile.options.map((o) => o.textContent);
-        expect(labels).toEqual(['Default', 'Alpha · also used by Account F', 'Beta · Default profile']);
+        expect(labels).toEqual(['Default', 'Alpha · also used by Account F', 'Beta · new accounts start here']);
         // the menu is filled again when profiles change; the labels come back with it
         context.populateProfileSelector(['Alpha', 'Beta'], 'default');
         expect(elements.profile.options.map((o) => o.textContent)).toEqual(labels);
@@ -323,7 +323,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(elements['account-setup-note'].textContent).toBe('');
     });
 
-    test('removing a proxy that accounts use says which and keeps it on Cancel', async () => {
+    test('removing a proxy that accounts use says which, warns about the web dashboard, and keeps it on Cancel', async () => {
         elements['proxy-list'] = element();
         await pick('c');
         context.renderProxyList(context.readSavedProxies(properties), '');
@@ -331,6 +331,7 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await removes[0].listeners.click[0]();
         expect(electron.showConfirmationDialog).toHaveBeenCalledTimes(1);
         expect(electron.showConfirmationDialog.mock.calls[0][1]).toContain('Account F, Account K');
+        expect(electron.showConfirmationDialog.mock.calls[0][1]).toMatch(/web dashboard will not start them/i);
         expect(properties.proxies.map((p) => p.address)).toContain(P7);
         // the selected account is named too when it is one of them
         await pick('f');
@@ -441,11 +442,13 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         expect(shown()).toEqual({ profile: 'default', ram: '1g', spoof: false, proxy: P7 });
     });
 
-    test('a profile that fails to save shows the saved profile again', async () => {
+    test('a profile that fails to save shows the saved profile again, logs the error, and shows a plain message', async () => {
         await pick('f');
         electron.setProfileJagexAccount.mockResolvedValueOnce({ error: 'disk full' });
         await change('profile', 'Beta');
         expect(shown().profile).toBe('Alpha');
+        expect(electron.logError).toHaveBeenCalledWith(expect.stringContaining('disk full'));
+        expect(electron.errorAlert).toHaveBeenCalledWith("Couldn't save the Profile for Account F. Try again.");
     });
 
     test('a save that finishes after the accounts were read again updates the current entry', async () => {
@@ -525,5 +528,34 @@ describe('each account owns its profile, RAM, spoof and proxy', () => {
         await pick('f');
         await context.openClient();
         expect(electron.showConfirmationDialog.mock.calls[0][1]).toContain('The web dashboard will not start Account F until you pick a proxy for it.');
+    });
+
+    test('a removed proxy maps getProxyValues() to empty, skips the proxy login notice, and matches the tooltip', async () => {
+        accountsFile[1].launchProxy = 'missing';
+        await boot();
+        await pick('f');
+        expect(elements['proxy-ip'].value).toBe('missing');
+        expect(elements['proxy-ip'].title).toBe('Proxy removed: pick one');
+        expect(context.getProxyValues()).toEqual({ proxyIp: '' });
+
+        // Jagex login must not treat 'missing' as an active proxy or pop up the proxy login notice
+        const proxyModal = element();
+        const classes = new Set(['auth-hidden']);
+        proxyModal.classList = {
+            add: (c) => classes.add(c),
+            remove: (c) => classes.delete(c),
+            contains: (c) => classes.has(c)
+        };
+        elements['proxy-login-info-modal'] = proxyModal;
+        elements['proxy-login-info-ok'] = element();
+        electron.startAuthFlow = jest.fn(async () => 'Authentication successful.');
+        vm.runInContext('maybeShowProxyLoginInfo = function () { if (proxyLoginInfoShown || hideProxyLoginInfo || getProxyValues().proxyIp.trim() === "") return null; proxyLoginInfoShown = true; return Promise.resolve(); };', context);
+        await context.runJagexLogin(elements['add-accounts']);
+        expect(electron.startAuthFlow).toHaveBeenCalledWith({ proxyIp: '' });
+        expect(vm.runInContext('proxyLoginInfoShown', context)).toBe(false);
+
+        // Switching to an account with No proxy restores the direct tooltip
+        await pick('c');
+        expect(elements['proxy-ip'].title).toBe('Connect without a proxy');
     });
 });

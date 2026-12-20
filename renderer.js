@@ -1001,7 +1001,8 @@ function wireAccountChange() {
                 const profile = event.target.value;
                 const result = await window.electron.setProfileJagexAccount(account.accountId, profile);
                 if (result?.error) {
-                    window.electron.errorAlert(`Couldn't save the profile for ${shownName(account, 'this account')}: ${result.error}`);
+                    window.electron.logError(`Could not save profile: ${result.error}`);
+                    window.electron.errorAlert(`Couldn't save the Profile for ${shownName(account, 'this account')}. Try again.`);
                     if (selectedJagexAccount()?.accountId === account.accountId) event.target.value = effectiveProfile(currentEntry(account));
                 } else {
                     currentEntry(account).profile = profile;
@@ -1164,7 +1165,7 @@ function labelProfileOptions(properties) {
         // the chosen entry keeps its plain name: the closed menu looks as before
         option.textContent = option.value === select.value
             ? name
-            : `${name}${option.value === fallback ? ' · Default profile' : ''}${usedByText(profileUsers(option.value))}`;
+            : `${name}${option.value === fallback ? ' · new accounts start here' : ''}${usedByText(profileUsers(option.value))}`;
     }
     repaintSelect(select);
 }
@@ -2417,8 +2418,9 @@ function reminderMeLaterBtn() {
 }
 
 function getProxyValues() {
-    // Get the value of the proxy IP
-    return { proxyIp: document.getElementById('proxy-ip')?.value || '' };
+    // Get the value of the proxy IP; a removed-proxy placeholder is not an address
+    const value = document.getElementById('proxy-ip')?.value || '';
+    return { proxyIp: value === MISSING_PROXY ? '' : value };
 }
 
 function getHwidSpoofPreference() {
@@ -3080,7 +3082,8 @@ async function setupHwidSpoofInput() {
             const wanted = checkbox.checked;
             const result = await window.electron.setHwidSpoofJagexAccount(account.accountId, wanted);
             if (result?.error) {
-                window.electron.errorAlert(`Couldn't save the hardware ID setting for ${account.displayName || 'this account'}: ${result.error}`);
+                window.electron.logError(`Could not save hwidSpoof: ${result.error}`);
+                window.electron.errorAlert(`Couldn't save the hardware ID setting for ${shownName(account, 'this account')}. Try again.`);
             } else {
                 currentEntry(account).hwidSpoof = wanted;
             }
@@ -3350,7 +3353,8 @@ function renderProxySelect(proxies, selected) {
         proxySelect.appendChild(option);
     }
     const selectedProxy = proxies.find((proxy) => proxy.address === selected);
-    if (launch === MISSING_PROXY || (launch && launch !== DIRECT_PROXY && !selectedProxy)) {
+    const missing = launch === MISSING_PROXY || (launch && launch !== DIRECT_PROXY && !selectedProxy);
+    if (missing) {
         // the account's saved proxy is gone: say so instead of showing No proxy, so picking No proxy saves direct
         const gone = document.createElement('option');
         gone.value = MISSING_PROXY;
@@ -3365,7 +3369,7 @@ function renderProxySelect(proxies, selected) {
     for (const option of Array.from(proxySelect.options)) {
         if (option.value !== proxySelect.value) option.textContent += usedByText(proxyUsers(option.value));
     }
-    proxySelect.title = selectedProxy ? proxyLabel(selectedProxy) : 'Connect without a proxy';
+    proxySelect.title = missing ? 'Proxy removed: pick one' : selectedProxy ? proxyLabel(selectedProxy) : 'Connect without a proxy';
 }
 
 function focusProxyRow(index, selector) {
@@ -3432,9 +3436,10 @@ function renderProxyList(proxies, selected) {
         removeButton.addEventListener('click', async () => {
             const users = proxyUsers(proxy.address);
             if (users.length > 0) {
+                const plural = users.length > 1;
                 const confirmed = await window.electron.showConfirmationDialog(
                     `Remove ${proxyLabel(proxy)}?`,
-                    `It is the proxy of ${accountNames(users)}. Play will ask before starting ${users.length === 1 ? 'that account' : 'those accounts'} until you pick another proxy for ${users.length === 1 ? 'it' : 'them'}.`,
+                    `It is the proxy of ${accountNames(users)}. Play will ask before starting ${plural ? 'those accounts' : 'that account'}, and the web dashboard will not start ${plural ? 'them' : 'it'} until you pick another proxy.`,
                     'Remove proxy',
                     'Cancel',
                     'Remove',

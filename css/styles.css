@@ -3674,6 +3674,7 @@ button.hamburger {
 .profile-name-line {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
 }
@@ -3692,11 +3693,18 @@ button.hamburger {
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
+    white-space: nowrap;
 }
 
 .profile-badge.in-use {
     background: var(--gold);
     color: var(--on-gold);
+}
+
+.profile-badge.starting {
+    background: var(--surface-3);
+    border: 1px solid var(--line-strong);
+    color: var(--text-strong);
 }
 
 .profile-meta {
@@ -3773,7 +3781,9 @@ button.hamburger {
 }
 
 .profile-icon-button.profile-default-button[aria-pressed="true"] {
-    color: var(--gold);
+    color: var(--text-strong);
+    background: var(--surface-3);
+    border-color: var(--line-strong);
 }
 
 .profile-icon-button.profile-delete-button:hover {
