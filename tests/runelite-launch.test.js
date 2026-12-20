@@ -147,6 +147,41 @@ describe('finding RuneLite', () => {
             })).toMatchObject({ command: `${HOME}/Applications/runelite-2.7.AppImage`, args: [], source: 'appimage' });
         });
 
+        test("Discord's hidden shortcut into an unpacked RuneLite is never picked over the AppImage", () => {
+            const unpacked = `${HOME}/appimage-tmp/appimage_extracted_dc58060a71e247556568e5ce61fe4afd/RuneLite`;
+            expect(find({
+                [`${HOME}/.local/share/applications/discord-409416265891971072.desktop`]:
+                    `[Desktop Entry]\nName=Game 409416265891971072\nExec=${unpacked} %u\nType=Application\nNoDisplay=true\nMimeType=x-scheme-handler/discord-409416265891971072;\n`,
+                [unpacked]: exe,
+                [`${HOME}/Downloads/RuneLite.AppImage`]: exe
+            })).toMatchObject({ command: `${HOME}/Downloads/RuneLite.AppImage`, source: 'appimage' });
+        });
+
+        test('a visible .desktop entry into an unpacked or mounted AppImage is skipped', () => {
+            expect(find({
+                [`${HOME}/.local/share/applications/a.desktop`]: '[Desktop Entry]\nName=RuneLite\nExec=/tmp/appimage_extracted_0123/RuneLite\n',
+                '/tmp/appimage_extracted_0123/RuneLite': exe,
+                [`${HOME}/.local/share/applications/b.desktop`]: '[Desktop Entry]\nName=RuneLite\nExec=/tmp/.mount_RuneLiAbCdEf/RuneLite\n',
+                '/tmp/.mount_RuneLiAbCdEf/RuneLite': exe
+            })).toBeNull();
+        });
+
+        test('a .desktop entry whose Exec is itself a shortcut or a folder is skipped', () => {
+            expect(find({
+                [`${HOME}/.local/share/applications/a.desktop`]: `[Desktop Entry]\nName=RuneLite\nExec=${HOME}/Desktop/runelite.desktop\n`,
+                [`${HOME}/Desktop/runelite.desktop`]: exe,
+                [`${HOME}/.local/share/applications/b.desktop`]: '[Desktop Entry]\nName=RuneLite\nExec=/opt/runelite\n',
+                '/opt/runelite': { dir: true, mode: 0o755 }
+            })).toBeNull();
+        });
+
+        test('a .desktop file pointing at a file without permission is skipped', () => {
+            expect(find({
+                [`${HOME}/.local/share/applications/rl.desktop`]: '[Desktop Entry]\nName=RuneLite\nExec=/opt/x/RuneLite.AppImage\n',
+                '/opt/x/RuneLite.AppImage': { mode: 0o644 }
+            })).toBeNull();
+        });
+
         test('an AppImage in ~/Downloads is found', () => {
             expect(find({ [`${HOME}/Downloads/RuneLite.AppImage`]: exe })).toMatchObject({ command: `${HOME}/Downloads/RuneLite.AppImage`, source: 'appimage' });
         });
@@ -278,6 +313,11 @@ describe('starting RuneLite', () => {
         });
         const everything = JSON.stringify([args, options]);
         Object.values(SECRETS).forEach((secret) => expect(everything).not.toContain(secret));
+    });
+
+    test('keeps the AppImage switches that unpack RuneLite instead of mounting it', () => {
+        const env = { ...linuxEnv, TMPDIR: '/home/z/tmp', APPIMAGE_EXTRACT_AND_RUN: '1', NO_CLEANUP: '1', ...SECRETS };
+        expect(cleanEnv(env, 'linux')).toEqual({ PATH: linuxEnv.PATH, HOME, TMPDIR: '/home/z/tmp', APPIMAGE_EXTRACT_AND_RUN: '1', NO_CLEANUP: '1' });
     });
 
     test('Windows keeps the system variables, case-insensitively, and nothing else', () => {
