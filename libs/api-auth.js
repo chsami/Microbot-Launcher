@@ -134,6 +134,48 @@ module.exports = function setupApiAuth(deps) {
         }
     });
 
+    let browserFlow = null;
+
+    const browserSignIn = async () => {
+        if (!deps.browserSignIn) return { error: 'Signing in with the browser is not available.' };
+        browserFlow?.cancel();
+        const flow = deps.browserSignIn();
+        browserFlow = flow;
+        let result;
+        try {
+            result = await flow.promise;
+        } finally {
+            if (browserFlow === flow) browserFlow = null;
+        }
+        if (result?.error === 'cancelled') return { cancelled: true };
+        if (result?.error === 'denied') return { error: 'Sign-in was cancelled in the browser.' };
+        if (result?.error === 'timeout') return { error: 'Sign-in timed out. Click Sign in with Discord to try again.' };
+        if (result?.error === 'no-browser') {
+            return { error: "Couldn't open your browser. Open this link in your browser to sign in:", url: result.url };
+        }
+        if (!result?.code) return { error: "Couldn't start signing in. Try again." };
+        try {
+            const { data } = await post('launcher/token', { code: result.code, codeVerifier: result.verifier });
+            const email = String(data?.email || '').trim().toLowerCase();
+            if (!email || !data?.token || !data?.refreshToken) return { error: "Couldn't sign in. Try again." };
+            const previous = session;
+            writeSession({ email, accessToken: data.token, refreshToken: data.refreshToken });
+            if (previous) {
+                await Promise.all([previous.refreshToken, previous.dashboard?.refreshToken].filter(Boolean).map(endOnServer));
+            }
+            return { success: true, user: { email } };
+        } catch (error) {
+            return { error: describeError(error, log, "Couldn't sign in. Try again.") };
+        }
+    };
+
+    ipcMain.handle('auth:browser-signin', () => browserSignIn());
+
+    ipcMain.handle('auth:browser-signin-cancel', () => {
+        browserFlow?.cancel();
+        return { success: true };
+    });
+
     ipcMain.handle('auth:signup', async (_event, payload) => {
         const { email, password } = credentials(payload);
         if (!email || !password) {

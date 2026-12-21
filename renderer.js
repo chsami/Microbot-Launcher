@@ -168,17 +168,54 @@ function onAuthModalKeydown(event) {
     }
 }
 
+let browserSignInPending = false;
+
+function setBrowserSignInPending(pending) {
+    browserSignInPending = pending;
+    const button = $('browser-signin-submit');
+    if (button) {
+        button.disabled = pending;
+        button.textContent = pending ? 'Waiting for your browser...' : 'Sign in with Discord';
+    }
+    const hint = $('browser-signin-hint');
+    if (hint) {
+        hint.textContent = pending
+            ? 'Finish signing in in the browser tab that just opened, then come back here.'
+            : 'Opens your browser. No account yet? You can create a free one there.';
+    }
+    toggleClass($('browser-signin-cancel'), 'auth-hidden', !pending);
+    toggleClass($('auth-use-password'), 'auth-hidden', pending);
+}
+
+function showBrowserSignInUrl(url) {
+    const element = $('browser-signin-url');
+    if (!element) return;
+    element.textContent = url || '';
+    toggleClass(element, 'auth-hidden', !url);
+}
+
+function showSignInView(view) {
+    const browser = apiAuthEnabled && view !== 'password';
+    toggleClass($('browser-signin'), 'auth-hidden', !browser);
+    toggleClass($('password-signin'), 'auth-hidden', browser);
+    toggleClass($('auth-use-browser'), 'auth-hidden', !apiAuthEnabled);
+    toggleClass($('auth-tab-signup'), 'auth-hidden', apiAuthEnabled);
+    setActiveAuthTab('signin');
+    showBrowserSignInUrl('');
+    setTimeout(() => (browser ? $('browser-signin-submit') : $('signin-email'))?.focus(), 0);
+}
+
 function showAuthModal() {
     const modal = $('auth-modal');
     if (!modal) return;
     modal.classList.remove('auth-hidden');
     $('signin-form')?.reset();
     $('signup-form')?.reset();
-    setActiveAuthTab('signin');
     toggleClass($('auth-forgot'), 'auth-hidden', !apiAuthEnabled);
     toggleClass($('auth-dismiss'), 'auth-hidden', !authModalDismissible());
     document.addEventListener('keydown', onAuthModalKeydown);
-    setTimeout(() => $('signin-email')?.focus(), 0);
+    setBrowserSignInPending(false);
+    showSignInView('browser');
 }
 
 function hideAuthModal() {
@@ -187,6 +224,31 @@ function hideAuthModal() {
     modal.classList.add('auth-hidden');
     document.removeEventListener('keydown', onAuthModalKeydown);
     setAuthError('');
+    if (browserSignInPending) window.electron.auth.cancelBrowserSignin?.();
+}
+
+async function handleBrowserSignIn() {
+    if (browserSignInPending || !apiAuthEnabled) return;
+    setAuthError('');
+    showBrowserSignInUrl('');
+    setBrowserSignInPending(true);
+    try {
+        const result = await window.electron.auth.browserSignin();
+        if (result?.success) {
+            await refreshAuthStatus();
+        } else if (!result?.cancelled) {
+            setAuthError(result?.error || 'Unable to sign in');
+            showBrowserSignInUrl(result?.url);
+        }
+    } catch (error) {
+        setAuthError(error?.message || 'Unable to sign in');
+    } finally {
+        setBrowserSignInPending(false);
+    }
+}
+
+function cancelBrowserSignIn() {
+    window.electron.auth.cancelBrowserSignin?.();
 }
 
 function onAccountInfoKeydown(event) {
@@ -199,6 +261,8 @@ function showAccountInfo() {
     const modal = $('account-info-modal');
     if (!modal) return;
     toggleClass($('account-info-create'), 'auth-hidden', Boolean(currentSessionEmail) || !authAvailable());
+    const createButton = $('account-info-create');
+    if (createButton) createButton.textContent = apiAuthEnabled ? 'Sign in with Discord' : 'Create a free account';
     accountInfoReturnFocus = document.activeElement;
     modal.classList.remove('auth-hidden');
     window.addEventListener('keydown', onAccountInfoKeydown, true);
@@ -216,6 +280,11 @@ function hideAccountInfo() {
 function showCreateAccountFromInfo() {
     hideAccountInfo();
     if ($('auth-modal')?.classList.contains('auth-hidden')) showAuthModal();
+    if (apiAuthEnabled) {
+        showSignInView('browser');
+        handleBrowserSignIn();
+        return;
+    }
     setActiveAuthTab('signup');
     setTimeout(() => $('signup-email')?.focus(), 0);
 }
@@ -485,6 +554,10 @@ function setupAuthUI() {
     $('account-info-create')?.addEventListener('click', showCreateAccountFromInfo);
     $('auth-resend')?.addEventListener('click', handleResendVerification);
     $('auth-forgot')?.addEventListener('click', handleForgotPassword);
+    $('browser-signin-submit')?.addEventListener('click', handleBrowserSignIn);
+    $('browser-signin-cancel')?.addEventListener('click', cancelBrowserSignIn);
+    $('auth-use-password')?.addEventListener('click', () => showSignInView('password'));
+    $('auth-use-browser')?.addEventListener('click', () => showSignInView('browser'));
     setActiveAuthTab('signin');
 }
 

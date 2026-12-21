@@ -67,6 +67,71 @@ describe('api-auth', () => {
         expect(stored).toEqual({ email: 'player@example.com', accessToken: 'access', refreshToken: 'refresh' });
     });
 
+    describe('browser sign-in', () => {
+        const setupWithFlow = (result) => {
+            const ipcMain = new FakeIpcMain();
+            const flow = { promise: Promise.resolve(result), cancel: jest.fn() };
+            const browserSignIn = jest.fn(() => flow);
+            setupApiAuth({ ipcMain, log, axios, fs, safeStorage, sessionFile, baseUrl: 'https://api.test/', browserSignIn });
+            return { ipcMain, browserSignIn, flow };
+        };
+
+        test('swaps the code and verifier for a session and stores it', async () => {
+            axios.post.mockResolvedValue({ data: { token: 'access', refreshToken: 'refresh', email: 'Player@Example.com' } });
+            const { ipcMain } = setupWithFlow({ code: 'mbls_code', verifier: 'v'.repeat(64) });
+
+            const result = await ipcMain.invoke('auth:browser-signin');
+
+            expect(result).toEqual({ success: true, user: { email: 'player@example.com' } });
+            expect(axios.post).toHaveBeenCalledWith(
+                'https://api.test/api/auth/launcher/token',
+                { code: 'mbls_code', codeVerifier: 'v'.repeat(64) },
+                expect.any(Object)
+            );
+            const stored = JSON.parse(safeStorage.decryptString(fs.readFileSync(sessionFile)));
+            expect(stored).toEqual({ email: 'player@example.com', accessToken: 'access', refreshToken: 'refresh' });
+            expect((await ipcMain.invoke('auth:status')).user).toEqual({ email: 'player@example.com' });
+        });
+
+        test.each([
+            [{ error: 'denied' }, { error: 'Sign-in was cancelled in the browser.' }],
+            [{ error: 'timeout' }, { error: 'Sign-in timed out. Click Sign in with Discord to try again.' }],
+            [{ error: 'cancelled' }, { cancelled: true }],
+            [{ error: 'no-browser', url: 'https://dashboard.test/launcher-sign-in?x' }, {
+                error: "Couldn't open your browser. Open this link in your browser to sign in:",
+                url: 'https://dashboard.test/launcher-sign-in?x'
+            }]
+        ])('flow result %j answers %j without calling the API', async (flowResult, expected) => {
+            const { ipcMain } = setupWithFlow(flowResult);
+            expect(await ipcMain.invoke('auth:browser-signin')).toEqual(expected);
+            expect(axios.post).not.toHaveBeenCalled();
+            expect(fs.existsSync(sessionFile)).toBe(false);
+        });
+
+        test('an expired code shows the API message and keeps the launcher signed out', async () => {
+            axios.post.mockRejectedValue(httpError(400, 'This sign-in expired. Click Sign in in the Microbot Launcher again.'));
+            const { ipcMain } = setupWithFlow({ code: 'mbls_code', verifier: 'v'.repeat(64) });
+
+            expect(await ipcMain.invoke('auth:browser-signin')).toEqual({
+                error: 'This sign-in expired. Click Sign in in the Microbot Launcher again.'
+            });
+            expect(fs.existsSync(sessionFile)).toBe(false);
+        });
+
+        test('cancel stops the flow that is waiting', async () => {
+            const ipcMain = new FakeIpcMain();
+            let resolveFlow;
+            const flow = { promise: new Promise((resolve) => { resolveFlow = resolve; }), cancel: jest.fn(() => resolveFlow({ error: 'cancelled' })) };
+            setupApiAuth({ ipcMain, log, axios, fs, safeStorage, sessionFile, baseUrl: 'https://api.test/', browserSignIn: () => flow });
+
+            const pending = ipcMain.invoke('auth:browser-signin');
+            await ipcMain.invoke('auth:browser-signin-cancel');
+
+            expect(flow.cancel).toHaveBeenCalled();
+            await expect(pending).resolves.toEqual({ cancelled: true });
+        });
+    });
+
     test('admin is read from the role in the sign-in token', async () => {
         const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
         const ipcMain = new FakeIpcMain();
