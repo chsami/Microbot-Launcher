@@ -181,7 +181,7 @@ function setBrowserSignInPending(pending) {
     const hint = $('browser-signin-hint');
     if (hint) {
         hint.textContent = pending
-            ? 'Finish signing in in the browser tab that just opened, then come back here.'
+            ? 'Finish in the browser tab that just opened, then come back here.'
             : 'Opens your browser. New players can sign up there with Discord while sign-ups are open.';
     }
     if (!pending) showBrowserSignInUrl('');
