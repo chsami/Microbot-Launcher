@@ -98,6 +98,7 @@ contextBridge.exposeInMainWorld('electron', {
         signin: (credentials) => ipcRenderer.invoke('auth:signin', credentials),
         browserSignin: () => ipcRenderer.invoke('auth:browser-signin'),
         cancelBrowserSignin: () => ipcRenderer.invoke('auth:browser-signin-cancel'),
+        browserSigninLink: () => ipcRenderer.invoke('auth:browser-signin-link'),
         signout: () => ipcRenderer.invoke('auth:signout'),
         changePassword: (payload) =>
             ipcRenderer.invoke('auth:changepw', payload),

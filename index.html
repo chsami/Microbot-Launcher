@@ -24,12 +24,14 @@
             <button id="auth-account-info" class="auth-link auth-link-center" type="button">What is a Microbot account?</button>
             <div id="browser-signin" class="auth-form auth-hidden">
                 <button id="browser-signin-submit" type="button" class="auth-submit auth-discord">Sign in with Discord</button>
-                <p id="browser-signin-hint" class="auth-hint auth-hint-center" aria-live="polite">Opens your browser. No account yet? You can create a free one there.</p>
+                <p id="browser-signin-hint" class="auth-hint auth-hint-center" aria-live="polite">Opens your browser. New players can sign up there with Discord while sign-ups are open.</p>
+                <p id="browser-signin-link-hint" class="auth-hint auth-hint-center auth-hidden">Browser didn't open? Copy this link into your browser:</p>
+                <p id="browser-signin-url" class="auth-url auth-hidden"></p>
                 <button id="browser-signin-cancel" class="auth-cancel auth-hidden" type="button">Cancel</button>
-                <button id="auth-use-password" class="auth-link auth-link-center" type="button">Sign in with email and password instead</button>
+                <button id="auth-use-password" class="auth-link auth-link-center" type="button">Older account with a password? Sign in with email</button>
             </div>
             <div id="password-signin" class="auth-group">
-            <div class="auth-tabs" role="tablist">
+            <div id="auth-tabs" class="auth-tabs" role="tablist">
                 <button id="auth-tab-signin" class="auth-tab active" data-target="signin" role="tab"
                     aria-selected="true">
                     Sign In
@@ -59,9 +61,8 @@
                 <p id="signup-confirm-hint" class="auth-hint" aria-live="polite"></p>
                 <button id="signup-submit" type="submit" class="auth-submit">Create Account</button>
             </form>
-            <button id="auth-use-browser" class="auth-link auth-link-center auth-hidden" type="button">Back to Sign in with Discord</button>
+            <button id="auth-use-browser" class="auth-link auth-link-center auth-hidden" type="button">Back to Discord sign-in</button>
             </div>
-            <p id="browser-signin-url" class="auth-url auth-hidden"></p>
             <p id="auth-error" class="auth-error" role="alert" aria-live="polite"></p>
             <button id="auth-resend" class="auth-cancel auth-hidden" type="button">Resend verification email</button>
         </div>
@@ -88,7 +89,8 @@
                 <dt>Do I need one?</dt>
                 <dd>No. The launcher and the client work without an account. Signing in is optional.</dd>
                 <dt>What do you store?</dt>
-                <dd>Your email address and your Discord user ID. We never see your Discord password.</dd>
+                <dd>Your email address and your Discord user ID (older accounts: a hashed password). We never see
+                    your Discord password.</dd>
             </dl>
             <button id="account-info-create" class="auth-submit" type="button">Sign in with Discord</button>
         </div>

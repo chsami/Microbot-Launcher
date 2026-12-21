@@ -140,36 +140,55 @@ module.exports = function setupApiAuth(deps) {
         if (!deps.browserSignIn) return { error: 'Signing in with the browser is not available.' };
         browserFlow?.cancel();
         const flow = deps.browserSignIn();
-        browserFlow = flow;
-        let result;
+        let cancelled = false;
+        const current = {
+            url: () => flow.url?.(),
+            cancel: () => {
+                cancelled = true;
+                flow.cancel();
+            }
+        };
+        browserFlow = current;
         try {
-            result = await flow.promise;
+            return await finishBrowserSignIn(await flow.promise, () => cancelled);
         } finally {
-            if (browserFlow === flow) browserFlow = null;
+            if (browserFlow === current) browserFlow = null;
         }
-        if (result?.error === 'cancelled') return { cancelled: true };
-        if (result?.error === 'denied') return { error: 'Sign-in was cancelled in the browser.' };
-        if (result?.error === 'timeout') return { error: 'Sign-in timed out. Click Sign in with Discord to try again.' };
-        if (result?.error === 'no-browser') {
-            return { error: "Couldn't open your browser. Open this link in your browser to sign in:", url: result.url };
+    };
+
+    const finishBrowserSignIn = async (result, isCancelled) => {
+        if (result?.error === 'cancelled' || isCancelled()) return { cancelled: true };
+        if (result?.error === 'denied') return { error: 'Sign-in was cancelled in the browser. Click Sign in with Discord to try again.' };
+        if (result?.error === 'timeout') {
+            return { error: 'Sign-in timed out. Close the old browser tab, then click Sign in with Discord to try again.' };
         }
-        if (!result?.code) return { error: "Couldn't start signing in. Try again." };
+        if (!result?.code) return { error: "Couldn't start signing in. Click Sign in with Discord to try again." };
         try {
             const { data } = await post('launcher/token', { code: result.code, codeVerifier: result.verifier });
             const email = String(data?.email || '').trim().toLowerCase();
             if (!email || !data?.token || !data?.refreshToken) return { error: "Couldn't sign in. Try again." };
+            if (isCancelled()) {
+                await endOnServer(data.refreshToken);
+                return { cancelled: true };
+            }
             const previous = session;
             writeSession({ email, accessToken: data.token, refreshToken: data.refreshToken });
             if (previous) {
                 await Promise.all([previous.refreshToken, previous.dashboard?.refreshToken].filter(Boolean).map(endOnServer));
             }
+            deps.onBrowserSignedIn?.();
             return { success: true, user: { email } };
         } catch (error) {
-            return { error: describeError(error, log, "Couldn't sign in. Try again.") };
+            if (error?.response?.status === 400) {
+                return { error: 'This sign-in expired. Click Sign in with Discord to try again.' };
+            }
+            return { error: describeError(error, log, "Couldn't sign in. Click Sign in with Discord to try again.") };
         }
     };
 
     ipcMain.handle('auth:browser-signin', () => browserSignIn());
+
+    ipcMain.handle('auth:browser-signin-link', () => ({ url: browserFlow?.url?.() || null }));
 
     ipcMain.handle('auth:browser-signin-cancel', () => {
         browserFlow?.cancel();

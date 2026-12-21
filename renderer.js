@@ -169,6 +169,7 @@ function onAuthModalKeydown(event) {
 }
 
 let browserSignInPending = false;
+let browserSignInAttempt = 0;
 
 function setBrowserSignInPending(pending) {
     browserSignInPending = pending;
@@ -181,8 +182,9 @@ function setBrowserSignInPending(pending) {
     if (hint) {
         hint.textContent = pending
             ? 'Finish signing in in the browser tab that just opened, then come back here.'
-            : 'Opens your browser. No account yet? You can create a free one there.';
+            : 'Opens your browser. New players can sign up there with Discord while sign-ups are open.';
     }
+    if (!pending) showBrowserSignInUrl('');
     toggleClass($('browser-signin-cancel'), 'auth-hidden', !pending);
     toggleClass($('auth-use-password'), 'auth-hidden', pending);
 }
@@ -192,6 +194,19 @@ function showBrowserSignInUrl(url) {
     if (!element) return;
     element.textContent = url || '';
     toggleClass(element, 'auth-hidden', !url);
+    toggleClass($('browser-signin-link-hint'), 'auth-hidden', !url);
+}
+
+function revealBrowserSignInLink() {
+    setTimeout(async () => {
+        if (!browserSignInPending) return;
+        try {
+            const result = await window.electron.auth.browserSigninLink?.();
+            if (browserSignInPending && result?.url) showBrowserSignInUrl(result.url);
+        } catch (error) {
+            showBrowserSignInUrl('');
+        }
+    }, 2000);
 }
 
 function showSignInView(view) {
@@ -200,6 +215,7 @@ function showSignInView(view) {
     toggleClass($('password-signin'), 'auth-hidden', browser);
     toggleClass($('auth-use-browser'), 'auth-hidden', !apiAuthEnabled);
     toggleClass($('auth-tab-signup'), 'auth-hidden', apiAuthEnabled);
+    toggleClass($('auth-tabs'), 'auth-hidden', apiAuthEnabled);
     setActiveAuthTab('signin');
     showBrowserSignInUrl('');
     setTimeout(() => (browser ? $('browser-signin-submit') : $('signin-email'))?.focus(), 0);
@@ -224,26 +240,31 @@ function hideAuthModal() {
     modal.classList.add('auth-hidden');
     document.removeEventListener('keydown', onAuthModalKeydown);
     setAuthError('');
-    if (browserSignInPending) window.electron.auth.cancelBrowserSignin?.();
+    if (browserSignInPending) {
+        browserSignInAttempt += 1;
+        window.electron.auth.cancelBrowserSignin?.();
+    }
 }
 
 async function handleBrowserSignIn() {
     if (browserSignInPending || !apiAuthEnabled) return;
+    const attempt = ++browserSignInAttempt;
     setAuthError('');
     showBrowserSignInUrl('');
     setBrowserSignInPending(true);
+    revealBrowserSignInLink();
     try {
         const result = await window.electron.auth.browserSignin();
+        if (attempt !== browserSignInAttempt) return;
         if (result?.success) {
             await refreshAuthStatus();
         } else if (!result?.cancelled) {
             setAuthError(result?.error || 'Unable to sign in');
-            showBrowserSignInUrl(result?.url);
         }
     } catch (error) {
-        setAuthError(error?.message || 'Unable to sign in');
+        if (attempt === browserSignInAttempt) setAuthError(error?.message || 'Unable to sign in');
     } finally {
-        setBrowserSignInPending(false);
+        if (attempt === browserSignInAttempt) setBrowserSignInPending(false);
     }
 }
 

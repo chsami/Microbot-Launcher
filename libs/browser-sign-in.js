@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { launcherColors } = require('./theme-settings');
 
 const DEFAULT_DASHBOARD_URL = 'https://dashboard.microbot.cloud';
-const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
+const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const ORIGINAL_COLORS = { bg: '#0f1115', text: '#c9ced8' };
 
 const escapeHtml = (value) =>
@@ -17,7 +17,7 @@ const page = (c, message) => `<!doctype html>
 </html>`;
 
 const MESSAGES = {
-    done: "You're signed in. You can close this tab and go back to the Microbot Launcher.",
+    done: 'Almost done. Go back to the Microbot Launcher to finish signing in. You can close this tab.',
     denied: 'Sign-in cancelled. You can close this tab.'
 };
 
@@ -101,7 +101,6 @@ module.exports = function createBrowserSignIn({
                 timer = setTimeout(() => finish({ error: 'timeout' }), timeoutMs);
                 Promise.resolve(shell.openExternal(opened)).catch((error) => {
                     log.warn(`Could not open the browser to sign in: ${error?.message || error}`);
-                    finish({ error: 'no-browser', url: opened });
                 });
             });
         });

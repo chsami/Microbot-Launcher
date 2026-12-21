@@ -50,7 +50,7 @@ describe('browser-sign-in', () => {
 
         expect(ignored.map((r) => r.status)).toEqual([404, 404, 404, 400]);
         expect(response.status).toBe(200);
-        expect(response.body).toContain('signed in. You can close this tab');
+        expect(response.body).toContain('Almost done');
         const result = await flow.promise;
         expect(result.code).toBe('mbls_abc');
         expect(s256(result.verifier)).toBe(target.searchParams.get('challenge'));
@@ -83,12 +83,14 @@ describe('browser-sign-in', () => {
         await expect(flow.promise).resolves.toEqual({ error: 'timeout' });
     });
 
-    test('no browser: hands back the link to open by hand', async () => {
+    test('no browser: keeps waiting so the link can be opened by hand', async () => {
         shell = { openExternal: jest.fn(() => Promise.reject(new Error('no handler'))) };
         const flow = start();
-        const result = await flow.promise;
-        expect(result.error).toBe('no-browser');
-        expect(result.url).toMatch(/^https:\/\/dashboard\.test\/launcher-sign-in\?return=/);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const link = new URL(flow.url());
+        expect(link.origin + link.pathname).toBe('https://dashboard.test/launcher-sign-in');
+        await get(`${link.searchParams.get('return')}?code=mbls_late`);
+        await expect(flow.promise).resolves.toMatchObject({ code: 'mbls_late' });
     });
 
     test('the device name is capped and falls back to the platform', () => {

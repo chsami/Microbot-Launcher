@@ -85,6 +85,12 @@ async function loadLibraries() {
                         shell,
                         log
                     }),
+                    onBrowserSignedIn: () => {
+                        if (!mainWindow || mainWindow.isDestroyed()) return;
+                        if (mainWindow.isMinimized()) mainWindow.restore();
+                        mainWindow.show();
+                        mainWindow.focus();
+                    },
                     captcha: require(path.join(__dirname, 'libs', 'captcha-window.js'))({
                         BrowserWindow,
                         shell,

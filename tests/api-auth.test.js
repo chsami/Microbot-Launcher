@@ -94,13 +94,9 @@ describe('api-auth', () => {
         });
 
         test.each([
-            [{ error: 'denied' }, { error: 'Sign-in was cancelled in the browser.' }],
-            [{ error: 'timeout' }, { error: 'Sign-in timed out. Click Sign in with Discord to try again.' }],
-            [{ error: 'cancelled' }, { cancelled: true }],
-            [{ error: 'no-browser', url: 'https://dashboard.test/launcher-sign-in?x' }, {
-                error: "Couldn't open your browser. Open this link in your browser to sign in:",
-                url: 'https://dashboard.test/launcher-sign-in?x'
-            }]
+            [{ error: 'denied' }, { error: 'Sign-in was cancelled in the browser. Click Sign in with Discord to try again.' }],
+            [{ error: 'timeout' }, { error: 'Sign-in timed out. Close the old browser tab, then click Sign in with Discord to try again.' }],
+            [{ error: 'cancelled' }, { cancelled: true }]
         ])('flow result %j answers %j without calling the API', async (flowResult, expected) => {
             const { ipcMain } = setupWithFlow(flowResult);
             expect(await ipcMain.invoke('auth:browser-signin')).toEqual(expected);
@@ -113,9 +109,40 @@ describe('api-auth', () => {
             const { ipcMain } = setupWithFlow({ code: 'mbls_code', verifier: 'v'.repeat(64) });
 
             expect(await ipcMain.invoke('auth:browser-signin')).toEqual({
-                error: 'This sign-in expired. Click Sign in in the Microbot Launcher again.'
+                error: 'This sign-in expired. Click Sign in with Discord to try again.'
             });
             expect(fs.existsSync(sessionFile)).toBe(false);
+        });
+
+        test('cancel during the code exchange ends the new session instead of keeping it', async () => {
+            const ipcMain = new FakeIpcMain();
+            const flow = { promise: Promise.resolve({ code: 'mbls_code', verifier: 'v'.repeat(64) }), cancel: jest.fn(), url: () => null };
+            let answer;
+            axios.post.mockImplementation((url) => url.endsWith('/launcher/token')
+                ? new Promise((resolve) => { answer = resolve; })
+                : Promise.resolve({ data: {} }));
+            setupApiAuth({ ipcMain, log, axios, fs, safeStorage, sessionFile, baseUrl: 'https://api.test/', browserSignIn: () => flow });
+
+            const pending = ipcMain.invoke('auth:browser-signin');
+            await flush();
+            await ipcMain.invoke('auth:browser-signin-cancel');
+            answer({ data: { token: 'access', refreshToken: 'refresh', email: 'p@example.com' } });
+
+            await expect(pending).resolves.toEqual({ cancelled: true });
+            expect(fs.existsSync(sessionFile)).toBe(false);
+            expect(axios.post).toHaveBeenCalledWith('https://api.test/api/auth/logout', { refreshToken: 'refresh' }, expect.any(Object));
+        });
+
+        test('a successful sign-in brings the launcher window forward', async () => {
+            axios.post.mockResolvedValue({ data: { token: 'access', refreshToken: 'refresh', email: 'p@example.com' } });
+            const ipcMain = new FakeIpcMain();
+            const onBrowserSignedIn = jest.fn();
+            setupApiAuth({ ipcMain, log, axios, fs, safeStorage, sessionFile, baseUrl: 'https://api.test/', onBrowserSignedIn,
+                browserSignIn: () => ({ promise: Promise.resolve({ code: 'mbls_code', verifier: 'v'.repeat(64) }), cancel: jest.fn() }) });
+
+            await ipcMain.invoke('auth:browser-signin');
+
+            expect(onBrowserSignedIn).toHaveBeenCalled();
         });
 
         test('cancel stops the flow that is waiting', async () => {
