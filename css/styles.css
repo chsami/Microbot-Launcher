@@ -4685,6 +4685,45 @@ button.hamburger {
     }
 }
 
+.auth-group {
+    display: contents;
+}
+
+.auth-group.auth-hidden,
+.auth-tabs.auth-hidden,
+.auth-hint.auth-hidden,
+.auth-cancel.auth-hidden,
+.auth-url.auth-hidden {
+    display: none;
+}
+
+.auth-submit.auth-discord {
+    background: #5865f2;
+    border-color: #5865f2;
+    color: #fff;
+}
+
+.auth-submit.auth-discord:not([disabled]):hover {
+    background: #4752c4;
+    border-color: #4752c4;
+}
+
+.auth-hint.auth-hint-center {
+    margin: 0;
+    text-align: center;
+}
+
+.auth-url {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tint) 10%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
 /* Christmas, 1-26 December (libs/christmas.js) */
 .is-christmas .game-logo {
     /* overflow: hidden lets the sidebar's flex column squash the banner; flex: none keeps its full height */
@@ -4756,3 +4795,4 @@ button.hamburger {
 @media (prefers-reduced-motion: reduce) {
     .xm-lights i { animation: none; }
 }
+

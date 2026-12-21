@@ -22,7 +22,16 @@
             <h1 class="auth-title">Microbot Launcher</h1>
             <p id="auth-subtitle" class="auth-subtitle">Sign in to continue</p>
             <button id="auth-account-info" class="auth-link auth-link-center" type="button">What is a Microbot account?</button>
-            <div class="auth-tabs" role="tablist">
+            <div id="browser-signin" class="auth-form auth-hidden">
+                <button id="browser-signin-submit" type="button" class="auth-submit auth-discord">Sign in with Discord</button>
+                <p id="browser-signin-hint" class="auth-hint auth-hint-center" aria-live="polite">Opens your browser. New players can sign up there with Discord while sign-ups are open.</p>
+                <p id="browser-signin-link-hint" class="auth-hint auth-hint-center auth-hidden">Browser didn't open? Copy this link into your browser:</p>
+                <p id="browser-signin-url" class="auth-url auth-hidden"></p>
+                <button id="browser-signin-cancel" class="auth-cancel auth-hidden" type="button">Cancel</button>
+                <button id="auth-use-password" class="auth-link auth-link-center" type="button">Older account with a password? Sign in with email</button>
+            </div>
+            <div id="password-signin" class="auth-group">
+            <div id="auth-tabs" class="auth-tabs" role="tablist">
                 <button id="auth-tab-signin" class="auth-tab active" data-target="signin" role="tab"
                     aria-selected="true">
                     Sign In
@@ -52,6 +61,8 @@
                 <p id="signup-confirm-hint" class="auth-hint" aria-live="polite"></p>
                 <button id="signup-submit" type="submit" class="auth-submit">Create Account</button>
             </form>
+            <button id="auth-use-browser" class="auth-link auth-link-center auth-hidden" type="button">Back to Discord sign-in</button>
+            </div>
             <p id="auth-error" class="auth-error" role="alert" aria-live="polite"></p>
             <button id="auth-resend" class="auth-cancel auth-hidden" type="button">Resend verification email</button>
         </div>
@@ -70,17 +81,18 @@
             <p class="auth-subtitle">Your account for Microbot itself: this launcher and the Microbot dashboard.</p>
             <dl class="account-info-list">
                 <dt>Is it my RuneScape or Jagex account?</dt>
-                <dd>No. It's a separate account with its own email and password, so don't reuse your Jagex password.
-                    Signing in doesn't share your game accounts with Microbot.</dd>
+                <dd>No. You sign in with Discord, the same way as on the Microbot dashboard. Signing in doesn't share
+                    your game accounts with Microbot.</dd>
                 <dt>What do I get?</dt>
                 <dd>One sign-in for the launcher and the dashboard at dashboard.microbot.cloud. Coming soon: back up your
                     profiles and use them on another PC.</dd>
                 <dt>Do I need one?</dt>
                 <dd>No. The launcher and the client work without an account. Signing in is optional.</dd>
                 <dt>What do you store?</dt>
-                <dd>Your email address and your password in hashed form. Nothing else is needed.</dd>
+                <dd>Your email address and your Discord user ID (older accounts: a hashed password). We never see
+                    your Discord password.</dd>
             </dl>
-            <button id="account-info-create" class="auth-submit" type="button">Create a free account</button>
+            <button id="account-info-create" class="auth-submit" type="button">Sign in with Discord</button>
         </div>
     </div>
     <div id="change-password-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
@@ -246,15 +258,13 @@
                             <dd>One sign-in for this launcher and the dashboard at dashboard.microbot.cloud. Coming
                                 soon: back up your profiles and use them on another PC.</dd>
                             <dt>Is it my Jagex account?</dt>
-                            <dd>No. It has its own email and password. Don't reuse your Jagex password.</dd>
+                            <dd>No. You sign in with Discord, the same way as on the Microbot dashboard.</dd>
                             <dt>Does Microbot see my game accounts?</dt>
                             <dd>No. Signing in doesn't share your game accounts with Microbot.</dd>
                         </dl>
                         <div class="guide-actions" data-requires="microbot-auth">
-                            <button class="guide-action" type="button" data-action="microbot-signup">Create a free
-                                account</button>
-                            <button class="guide-action secondary" type="button" data-action="microbot-signin">Sign
-                                in</button>
+                            <button class="guide-action" type="button" data-action="microbot-signin">Sign in with
+                                Discord</button>
                         </div>
                     </section>
 
