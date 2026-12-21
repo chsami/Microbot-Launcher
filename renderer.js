@@ -17,6 +17,8 @@ let mockAuthEnabled = false;
 let apiAuthEnabled = false;
 let currentSessionEmail = '';
 let refreshRemoteStart = null;
+let refreshBackgroundSetting = null;
+let remoteStartAsking = false;
 
 function authAvailable() {
     return mockAuthEnabled || apiAuthEnabled;
@@ -258,6 +260,7 @@ async function handleBrowserSignIn() {
         if (attempt !== browserSignInAttempt) return;
         if (result?.success) {
             await refreshAuthStatus();
+            offerRemoteStart();
         } else if (!result?.cancelled) {
             setAuthError(result?.error || 'Unable to sign in');
         }
@@ -428,6 +431,7 @@ async function handleSignIn(event) {
         const result = await window.electron.auth.signin({ email, password });
         if (result?.success) {
             await refreshAuthStatus();
+            offerRemoteStart();
         } else {
             setAuthError(result?.error || 'Unable to sign in');
             toggleClass($('auth-resend'), 'auth-hidden', result?.code !== 'unverified');
@@ -1111,6 +1115,7 @@ window.addEventListener('load', async () => {
     setupAuthUI();
     window.electron.ipcRenderer.receive('auth:changed', () => refreshAuthStatus());
     await refreshAuthStatus();
+    setTimeout(offerRemoteStart, 4000);
 });
 
 function populateSelectElement(selectId, options) {
@@ -1777,6 +1782,71 @@ function setBackgroundInert(inert) {
     document.querySelectorAll('#main-container, #loader-container').forEach((element) => {
         element.inert = inert;
     });
+}
+
+function anotherDialogOpen() {
+    const loader = document.getElementById('loader-container');
+    return Boolean(
+        document.querySelector('.auth-modal:not(.auth-hidden)') ||
+        document.querySelector('#setup-guide:not(.guide-hidden)') ||
+        document.querySelector('#guide-resume:not(.guide-hidden)') ||
+        (loader && loader.style.display === 'block')
+    );
+}
+
+function askRemoteStart() {
+    const modal = document.getElementById('remote-start-ask-modal');
+    const okButton = document.getElementById('remote-start-ask-ok');
+    const cancelButton = document.getElementById('remote-start-ask-cancel');
+    if (!modal || !okButton || !cancelButton) return Promise.resolve(false);
+    const returnFocus = document.activeElement;
+    modal.classList.remove('auth-hidden');
+    setBackgroundInert(true);
+    modal.querySelector('.auth-card')?.focus();
+    return new Promise((resolve) => {
+        const close = (confirmed) => {
+            modal.classList.add('auth-hidden');
+            setBackgroundInert(false);
+            okButton.removeEventListener('click', onConfirm);
+            cancelButton.removeEventListener('click', onCancel);
+            document.removeEventListener('keydown', onKeydown);
+            if (returnFocus?.isConnected) returnFocus.focus();
+            resolve(confirmed);
+        };
+        const onConfirm = () => close(true);
+        const onCancel = () => close(false);
+        const onKeydown = (event) => {
+            if (event.key === 'Escape') close(false);
+        };
+        okButton.addEventListener('click', onConfirm);
+        cancelButton.addEventListener('click', onCancel);
+        document.addEventListener('keydown', onKeydown);
+    });
+}
+
+async function offerRemoteStart() {
+    const remote = window.electron?.remoteStart;
+    if (remoteStartAsking || !remote?.offer || anotherDialogOpen()) return;
+    remoteStartAsking = true;
+    try {
+        const { offer } = (await remote.offer()) || {};
+        if (!offer || anotherDialogOpen()) return;
+        const confirmed = await askRemoteStart();
+        await remote.offerAnswered();
+        if (!confirmed) return;
+        const result = await remote.setEnabled(true);
+        if (result?.error) {
+            showErrorToast(`${result.error} You can try again with "Start clients from the dashboard" in the menu.`, {
+                logs: false
+            });
+        }
+        await refreshRemoteStart?.();
+        await refreshBackgroundSetting?.();
+    } catch (error) {
+        console.error('Could not ask about dashboard starts:', error);
+    } finally {
+        remoteStartAsking = false;
+    }
 }
 
 function confirmNightly() {
@@ -2496,6 +2566,7 @@ function setupHamburgerMenu() {
             });
         }
     }).then((refreshBackground) => {
+        refreshBackgroundSetting = refreshBackground;
         const mirror = { input: $('remote-start-switch'), row: $('remote-start-row') };
         setupMenuToggle(remoteItem, window.electron.remoteStart, hideMenu, () => refreshBackground?.(),
             mirror.input && mirror.row ? mirror : null).then((refresh) => {

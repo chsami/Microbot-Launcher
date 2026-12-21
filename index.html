@@ -151,6 +151,22 @@
             <button id="nightly-confirm-cancel" class="auth-cancel" type="button">Stay on Stable</button>
         </div>
     </div>
+    <div id="remote-start-ask-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
+        aria-labelledby="remote-start-ask-title">
+        <div class="auth-card" tabindex="-1">
+            <h1 id="remote-start-ask-title" class="auth-title">Start clients from the dashboard?</h1>
+            <ul class="proxy-info-list">
+                <li>Start this PC's clients from dashboard.microbot.cloud, also from your phone, with the proxy you
+                    pick there.</li>
+                <li>When you close the window, the launcher keeps running in the tray so it can start them. To quit,
+                    right-click the tray icon and choose Quit.</li>
+                <li>Turn either off any time in the menu: "Start clients from the dashboard" and "Keep running in
+                    the tray when closed".</li>
+            </ul>
+            <button id="remote-start-ask-ok" class="auth-submit" type="button">Turn on</button>
+            <button id="remote-start-ask-cancel" class="auth-cancel" type="button">Not now</button>
+        </div>
+    </div>
     <div id="setup-guide" class="setup-guide guide-hidden" role="dialog" aria-modal="true"
         aria-labelledby="guide-eyebrow">
         <div class="guide-stage">

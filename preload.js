@@ -117,7 +117,9 @@ contextBridge.exposeInMainWorld('electron', {
     },
     remoteStart: {
         status: () => ipcRenderer.invoke('remote-start:status'),
-        setEnabled: (enabled) => ipcRenderer.invoke('remote-start:set-enabled', enabled)
+        setEnabled: (enabled) => ipcRenderer.invoke('remote-start:set-enabled', enabled),
+        offer: () => ipcRenderer.invoke('remote-start:offer'),
+        offerAnswered: () => ipcRenderer.invoke('remote-start:offer-answered')
     },
     alerts: {
         accountStatus: (accountIds) => ipcRenderer.invoke('alerts:accounts', accountIds),
