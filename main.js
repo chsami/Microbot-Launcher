@@ -80,6 +80,17 @@ async function loadLibraries() {
                     fs,
                     safeStorage,
                     sessionFile: path.join(microbotDir, 'session.dat'),
+                    browserSignIn: require(path.join(__dirname, 'libs', 'browser-sign-in.js'))({
+                        http: require('http'),
+                        shell,
+                        log
+                    }),
+                    onBrowserSignedIn: () => {
+                        if (!mainWindow || mainWindow.isDestroyed()) return;
+                        if (mainWindow.isMinimized()) mainWindow.restore();
+                        mainWindow.show();
+                        mainWindow.focus();
+                    },
                     captcha: require(path.join(__dirname, 'libs', 'captcha-window.js'))({
                         BrowserWindow,
                         shell,

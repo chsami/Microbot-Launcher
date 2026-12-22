@@ -96,6 +96,9 @@ contextBridge.exposeInMainWorld('electron', {
     auth: {
         signup: (credentials) => ipcRenderer.invoke('auth:signup', credentials),
         signin: (credentials) => ipcRenderer.invoke('auth:signin', credentials),
+        browserSignin: () => ipcRenderer.invoke('auth:browser-signin'),
+        cancelBrowserSignin: () => ipcRenderer.invoke('auth:browser-signin-cancel'),
+        browserSigninLink: () => ipcRenderer.invoke('auth:browser-signin-link'),
         signout: () => ipcRenderer.invoke('auth:signout'),
         changePassword: (payload) =>
             ipcRenderer.invoke('auth:changepw', payload),
@@ -114,7 +117,9 @@ contextBridge.exposeInMainWorld('electron', {
     },
     remoteStart: {
         status: () => ipcRenderer.invoke('remote-start:status'),
-        setEnabled: (enabled) => ipcRenderer.invoke('remote-start:set-enabled', enabled)
+        setEnabled: (enabled) => ipcRenderer.invoke('remote-start:set-enabled', enabled),
+        offer: () => ipcRenderer.invoke('remote-start:offer'),
+        offerAnswered: () => ipcRenderer.invoke('remote-start:offer-answered')
     },
     alerts: {
         accountStatus: (accountIds) => ipcRenderer.invoke('alerts:accounts', accountIds),

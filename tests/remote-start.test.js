@@ -552,3 +552,61 @@ describe('starting clients from the dashboard', () => {
         });
     });
 });
+
+describe('asking once about dashboard starts', () => {
+    const withUnlocks = (ctx, keys) => {
+        ctx.auth.request.mockImplementation(async ({ path: url }) => {
+            if (url === '/api/rewards/unlocks') return { data: keys };
+            return { data: { id: 'launcher-1', token: TOKEN } };
+        });
+    };
+
+    test('asks a player who has Clients unlocked', async () => {
+        const ctx = setup();
+        withUnlocks(ctx, ['dashboard_clients', 'dashboard_progress']);
+        await expect(ctx.handlers['remote-start:offer']()).resolves.toEqual({ offer: true });
+        expect(ctx.auth.request).toHaveBeenCalledWith(expect.objectContaining({ method: 'get', path: '/api/rewards/unlocks' }));
+    });
+
+    test('does not ask a player without Clients', async () => {
+        const ctx = setup();
+        withUnlocks(ctx, ['dashboard_progress']);
+        await expect(ctx.handlers['remote-start:offer']()).resolves.toEqual({ offer: false });
+    });
+
+    test('asks an admin without checking unlocks', async () => {
+        const ctx = setup();
+        ctx.auth.isAdmin = () => true;
+        await expect(ctx.handlers['remote-start:offer']()).resolves.toEqual({ offer: true });
+        expect(ctx.auth.request).not.toHaveBeenCalled();
+    });
+
+    test('does not ask when the unlock check fails', async () => {
+        const ctx = setup();
+        ctx.auth.request.mockRejectedValue(Object.assign(new Error('offline'), { code: 'ECONNREFUSED' }));
+        await expect(ctx.handlers['remote-start:offer']()).resolves.toEqual({ offer: false });
+    });
+
+    test('does not ask when signed out or already on', async () => {
+        const signedOut = setup({ signedIn: false });
+        await expect(signedOut.handlers['remote-start:offer']()).resolves.toEqual({ offer: false });
+        const on = setup({ settings: { remoteStartFor: 'player@example.com' } });
+        withUnlocks(on, ['dashboard_clients']);
+        await expect(on.handlers['remote-start:offer']()).resolves.toEqual({ offer: false });
+    });
+
+    test('asks each account only once', async () => {
+        const ctx = setup();
+        withUnlocks(ctx, ['dashboard_clients']);
+        await expect(ctx.handlers['remote-start:offer-answered']()).resolves.toEqual({ saved: true });
+        await expect(ctx.handlers['remote-start:offer-answered']()).resolves.toEqual({ saved: true });
+        expect(ctx.readSettings().remoteStartAsked).toEqual(['player@example.com']);
+        await expect(ctx.handlers['remote-start:offer']()).resolves.toEqual({ offer: false });
+    });
+
+    test('keeps other settings when it saves the answer', async () => {
+        const ctx = setup({ settings: { runInBackground: true } });
+        await ctx.handlers['remote-start:offer-answered']();
+        expect(ctx.readSettings()).toEqual({ runInBackground: true, remoteStartAsked: ['player@example.com'] });
+    });
+});

@@ -6,6 +6,7 @@ const EARLY_EXIT_MS = 20000;
 const APPIMAGE_PATTERN = /runelite.*\.appimage$/i;
 const MENTIONS_RUNELITE = /runelite/i;
 const FIELD_CODES = /%[fFuUdDnNickvm]/g;
+const UNPACKED_APPIMAGE = /\/(appimage_extracted_[^/]*|\.mount_[^/]*)\//;
 const POSIX_ENV = [
     'HOME',
     'USER',
@@ -16,6 +17,8 @@ const POSIX_ENV = [
     'LANGUAGE',
     'TZ',
     'TMPDIR',
+    'APPIMAGE_EXTRACT_AND_RUN',
+    'NO_CLEANUP',
     'DISPLAY',
     'WAYLAND_DISPLAY',
     'XAUTHORITY',
@@ -109,7 +112,7 @@ function parseDesktopEntry(text) {
             const equals = line.indexOf('=');
             if (equals < 0) return;
             const key = line.slice(0, equals).trim();
-            if (key === 'Name' || key === 'Exec' || key === 'Type' || key === 'Hidden') {
+            if (key === 'Name' || key === 'Exec' || key === 'Type' || key === 'Hidden' || key === 'NoDisplay') {
                 if (!(key in fields)) fields[key] = line.slice(equals + 1).trim();
             }
         });
@@ -208,12 +211,12 @@ function makeFinder({ fs, platform, env = {}, home }) {
                 } catch (error) {
                     continue;
                 }
-                if (fields.Hidden === 'true' || (fields.Type && fields.Type !== 'Application')) continue;
+                if (fields.Hidden === 'true' || fields.NoDisplay === 'true' || (fields.Type && fields.Type !== 'Application')) continue;
                 if (!MENTIONS_RUNELITE.test(fields.Name || '') && !MENTIONS_RUNELITE.test(fields.Exec || '')) continue;
                 const words = splitExec(fields.Exec);
                 if (!words.length) continue;
                 const command = words[0].includes('/') ? words[0] : onPath([words[0]]);
-                if (!command || !exists(command)) continue;
+                if (!command || /\.desktop$/i.test(command) || UNPACKED_APPIMAGE.test(command) || !isFile(command) || !isExecutable(command)) continue;
                 return { command, args: words.slice(1), source: 'desktop', label: path.posix.join(dir, name) };
             }
         }

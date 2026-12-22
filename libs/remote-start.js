@@ -373,6 +373,41 @@ module.exports = function setupRemoteStart(deps) {
         available: canPersist()
     }));
 
+    const clientsUnlocked = async () => {
+        if (auth?.isAdmin?.()) return true;
+        try {
+            const { data } = await auth.request({ method: 'get', path: '/api/rewards/unlocks', timeout: REQUEST_TIMEOUT_MS });
+            return Array.isArray(data) && data.includes('dashboard_clients');
+        } catch (error) {
+            log.warn(`Could not check whether Clients is unlocked: ${error?.message || error}`);
+            return false;
+        }
+    };
+
+    ipcMain.handle('remote-start:offer', async () => {
+        const email = signedInEmail();
+        if (!email || isOn() || !canPersist()) return { offer: false };
+        const asked = readSettings().remoteStartAsked;
+        if (Array.isArray(asked) && asked.includes(email)) return { offer: false };
+        return { offer: await clientsUnlocked() };
+    });
+
+    ipcMain.handle('remote-start:offer-answered', async () => {
+        const email = signedInEmail();
+        if (!email) return { saved: false };
+        try {
+            const settings = readSettings();
+            const asked = Array.isArray(settings.remoteStartAsked) ? settings.remoteStartAsked : [];
+            if (!asked.includes(email)) {
+                fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, remoteStartAsked: [...asked, email].slice(-20) }, null, 2));
+            }
+            return { saved: true };
+        } catch (error) {
+            log.warn(`Could not save the dashboard start question: ${error?.message || error}`);
+            return { saved: false };
+        }
+    });
+
     ipcMain.handle('remote-start:set-enabled', async (_event, value) => {
         const next = Boolean(value);
         try {
