@@ -54,7 +54,6 @@ jobs:
               with:
                   name: microbot-launcher-linux-latest
                   retention-days: 7
-                  retention-days: 14
                   path: |
                       dist/*.AppImage
                       dist/latest-linux.yml
