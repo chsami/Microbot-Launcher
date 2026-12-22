@@ -54,7 +54,6 @@ jobs:
               with:
                   name: microbot-launcher-exe-latest
                   retention-days: 7
-                  retention-days: 14
                   path: filtered/
 
             - name: Upload project assets
@@ -62,7 +61,6 @@ jobs:
               with:
                   name: microbot-launcher-assets
                   retention-days: 7
-                  retention-days: 14
                   path: |
                       css/**
                       images/**
