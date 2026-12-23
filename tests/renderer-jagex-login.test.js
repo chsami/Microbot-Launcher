@@ -316,7 +316,7 @@ describe('renderer proxy list', () => {
         });
         const source = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
         vm.runInContext(
-            `${source}\nglobalThis.__renderer = { applyAccountProxy, setupProxyInput, addProxiesFromText, parseProxyLine, proxyLabel };`,
+            `${source}\nglobalThis.__renderer = { setupProxyInput, addProxiesFromText, parseProxyLine, proxyLabel };`,
             context
         );
         renderer = context.__renderer;
@@ -401,7 +401,7 @@ describe('renderer proxy list', () => {
 
         await Promise.all([
             renderer.addProxiesFromText('Home | 2.2.2.2:1080'),
-            renderer.applyAccountProxy({ accountId: 'a1', proxyIp: '3.3.3.3:1080' })
+            renderer.addProxiesFromText('3.3.3.3:1080')
         ]);
 
         expect(properties.proxies).toEqual([
@@ -409,7 +409,6 @@ describe('renderer proxy list', () => {
             { name: 'Home', address: '2.2.2.2:1080' },
             { name: '', address: '3.3.3.3:1080' }
         ]);
-        expect(properties.proxyip).toBe('3.3.3.3:1080');
     });
 
     test('never shows proxy passwords in labels', () => {
@@ -417,37 +416,5 @@ describe('renderer proxy list', () => {
         expect(renderer.proxyLabel({ name: 'Alt', address: 'socks5://bob:secret@1.2.3.4:1080' })).toBe(
             'Alt (1.2.3.4:1080)'
         );
-    });
-
-    test('switches to the proxy the account was logged in with, adding it to the list', async () => {
-        properties.proxies = [{ name: '', address: '9.9.9.9:1080' }];
-        await renderer.setupProxyInput();
-
-        await renderer.applyAccountProxy({ accountId: 'a1', proxyIp: '1.2.3.4:1080:bob:pw' });
-
-        expect(proxySelect.value).toBe('1.2.3.4:1080:bob:pw');
-        expect(properties).toEqual({
-            proxyip: '1.2.3.4:1080:bob:pw',
-            client_ram: '2g',
-            proxies: [
-                { name: '', address: '9.9.9.9:1080' },
-                { name: '', address: '1.2.3.4:1080:bob:pw' }
-            ]
-        });
-    });
-
-    test.each([
-        ['logged in without a proxy', { accountId: 'a1', proxyIp: '' }],
-        ['saved before proxies were remembered', { accountId: 'a1' }],
-        ['already matching the selection', { accountId: 'a1', proxyIp: '9.9.9.9:1080' }]
-    ])('leaves the selection alone for an account %s', async (_, account) => {
-        properties.proxies = [{ name: '', address: '9.9.9.9:1080' }];
-        await renderer.setupProxyInput();
-        electron.writeProperties.mockClear();
-
-        await renderer.applyAccountProxy(account);
-
-        expect(proxySelect.value).toBe('9.9.9.9:1080');
-        expect(electron.writeProperties).not.toHaveBeenCalled();
     });
 });

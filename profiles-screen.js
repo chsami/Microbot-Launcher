@@ -10,6 +10,8 @@
         editing: null,
         confirming: null,
         busy: false,
+        // profile that new accounts start on (resource_versions.json default_profile)
+        defaultProfile: DEFAULT_NAME,
     };
 
     const names = () => state.profiles.map((profile) => profile.name);
@@ -38,6 +40,7 @@
     const ICONS = {
         rename: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
         remove: ['M6 6l12 12', 'M18 6L6 18'],
+        newAccount: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M19 8v6', 'M22 11h-6'],
     };
 
     const button = (className, label, attributes = {}) => {
@@ -90,6 +93,12 @@
             const badge = document.createElement('span');
             badge.className = 'profile-badge in-use';
             badge.textContent = 'In use';
+            line.appendChild(badge);
+        }
+        if (name === state.defaultProfile) {
+            const badge = document.createElement('span');
+            badge.className = 'profile-badge starting';
+            badge.textContent = 'New accounts start here';
             line.appendChild(badge);
         }
         return line;
@@ -165,6 +174,16 @@
 
         const actions = document.createElement('div');
         actions.className = 'profile-actions';
+        const isStarting = name === state.defaultProfile;
+        const startHere = iconButton(
+            'default',
+            name,
+            isStarting ? `New accounts start here (${displayName(name)})` : `Start new accounts on ${displayName(name)}`,
+            ICONS.newAccount,
+            'profile-default-button'
+        );
+        startHere.setAttribute('aria-pressed', isStarting ? 'true' : 'false');
+        actions.appendChild(startHere);
         const inUse = name === activeName();
         const use = button(inUse ? 'profile-use-button is-current' : 'profile-use-button', inUse ? 'In use' : 'Use', {
             'data-action': 'use',
@@ -204,6 +223,12 @@
             if (Array.isArray(result)) profiles = result;
         } catch (error) {
             profiles = [];
+        }
+        try {
+            const saved = (await window.electron.readProperties())?.default_profile;
+            state.defaultProfile = typeof saved === 'string' && saved ? saved : DEFAULT_NAME;
+        } catch (error) {
+            state.defaultProfile = DEFAULT_NAME;
         }
         state.profiles = profiles.filter(
             (profile) => typeof profile?.name === 'string' && profile.name.toLowerCase() !== DEFAULT_NAME
@@ -349,6 +374,28 @@
         $('profiles-sign-in')?.classList.toggle('auth-hidden', Boolean(email));
     };
 
+    // one profile for new accounts; picking Default clears the saved choice
+    const setStartingProfile = async (name) => {
+        const save = async (properties) => {
+            if (name === DEFAULT_NAME) delete properties.default_profile;
+            else properties.default_profile = name;
+            await window.electron.writeProperties(properties);
+            window.labelProfileOptions?.(properties);
+        };
+        try {
+            await (typeof window.withProperties === 'function'
+                ? window.withProperties(save)
+                : save(await window.electron.readProperties()));
+        } catch (error) {
+            window.electron.logError?.(`Could not save the profile for new accounts: ${error?.message || error}`);
+            setError('Could not save which profile new accounts start on. Try again.');
+            return;
+        }
+        setError('');
+        state.defaultProfile = name;
+        render();
+    };
+
     const open = async () => {
         await Promise.all([load(), renderCloudCard()]);
         state.query = '';
@@ -401,6 +448,7 @@
             const action = target.dataset.action;
             const name = target.dataset.name;
             if (action === 'use') useProfile(name);
+            if (action === 'default') setStartingProfile(name);
             if (action === 'rename') startEdit(name);
             if (action === 'delete') {
                 state.editing = null;

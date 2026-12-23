@@ -1,5 +1,16 @@
 let accounts = [];
 let restoringSelectedAccount = false;
+// the starred account the launcher opens on (resource_versions.json); null when none is starred
+const PREFERRED_ACCOUNT = 'preferred_account';
+let preferredAccountId = null;
+// launchProxy on an account that means start direct; same value as libs/start-options.js DIRECT_PROXY
+const DIRECT_PROXY = 'none';
+// an account whose saved proxy was removed from the list (libs/proxy-choices.js MISSING_PROXY)
+const MISSING_PROXY = 'missing';
+// the profile new accounts start with, and the one shown with no account (resource_versions.json)
+const DEFAULT_PROFILE_KEY = 'default_profile';
+// saved proxies as last drawn in the proxy menu, for the account rows' setup line
+let knownProxies = [];
 let iii = null;
 let lastAccountsReadError = null;
 let accountInfoReturnFocus = null;
@@ -626,10 +637,6 @@ async function openClient() {
     const version = await resolveLaunchVersion();
     if (!version) return;
 
-    const proxy = getProxyValues();
-    const ramPreference = getClientRamPreference();
-    const hwidSpoof = getHwidSpoofPreference();
-
     document.getElementById('loader-container').style.display = 'none';
 
     // Get the select element by its ID
@@ -637,17 +644,22 @@ async function openClient() {
 
     // Get the selected value
     const selectedValue = selectElement.value;
+    // a profile renamed or deleted since the last read changes the account's saved setup
+    const latestAccounts = await safeReadAccounts();
+    if (latestAccounts) accounts = latestAccounts;
 
     const selectedAccount = accounts?.find(
         (x) => x.accountId === selectedValue
     );
     if (selectedAccount) {
+        const { proxy, ramPreference, hwidSpoof, launchAccount } = launchSetupFor(selectedAccount);
+        if (!(await confirmMissingLaunchProxy(selectedAccount, proxy.proxyIp))) return;
         try {
             await recordClientUse(version);
             const launchResult = await window.electron.openClient(
                 version,
                 proxy,
-                selectedAccount,
+                launchAccount,
                 ramPreference,
                 hwidSpoof
             );
@@ -749,11 +761,16 @@ function reportAccountsError(message) {
     window.electron?.errorAlert?.(message);
 }
 
-async function safeReadAccounts() {
+async function safeReadAccounts(completeFirst = true) {
     const result = await window.electron.readAccounts();
     if (result?.error) {
         reportAccountsError(`Failed to load accounts: ${result.error}`);
         return null;
+    }
+
+    // a second read gets what this or an overlapping completion wrote
+    if (completeFirst && Array.isArray(result) && (await completeSetups(result))) {
+        return safeReadAccounts(false);
     }
 
     if (!Array.isArray(result)) {
@@ -917,6 +934,7 @@ async function handleJagexAccountLogic(properties) {
                 return;
             }
             accounts = latestAccounts;
+            await resolvePreferredAccount();
             const newNumberOfAccounts = accounts.length;
 
             const selectedProfile = document.getElementById('profile')?.value;
@@ -1047,51 +1065,7 @@ async function initializeLauncher() {
         window.electron.logError(result.error);
     }
 
-    // A profile choice is saved on the selected Jagex account in accounts.json
-    document
-        .getElementById('profile')
-        .addEventListener('change', async (event) => {
-            const selectedAccount = document.getElementById('character')?.value;
-            if (selectedAccount && selectedAccount !== 'none') {
-                await window.electron.setProfileJagexAccount(
-                    selectedAccount,
-                    event.target.value
-                );
-            }
-        });
-
-    /*
-     * Whenever the character select changes, we attempt to set the "preferred" profile
-     * for the selected account if it exists, otherwise we set the profile
-     * to the default
-     */
-    document
-        .getElementById('character')
-        .addEventListener('change', async (event) => {
-            const selectedAccount = event.target.value;
-            const latestAccounts = await safeReadAccounts();
-            if (latestAccounts) {
-                accounts = latestAccounts;
-            }
-            const accountsData = latestAccounts ?? accounts;
-
-            if (selectedAccount && selectedAccount !== 'none') {
-                const account = accountsData.find(
-                    (x) => x.accountId === selectedAccount
-                );
-                if (account) {
-                    const profile = account.profile || 'default';
-                    document.getElementById('profile').value = profile;
-                    await applyAccountProxy(account);
-                }
-            } else {
-                document.getElementById('profile').value = 'default';
-            }
-            refreshAccountDashboardSwitch();
-            if (!restoringSelectedAccount) {
-                await persistSelectedAccount(selectedAccount);
-            }
-        });
+    wireAccountChange();
 
     //Init buttons and UI
     await initUI(properties);
@@ -1109,6 +1083,328 @@ async function initializeLauncher() {
     loadLandingPageWebview();
 
     await window.maybeShowSetupGuide?.();
+}
+
+/*
+ * Whenever the character select changes, we show the account's pinned profile, else the last
+ * profile it used, else the default
+ */
+function wireAccountChange() {
+    // A profile choice is saved on the selected Jagex account in accounts.json
+    document
+        .getElementById('profile')
+        .addEventListener('change', async (event) => {
+            const account = selectedJagexAccount();
+            if (account) {
+                const profile = event.target.value;
+                const result = await window.electron.setProfileJagexAccount(account.accountId, profile);
+                if (result?.error) {
+                    window.electron.logError(`Could not save profile: ${result.error}`);
+                    window.electron.errorAlert(`Couldn't save the Profile for ${shownName(account, 'this account')}. Try again.`);
+                    if (selectedJagexAccount()?.accountId === account.accountId) event.target.value = effectiveProfile(currentEntry(account));
+                } else {
+                    currentEntry(account).profile = profile;
+                }
+            }
+            labelProfileOptions(await window.electron.readProperties());
+        });
+
+    document
+        .getElementById('character')
+        .addEventListener('change', async (event) => {
+            const selectedAccount = event.target.value;
+            const latestAccounts = await safeReadAccounts();
+            if (latestAccounts) {
+                accounts = latestAccounts;
+            }
+            // another account was picked meanwhile; its own change event shows it
+            if (document.getElementById('character')?.value !== selectedAccount) return;
+            const accountsData = latestAccounts ?? accounts;
+
+            if (selectedAccount && selectedAccount !== 'none') {
+                const account = accountsData.find(
+                    (x) => x.accountId === selectedAccount
+                );
+                if (account) {
+                    document.getElementById('profile').value = effectiveProfile(account);
+                    await syncLaunchSettings(account);
+                }
+            } else {
+                await syncLaunchSettings(null);
+            }
+            // another account was picked while this one was shown; that pick saves and shows itself
+            if (document.getElementById('character')?.value !== selectedAccount) return;
+            refreshAccountDashboardSwitch();
+            await syncHwidSpoofSwitch();
+            if (!restoringSelectedAccount) {
+                await persistSelectedAccount(selectedAccount);
+            }
+        });
+}
+
+// every account owns its profile (completeSetups fills it in)
+function effectiveProfile(account) {
+    return (typeof account?.profile === 'string' && account.profile.trim()) || 'default';
+}
+
+function selectedJagexAccount() {
+    const selected = document.getElementById('character')?.value;
+    return accounts?.find((x) => x.accountId === selected) || null;
+}
+
+// the account's own clientRam or launchProxy, or '' when it has none yet
+function ownLaunchSetting(account, key) {
+    return typeof account?.[key] === 'string' ? account[key].trim() : '';
+}
+
+// same rules as completeAccountSetups in libs/accounts-loader.js
+function needsSetup(account) {
+    const launch = ownLaunchSetting(account, 'launchProxy');
+    return !ownLaunchSetting(account, 'profile') || !/^\d+(\.\d+)?[mg]$/i.test(ownLaunchSetting(account, 'clientRam')) ||
+        typeof account?.hwidSpoof !== 'boolean' || !(launch === DIRECT_PROXY || launch === MISSING_PROXY || parseProxyEndpoint(launch)) ||
+        account?.launchProxyLegacy === true;
+}
+
+// the first read of this run migrates saved accounts from the saved values; later, new accounts copy the account used last
+let setupsCompletedOnce = false;
+
+// An account without its own setup (saved before this, or just added) starts from the account used last, else the
+// saved values, with the default profile; the proxy it logged in through wins, as selecting it always did.
+async function completeSetups(list) {
+    const firstRead = !setupsCompletedOnce;
+    if (!window.electron.completeAccountSetups || !list.some(needsSetup)) {
+        setupsCompletedOnce = true;
+        return false;
+    }
+    const last = firstRead ? null : selectedJagexAccount();
+    const properties = await withProperties(async (props) => {
+        // login proxies join the saved list so the proxy menu can show them
+        const proxies = readSavedProxies(props);
+        let added = false;
+        for (const account of list) {
+            // the proxy it logged in through, or an address an earlier build saved on it
+            const login = account?.launchProxyLegacy === true
+                ? ownLaunchSetting(account, 'launchProxy')
+                : needsSetup(account) && !ownLaunchSetting(account, 'launchProxy') ? ownLaunchSetting(account, 'proxyIp') : '';
+            if (!login || !parseProxyEndpoint(login) || proxies.some((proxy) => proxy.address === login) || rotatedPlanAddress(proxies, login)) continue;
+            proxies.push({ name: '', address: login });
+            added = true;
+        }
+        if (added) {
+            props[PROXIES_KEY] = proxies;
+            await window.electron.writeProperties(props);
+        }
+        return props;
+    });
+    const result = await window.electron.completeAccountSetups({
+        profile: typeof properties[DEFAULT_PROFILE_KEY] === 'string' ? properties[DEFAULT_PROFILE_KEY] : 'default',
+        clientRam: ownLaunchSetting(last, 'clientRam') || properties['client_ram'],
+        hwidSpoof: typeof last?.hwidSpoof === 'boolean' ? last.hwidSpoof : properties['hwid_spoof'] === 'true',
+        launchProxy: ownLaunchSetting(last, 'launchProxy') ||
+            (typeof properties['proxyip'] === 'string' && properties['proxyip'].trim()) || DIRECT_PROXY
+    });
+    if (result?.error) {
+        window.electron.logError(`Could not give every account its own setup: ${result.error}`);
+        return false;
+    }
+    setupsCompletedOnce = true;
+    // true even when an overlapping read did the writing, so this caller reads the completed file too
+    return true;
+}
+
+// an account's name for a message
+function shownName(account, plain) {
+    return account?.displayName?.trim() || plain;
+}
+
+// "A, B" (or "3 accounts") for a message
+function accountNames(users) {
+    return users.length > 2 ? `${users.length} accounts` : users.map((account) => shownName(account, 'an account')).join(', ');
+}
+
+// " · also used by A, B" for a menu row, leaving out the selected account so the closed menu stays short;
+// more than two gives a count
+function usedByText(users) {
+    const selected = document.getElementById('character')?.value;
+    const others = users.filter((account) => account.accountId !== selected);
+    if (others.length === 0) return '';
+    if (others.length > 2) return ` · also used by ${others.length} account${others.length === 1 ? '' : 's'}`;
+    return ` · also used by ${others.map((account) => shownName(account, 'an account')).join(', ')}`;
+}
+
+function profileUsers(profile) {
+    return (accounts || []).filter((account) => effectiveProfile(account) === profile);
+}
+
+// the saved proxy an account's launchProxy points at now ('' for direct or a proxy no longer saved)
+function resolvedLaunchProxy(launch, proxies) {
+    if (!launch || launch === DIRECT_PROXY) return '';
+    if (proxies.some((proxy) => proxy.address === launch)) return launch;
+    return rotatedPlanAddress(proxies, launch) ?? launch;
+}
+
+function proxyUsers(address) {
+    return (accounts || []).filter((account) => {
+        const launch = ownLaunchSetting(account, 'launchProxy');
+        return address ? resolvedLaunchProxy(launch, knownProxies) === address : launch === DIRECT_PROXY;
+    });
+}
+
+// the profile menu says which profile new accounts start with and who uses each
+let defaultProfileName = '';
+
+function labelProfileOptions(properties) {
+    if (properties) defaultProfileName = typeof properties[DEFAULT_PROFILE_KEY] === 'string' ? properties[DEFAULT_PROFILE_KEY] : '';
+    const select = document.getElementById('profile');
+    if (!select?.options) return;
+    const fallback = defaultProfileName;
+    for (const option of Array.from(select.options)) {
+        const name = option.value === 'default' ? 'Default' : option.value;
+        // the chosen entry keeps its plain name: the closed menu looks as before
+        option.textContent = option.value === select.value
+            ? name
+            : `${name}${option.value === fallback ? ' · new accounts start here' : ''}${usedByText(profileUsers(option.value))}`;
+    }
+    repaintSelect(select);
+}
+
+// Chromium keeps drawing a closed menu's old label when the chosen option's text changes
+function repaintSelect(select) {
+    const index = select.selectedIndex;
+    select.selectedIndex = -1;
+    select.selectedIndex = index;
+}
+
+// one grey line under an account's name: "Profile Alpha · 10 GB · Spoof on · No proxy"
+function accountSetupLine(account) {
+    const profile = effectiveProfile(account);
+    const launch = ownLaunchSetting(account, 'launchProxy');
+    const saved = knownProxies.find((proxy) => proxy.address === resolvedLaunchProxy(launch, knownProxies));
+    const proxy = !launch || launch === DIRECT_PROXY
+        ? 'No proxy'
+        : launch === MISSING_PROXY ? 'Proxy removed' : saved?.name || proxyLocation(saved || { address: launch });
+    return [
+        profile === 'default' ? 'Default' : profile,
+        formatRamLabel(sanitizeRamPreference(account?.clientRam)),
+        account?.hwidSpoof ? 'Spoof on' : 'Spoof off',
+        proxy
+    ].join(' · ');
+}
+
+// shows the account's own profile, RAM and proxy (the spoof switch syncs itself); with none, the saved values
+async function syncLaunchSettings(account) {
+    const properties = await window.electron.readProperties();
+    // another account was picked meanwhile; its own change event shows its settings
+    const selected = document.getElementById('character')?.value;
+    if (account ? account.accountId !== selected : accounts?.some((x) => x.accountId === selected)) return;
+    const ramSelect = document.getElementById('client-ram');
+    if (ramSelect) {
+        ensureRamOption(ramSelect, sanitizeRamPreference(ownLaunchSetting(account, 'clientRam') || properties['client_ram']));
+    }
+    if (!account) {
+        const profileSelect = document.getElementById('profile');
+        if (profileSelect) profileSelect.value = properties[DEFAULT_PROFILE_KEY] || 'default';
+    }
+    labelProfileOptions(properties);
+    // renderProxySelect shows the selected account's own proxy over the saved one
+    renderProxySelect(readSavedProxies(properties), typeof properties['proxyip'] === 'string' ? properties['proxyip'].trim() : '');
+    showSavedNote(account);
+}
+
+function showSavedNote(account) {
+    const note = document.getElementById('account-setup-note');
+    if (note) note.textContent = account ? `These settings apply to ${shownName(account, 'this account')} only` : '';
+}
+
+const SETTING_NAMES = { clientRam: 'Client RAM', launchProxy: 'Proxy' };
+
+async function saveLaunchSetting(account, key, value) {
+    const result = await window.electron.setLaunchSettingJagexAccount(account.accountId, key, value);
+    if (result?.error) {
+        // the raw error goes to the log; the player gets the setting's name
+        window.electron.logError(`Could not save ${key}: ${result.error}`);
+        window.electron.errorAlert(`Couldn't save the ${SETTING_NAMES[key] || 'setting'} for ${shownName(account, 'this account')}. Try again.`);
+        return false;
+    }
+    const entry = currentEntry(account);
+    if (value === null) delete entry[key];
+    else entry[key] = value;
+    return true;
+}
+
+// the account's entry in the accounts list as it is now: a read since the save started replaces the objects
+function currentEntry(account) {
+    return accounts?.find((x) => x.accountId === account.accountId) || account;
+}
+
+// Play starts the account's own saved setup rather than what the menus show, which can lag a switch by a moment.
+// The menus are only the fallback for an account whose setup is not filled in yet.
+function launchSetupFor(account) {
+    const launch = ownLaunchSetting(account, 'launchProxy');
+    const address = resolvedLaunchProxy(launch, knownProxies);
+    const proxy = launch
+        ? { proxyIp: knownProxies.some((saved) => saved.address === address) ? address : '' }
+        : getProxyValues();
+    const ram = ownLaunchSetting(account, 'clientRam');
+    return {
+        proxy,
+        ramPreference: ram ? sanitizeRamPreference(ram) : getClientRamPreference(),
+        hwidSpoof: typeof account.hwidSpoof === 'boolean' ? account.hwidSpoof : getHwidSpoofPreference(),
+        launchAccount: { ...account, profile: effectiveProfile(account) }
+    };
+}
+
+// a proxy kept on the account that left the proxy list shows as No proxy, so ask instead of starting direct unnoticed
+async function confirmMissingLaunchProxy(account, proxyIp) {
+    const launch = ownLaunchSetting(account, 'launchProxy');
+    if (!launch || launch === DIRECT_PROXY || proxyIp) return true;
+    const name = account.displayName?.trim() || 'this account';
+    const confirmed = await window.electron.showConfirmationDialog(
+        `The proxy saved for ${name} is gone`,
+        `${name} keeps its own proxy, but that proxy is no longer in your proxy list or Microbot plan. Cancel to pick a proxy for ${name}, or start without a proxy. The web dashboard will not start ${name} until you pick a proxy for it.`,
+        'Proxy check',
+        'Cancel',
+        'Start without a proxy',
+        { defaultId: 0, cancelId: 0, confirmIndex: 1 }
+    );
+    return confirmed === true;
+}
+
+// call only after accounts were read successfully: a star on an account that is gone is cleared
+function resolvePreferredAccount() {
+    return withProperties(async (props) => {
+        const pinned = props[PREFERRED_ACCOUNT];
+        if (pinned && accounts.some((a) => a.accountId === pinned)) {
+            preferredAccountId = pinned;
+            return pinned;
+        }
+        preferredAccountId = null;
+        if (pinned !== undefined) {
+            delete props[PREFERRED_ACCOUNT];
+            await window.electron.writeProperties(props);
+        }
+        return null;
+    });
+}
+
+function togglePreferredAccount(accountId) {
+    return withProperties(async (props) => {
+        if (props[PREFERRED_ACCOUNT] === accountId) {
+            delete props[PREFERRED_ACCOUNT];
+            preferredAccountId = null;
+        } else {
+            props[PREFERRED_ACCOUNT] = accountId;
+            preferredAccountId = accountId;
+        }
+        await window.electron.writeProperties(props);
+    });
+}
+
+// a starred account is chosen before the first change event, so no other account's proxy or profile is applied on the way
+async function selectStartupAccount(accountsData) {
+    const pinned = accountsData ? await resolvePreferredAccount() : null;
+    await setupSidebarLayout(accounts.length, pinned);
+    if (!pinned) await restoreSelectedAccountIfAny();
 }
 
 window.addEventListener('load', async () => {
@@ -1172,6 +1468,7 @@ function populateProfileSelector(profiles = [], selectedProfile = null) {
     if (selectedProfile) {
         profileSelect.value = selectedProfile;
     }
+    labelProfileOptions();
 }
 
 function populateAccountSelector(characters = [], selectedAccount = null) {
@@ -1333,13 +1630,37 @@ function renderAccountsList() {
 
         const label = getAccountLabel(account);
 
+        const setup = accountSetupLine(account);
+
         const nameButton = document.createElement('button');
         nameButton.type = 'button';
         nameButton.className = 'account-option-name';
         nameButton.textContent = label;
-        nameButton.title = `Select ${label}`;
+        nameButton.title = `Select ${label}: ${setup}`;
+        // the name and setup are two lines on screen but one run of text to a screen reader
+        nameButton.setAttribute('aria-label', `Select ${label}, ${setup}`);
+        const meta = document.createElement('span');
+        meta.className = 'account-option-meta';
+        meta.textContent = setup;
+        nameButton.append(meta);
         nameButton.addEventListener('click', () => {
             setSelectedAccount(account.accountId);
+        });
+
+        const starred = account.accountId === preferredAccountId;
+        const starButton = document.createElement('button');
+        starButton.type = 'button';
+        starButton.className = 'account-option-star';
+        starButton.setAttribute('aria-pressed', starred ? 'true' : 'false');
+        starButton.title = starred
+            ? `Stop opening the launcher on ${label}`
+            : `Open the launcher on ${label} every time`;
+        starButton.setAttribute('aria-label', starButton.title);
+        starButton.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="${starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>`;
+        starButton.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            await togglePreferredAccount(account.accountId);
+            renderAccountsList();
         });
 
         const deleteButton = document.createElement('button');
@@ -1356,7 +1677,7 @@ function renderAccountsList() {
             await handleAccountDelete(account.accountId);
         });
 
-        optionRow.append(nameButton, deleteButton);
+        optionRow.append(nameButton, starButton, deleteButton);
         return optionRow;
     };
 
@@ -1497,6 +1818,7 @@ async function handleAccountDelete(accountId) {
     }
 
     accounts = updatedAccounts;
+    await resolvePreferredAccount();
     await setupSidebarLayout(accounts.length);
     await updateProfileBasedOnCharacter();
 }
@@ -1515,6 +1837,7 @@ async function removeAccountsHandler() {
 
     // Update the global accounts array
     accounts = [];
+    await resolvePreferredAccount();
 
     // Reset UI to show no accounts state
     await setupSidebarLayout(0);
@@ -1532,8 +1855,8 @@ function setupLogoutButton() {
     logoutBtn?.addEventListener('click', removeAccountsHandler);
 }
 
-async function setupSidebarLayout(amountOfAccounts) {
-    const selectedAccount = document.getElementById('character')?.value;
+async function setupSidebarLayout(amountOfAccounts, startupAccount = null) {
+    const selectedAccount = startupAccount || document.getElementById('character')?.value;
     const playJagexButton = document.getElementById('play');
     const logoutButton = document.getElementById('logout');
     const addAccountsButton = document.getElementById('add-accounts');
@@ -2259,8 +2582,9 @@ function reminderMeLaterBtn() {
 }
 
 function getProxyValues() {
-    // Get the value of the proxy IP
-    return { proxyIp: document.getElementById('proxy-ip')?.value || '' };
+    // Get the value of the proxy IP; a removed-proxy placeholder is not an address
+    const value = document.getElementById('proxy-ip')?.value || '';
+    return { proxyIp: value === MISSING_PROXY ? '' : value };
 }
 
 function getHwidSpoofPreference() {
@@ -2358,34 +2682,10 @@ async function updateProfileBasedOnCharacter() {
         const selectedAccount = accounts.find(
             (acc) => acc.accountId === selectedAccountId
         );
-        if (selectedAccount && selectedAccount.profile) {
-            profileSelect.value = selectedAccount.profile;
-        } else {
-            // If account exists but has no profile preference, use default
-            profileSelect.value = 'default';
-        }
+        profileSelect.value = effectiveProfile(selectedAccount);
     } else {
-        profileSelect.value = 'default';
+        profileSelect.value = (await window.electron.readProperties())[DEFAULT_PROFILE_KEY] || 'default';
     }
-}
-
-async function applyAccountProxy(account) {
-    if (!document.getElementById('proxy-ip') || typeof account?.proxyIp !== 'string') return;
-    const proxyIp = account.proxyIp.trim();
-    if (proxyIp === '') return;
-    await withProperties(async (properties) => {
-        const proxies = readSavedProxies(properties);
-        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? proxyIp;
-        if (properties['proxyip'] === address) return;
-        if (!proxies.some((proxy) => proxy.address === address)) {
-            proxies.push({ name: '', address });
-        }
-        properties[PROXIES_KEY] = proxies;
-        properties['proxyip'] = address;
-        await window.electron.writeProperties(properties);
-        renderProxySelect(proxies, address);
-        renderProxyList(proxies, address);
-    });
 }
 
 async function persistSelectedAccount(accountId) {
@@ -2442,8 +2742,7 @@ async function initUI(properties) {
 
     const accountsData = await safeReadAccounts();
     accounts = accountsData ?? [];
-    await setupSidebarLayout(accounts.length);
-    await restoreSelectedAccountIfAny();
+    await selectStartupAccount(accountsData);
 
     const orderedClientJars = await orderClientJarsByVersion();
     populateSelectElement('client', orderedClientJars);
@@ -2940,14 +3239,38 @@ async function setupHwidSpoofInput() {
         return;
     }
 
-    const properties = await window.electron.readProperties();
-    checkbox.checked = properties['hwid_spoof'] === 'true';
+    await syncHwidSpoofSwitch();
 
     checkbox.addEventListener('change', async () => {
+        const account = selectedJagexAccount();
+        if (account) {
+            const wanted = checkbox.checked;
+            const result = await window.electron.setHwidSpoofJagexAccount(account.accountId, wanted);
+            if (result?.error) {
+                window.electron.logError(`Could not save hwidSpoof: ${result.error}`);
+                window.electron.errorAlert(`Couldn't save the hardware ID setting for ${shownName(account, 'this account')}. Try again.`);
+            } else {
+                currentEntry(account).hwidSpoof = wanted;
+            }
+            // another account may have been picked while this saved: show whatever is selected now
+            await syncHwidSpoofSwitch();
+            return;
+        }
+        // no account selected: this is the default for accounts that never chose
         const latestProperties = await window.electron.readProperties();
         latestProperties['hwid_spoof'] = checkbox.checked ? 'true' : 'false';
         await window.electron.writeProperties(latestProperties);
     });
+}
+
+// same rule as libs/start-options.js hwidSpoofFor, which the dashboard launches use
+async function syncHwidSpoofSwitch() {
+    const checkbox = document.getElementById('hwid-spoof');
+    if (!checkbox) return;
+    const properties = await window.electron.readProperties();
+    // read after the wait: the account selected now, not the one selected when this started
+    const account = selectedJagexAccount();
+    checkbox.checked = typeof account?.hwidSpoof === 'boolean' ? account.hwidSpoof : properties['hwid_spoof'] === 'true';
 }
 
 let accountDashboardRequest = 0;
@@ -3023,11 +3346,20 @@ async function setupRamInput() {
         await window.electron.writeProperties(properties);
     }
 
-    ensureRamOption(ramSelect, savedPreference);
+    ensureRamOption(ramSelect, sanitizeRamPreference(ownLaunchSetting(selectedJagexAccount(), 'clientRam') || savedPreference));
 
     const persistPreference = async (rawValue) => {
         const normalized = sanitizeRamPreference(rawValue);
         ensureRamOption(ramSelect, normalized);
+
+        const account = selectedJagexAccount();
+        if (account) {
+            if (account.clientRam !== normalized && !(await saveLaunchSetting(account, 'clientRam', normalized))) {
+                const shown = selectedJagexAccount() || account;
+                ensureRamOption(ramSelect, sanitizeRamPreference(shown.clientRam));
+            }
+            return;
+        }
 
         const latestProperties = await window.electron.readProperties();
         if (latestProperties['client_ram'] !== normalized) {
@@ -3170,6 +3502,10 @@ function saveProxies(update, { renderList = true } = {}) {
 function renderProxySelect(proxies, selected) {
     const proxySelect = document.getElementById('proxy-ip');
     if (!proxySelect) return;
+    // the selected account's own choice beats the launcher-wide one on every redraw (proxy manager, plan sync)
+    knownProxies = proxies;
+    const launch = ownLaunchSetting(selectedJagexAccount(), 'launchProxy');
+    if (launch) selected = resolvedLaunchProxy(launch, proxies);
     proxySelect.innerHTML = '';
     const noProxy = document.createElement('option');
     noProxy.value = '';
@@ -3182,8 +3518,23 @@ function renderProxySelect(proxies, selected) {
         proxySelect.appendChild(option);
     }
     const selectedProxy = proxies.find((proxy) => proxy.address === selected);
-    proxySelect.value = selectedProxy ? selected : '';
-    proxySelect.title = selectedProxy ? proxyLabel(selectedProxy) : 'Connect without a proxy';
+    const missing = launch === MISSING_PROXY || (launch && launch !== DIRECT_PROXY && !selectedProxy);
+    if (missing) {
+        // the account's saved proxy is gone: say so instead of showing No proxy, so picking No proxy saves direct
+        const gone = document.createElement('option');
+        gone.value = MISSING_PROXY;
+        gone.textContent = 'Proxy removed: pick one';
+        gone.disabled = true;
+        proxySelect.appendChild(gone);
+        proxySelect.value = MISSING_PROXY;
+    } else {
+        proxySelect.value = selectedProxy ? selected : '';
+    }
+    // the other entries say who else uses them; the chosen one keeps its plain name, so the closed menu looks as before
+    for (const option of Array.from(proxySelect.options)) {
+        if (option.value !== proxySelect.value) option.textContent += usedByText(proxyUsers(option.value));
+    }
+    proxySelect.title = missing ? 'Proxy removed: pick one' : selectedProxy ? proxyLabel(selectedProxy) : 'Connect without a proxy';
 }
 
 function focusProxyRow(index, selector) {
@@ -3197,6 +3548,9 @@ function renderProxyList(proxies, selected) {
     const list = document.getElementById('proxy-list');
     const empty = document.getElementById('proxy-list-empty');
     if (!list) return;
+    // with an account selected, "In use" marks that account's own proxy, not the one new accounts start with
+    const account = selectedJagexAccount();
+    if (account) selected = resolvedLaunchProxy(ownLaunchSetting(account, 'launchProxy'), proxies);
     list.innerHTML = '';
     if (empty) empty.style.display = proxies.length === 0 ? 'block' : 'none';
     proxies.forEach((proxy, index) => {
@@ -3227,7 +3581,14 @@ function renderProxyList(proxies, selected) {
         useButton.textContent = inUse ? 'In use' : 'Use';
         useButton.disabled = inUse;
         useButton.addEventListener('click', async () => {
-            await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
+            const account = selectedJagexAccount();
+            if (account) {
+                await saveLaunchSetting(account, 'launchProxy', proxy.address);
+                renderProxySelect(knownProxies, proxy.address);
+                renderProxyList(knownProxies, proxy.address);
+            } else {
+                await saveProxies(({ proxies: current }) => ({ proxies: current, selected: proxy.address }));
+            }
             focusProxyRow(index, '.proxy-row-name');
         });
 
@@ -3238,6 +3599,19 @@ function renderProxyList(proxies, selected) {
         removeButton.setAttribute('aria-label', `Remove ${proxyLabel(proxy)}`);
         removeButton.textContent = '✕';
         removeButton.addEventListener('click', async () => {
+            const users = proxyUsers(proxy.address);
+            if (users.length > 0) {
+                const plural = users.length > 1;
+                const confirmed = await window.electron.showConfirmationDialog(
+                    `Remove ${proxyLabel(proxy)}?`,
+                    `It is the proxy of ${accountNames(users)}. Play will ask before starting ${plural ? 'those accounts' : 'that account'}, and the web dashboard will not start ${plural ? 'them' : 'it'} until you pick another proxy.`,
+                    'Remove proxy',
+                    'Cancel',
+                    'Remove',
+                    { defaultId: 0, cancelId: 0, confirmIndex: 1 }
+                );
+                if (confirmed !== true) return;
+            }
             await saveProxies(({ proxies: current, selected: currentSelected }) => ({
                 proxies: current.filter((entry) => entry.address !== proxy.address),
                 selected: currentSelected === proxy.address ? '' : currentSelected
@@ -3383,7 +3757,14 @@ async function setupProxyInput() {
 
     proxySelect.addEventListener('change', async (event) => {
         const value = event.target.value;
-        await saveProxies(({ proxies }) => ({ proxies, selected: value }));
+        const account = selectedJagexAccount();
+        if (account) {
+            // renderProxySelect shows the account's saved proxy, which stays the old one when saving failed
+            await saveLaunchSetting(account, 'launchProxy', value || DIRECT_PROXY);
+            renderProxySelect(knownProxies, value);
+        } else {
+            await saveProxies(({ proxies }) => ({ proxies, selected: value }));
+        }
         await maybeShowProxyLoginInfo();
     });
 
