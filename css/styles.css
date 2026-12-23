@@ -1408,8 +1408,7 @@ webview#website {
     cursor: pointer;
 }
 
-.proxy-info-dismiss input[type="checkbox"],
-.guide-dismiss input[type="checkbox"] {
+.proxy-info-dismiss input[type="checkbox"] {
     flex: none;
     width: 16px;
     height: 16px;
@@ -1422,20 +1421,17 @@ webview#website {
     transition: background-color .15s ease, border-color .15s ease;
 }
 
-.proxy-info-dismiss input[type="checkbox"]:hover,
-.guide-dismiss input[type="checkbox"]:hover {
+.proxy-info-dismiss input[type="checkbox"]:hover {
     border-color: var(--gold);
 }
 
-.proxy-info-dismiss input[type="checkbox"]:checked,
-.guide-dismiss input[type="checkbox"]:checked {
+.proxy-info-dismiss input[type="checkbox"]:checked {
     border-color: var(--gold);
     background-color: var(--gold);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1714' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
-.proxy-info-dismiss input[type="checkbox"]:focus-visible,
-.guide-dismiss input[type="checkbox"]:focus-visible {
+.proxy-info-dismiss input[type="checkbox"]:focus-visible {
     outline: 2px solid var(--gold);
     outline-offset: 2px;
 }
@@ -4320,13 +4316,10 @@ button.hamburger {
     border-top: 1px solid var(--line);
 }
 
-.guide-dismiss {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
+.guide-note {
+    margin: 0;
+    color: var(--muted);
     font-size: 13px;
-    cursor: pointer;
 }
 
 
