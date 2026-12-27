@@ -316,7 +316,7 @@ describe('renderer proxy list', () => {
         });
         const source = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
         vm.runInContext(
-            `${source}\nglobalThis.__renderer = { applyAccountProxy, setupProxyInput, addProxiesFromText, parseProxyLine, proxyLabel };`,
+            `${source}\nglobalThis.__renderer = { applyAccountProxy, setupProxyInput, addProxiesFromText, parseProxyLine, proxyLabel, describeAddResult };`,
             context
         );
         renderer = context.__renderer;
@@ -353,7 +353,7 @@ describe('renderer proxy list', () => {
             ' 1.1.1.1:1080 \n\nHome | 2.2.2.2:1080:u:p:with:colons\nsocks5://u:p@3.3.3.3:1081\n9.9.9.9:1080\nnot-a-proxy\n4.4.4.4:99999'
         );
 
-        expect(result).toEqual({ added: 3, duplicates: 1, invalid: ['not-a-proxy', '4.4.4.4:99999'] });
+        expect(result).toEqual({ added: 3, updated: 0, duplicates: 1, charactersFailed: false, invalid: ['not-a-proxy', '4.4.4.4:99999'] });
         expect(properties.proxies).toEqual([
             { name: '', address: '9.9.9.9:1080' },
             { name: '', address: '1.1.1.1:1080' },
@@ -361,6 +361,50 @@ describe('renderer proxy list', () => {
             { name: '', address: 'socks5://u:p@3.3.3.3:1081' }
         ]);
         expect(properties.proxyip).toBe('');
+    });
+
+    describe('a rented proxy with a new password', () => {
+        const host = 'mb-0123456789abcdef0123.proxy.example.com:1085';
+        const login = 'mb-0123456789abcdef0123';
+        const old = `${host}:${login}:oldpass`;
+        const fresh = `${host}:${login}:newpass`;
+
+        test('replaces the old line everywhere and keeps its name and place', async () => {
+            electron.updateRentedProxies = jest.fn(async () => ({ ok: true }));
+            properties = {
+                proxyip: old,
+                proxies: [{ name: 'Alt', address: old }, { name: '', address: '9.9.9.9:1080' }, { name: '', address: `socks5://${login}:older@${host}` }]
+            };
+
+            const result = await renderer.addProxiesFromText(fresh);
+
+            expect(result).toMatchObject({ added: 0, updated: 1, duplicates: 0 });
+            expect(properties.proxies).toEqual([{ name: 'Alt', address: fresh }, { name: '', address: '9.9.9.9:1080' }]);
+            expect(properties.proxyip).toBe(fresh);
+            expect([...electron.updateRentedProxies.mock.calls[0][0]]).toEqual([fresh]);
+            expect(renderer.describeAddResult(result)).toBe('Updated the password of 1 proxy. Restart clients that use it.');
+        });
+
+        test('a character that still has the old line uses the new one', async () => {
+            properties = { proxyip: '', proxies: [{ name: '', address: fresh }] };
+            await renderer.applyAccountProxy({ accountId: 'a1', proxyIp: old });
+            expect(properties.proxyip).toBe(fresh);
+            expect(properties.proxies).toEqual([{ name: '', address: fresh }]);
+        });
+
+        test('says so when saved characters could not be updated', async () => {
+            electron.updateRentedProxies = jest.fn(async () => ({ ok: false }));
+            properties = { proxyip: '', proxies: [] };
+            const result = await renderer.addProxiesFromText(fresh);
+            expect(renderer.describeAddResult(result)).toMatch(/couldn't be updated/);
+        });
+
+        test("keeps another supplier's proxies that only differ in the password", async () => {
+            properties = { proxyip: '', proxies: [{ name: '', address: 'geo.example.com:1080:bob:pw_session-1' }] };
+            const result = await renderer.addProxiesFromText('geo.example.com:1080:bob:pw_session-2');
+            expect(result).toMatchObject({ added: 1, updated: 0 });
+            expect(properties.proxies).toHaveLength(2);
+        });
     });
 
     test('selects the first proxy a user ever adds', async () => {

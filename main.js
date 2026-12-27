@@ -107,6 +107,17 @@ async function loadLibraries() {
         } catch (authError) {
             log.error('Error setting up auth:', authError);
         }
+        try {
+            require(path.join(__dirname, 'libs', 'rented-proxies.js'))({
+                ipcMain,
+                log,
+                fs,
+                accountsFile: path.join(microbotDir, 'accounts.json'),
+                settingsFile: path.join(microbotDir, 'launcher-settings.json')
+            });
+        } catch (rentedProxiesError) {
+            log.error('Error setting up rented proxies:', rentedProxiesError);
+        }
         if (apiAuth) {
             try {
                 require(path.join(__dirname, 'libs', 'dashboard-session.js'))({

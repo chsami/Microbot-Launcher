@@ -2375,7 +2375,7 @@ async function applyAccountProxy(account) {
     if (proxyIp === '') return;
     await withProperties(async (properties) => {
         const proxies = readSavedProxies(properties);
-        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? proxyIp;
+        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? currentRentalAddress(proxies, proxyIp) ?? proxyIp;
         if (properties['proxyip'] === address) return;
         if (!proxies.some((proxy) => proxy.address === address)) {
             proxies.push({ name: '', address });
@@ -3086,6 +3086,20 @@ function parseProxyEndpoint(address) {
     return endpoint && { ...endpoint, hasLogin: parts.length >= 4 };
 }
 
+// Same rule as libs/rented-proxies.js.
+function rentalKey(address) {
+    const value = typeof address === 'string' ? address.trim() : '';
+    const line = value.match(/^([a-z0-9.-]+:\d+):(mb-[0-9a-f]{20}):.+$/i);
+    if (line) return `${line[1]}|${line[2]}`.toLowerCase();
+    const uri = value.match(/^(?:socks5?:\/\/)?(mb-[0-9a-f]{20}):.*@([a-z0-9.-]+:\d+)\/?$/i);
+    return uri ? `${uri[2]}|${uri[1]}`.toLowerCase() : null;
+}
+
+function currentRentalAddress(proxies, address) {
+    const key = rentalKey(address);
+    return (key && proxies.find((proxy) => rentalKey(proxy.address) === key)?.address) || null;
+}
+
 function parseProxyLine(line) {
     const value = line.trim();
     if (parseProxyEndpoint(value)) return { name: '', address: value };
@@ -3275,12 +3289,25 @@ async function addProxiesFromText(text) {
     const invalid = [];
     let added = 0;
     let duplicates = 0;
+    let updated = 0;
+    const rented = [];
     await saveProxies(({ proxies, selected }) => {
         const wasEmpty = proxies.length === 0;
+        let current = selected;
         for (const line of lines) {
             const proxy = parseProxyLine(line);
+            const key = proxy && rentalKey(proxy.address);
+            if (key) rented.push(proxy.address);
+            const old = key ? proxies.filter((entry) => entry.address !== proxy.address && rentalKey(entry.address) === key) : [];
             if (!proxy) {
                 invalid.push(line);
+            } else if (old.length > 0) {
+                const name = proxy.name || old.find((entry) => entry.name)?.name || '';
+                const index = proxies.indexOf(old[0]);
+                if (rentalKey(current) === key) current = proxy.address;
+                proxies[index] = { name, address: proxy.address };
+                proxies = proxies.filter((entry, position) => position === index || rentalKey(entry.address) !== key);
+                updated++;
             } else if (proxies.some((entry) => entry.address === proxy.address)) {
                 duplicates++;
             } else {
@@ -3288,15 +3315,27 @@ async function addProxiesFromText(text) {
                 added++;
             }
         }
-        const nextSelected = wasEmpty && selected === '' && proxies.length > 0 ? proxies[0].address : selected;
+        const nextSelected = wasEmpty && current === '' && proxies.length > 0 ? proxies[0].address : current;
         return { proxies, selected: nextSelected };
     });
-    return { added, duplicates, invalid };
+    let charactersFailed = false;
+    if (rented.length > 0 && window.electron.updateRentedProxies) {
+        try {
+            charactersFailed = (await window.electron.updateRentedProxies(rented))?.ok === false;
+        } catch (error) {
+            charactersFailed = true;
+        }
+    }
+    return { added, updated, duplicates, invalid, charactersFailed };
 }
 
-function describeAddResult({ added, duplicates, invalid }) {
+function describeAddResult({ added, updated, duplicates, invalid, charactersFailed }) {
     const parts = [];
     if (added > 0) parts.push(`Added ${added} ${added === 1 ? 'proxy' : 'proxies'}.`);
+    if (updated > 0) {
+        parts.push(`Updated the password of ${updated} ${updated === 1 ? 'proxy' : 'proxies'}. Restart clients that use ${updated === 1 ? 'it' : 'them'}.`);
+    }
+    if (charactersFailed) parts.push("Some saved characters couldn't be updated. Paste the proxy again to retry.");
     if (duplicates > 0) parts.push(`${duplicates} already saved.`);
     if (invalid.length > 0) {
         parts.push(
@@ -3357,7 +3396,7 @@ function setupProxyManager() {
         input.value = result.invalid.join('\n');
         if (message) {
             message.textContent = describeAddResult(result);
-            message.classList.toggle('success', result.invalid.length === 0);
+            message.classList.toggle('success', result.invalid.length === 0 && !result.charactersFailed);
         }
         input.focus();
     });
