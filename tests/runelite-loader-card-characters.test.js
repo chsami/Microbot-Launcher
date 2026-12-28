@@ -22,6 +22,8 @@ const PROXY_WARNING =
 describe('character picker data', () => {
     test('None comes first, then the characters in the order the launcher sends them', () => {
         expect(characterView(CHARACTERS)).toEqual({
+            accountId: null,
+            missing: false,
             options: [
                 { value: '', label: "None (I'll log in inside RuneLite)" },
                 { value: 'char-new', label: 'Lynx Titan' },
