@@ -9,6 +9,8 @@ const { ipcMain } = require('electron');
 const AdmZip = require('adm-zip');
 const packageJson = require(path.join(__dirname, 'package.json'));
 const { spawn } = require('child_process');
+const { pathToFileURL } = require('url');
+const windowGuard = require(path.join(__dirname, 'libs', 'window-guard.js'));
 const { microbotDir, openLocation } = require(path.join(
     __dirname,
     'libs',
@@ -23,9 +25,7 @@ let mainWindow = null;
 let remoteStart = null;
 
 // Ensure the .microbot directory exists
-if (!fs.existsSync(microbotDir)) {
-    fs.mkdirSync(microbotDir);
-}
+require(path.join(__dirname, 'libs', 'private-directory.js')).ensurePrivateDirectory(fs, microbotDir, log);
 
 const background = require(path.join(__dirname, 'libs', 'background-mode.js'))({
     app,
@@ -245,15 +245,12 @@ async function createWindow() {
         title: 'Microbot Launcher',
         autoHideMenuBar: process.env.DEBUG !== 'true',
         icon: path.join(__dirname, 'images/microbot_transparent.ico'),
-        webPreferences: {
-            preload: path.join(__dirname, 'preload.js'),
-            nodeIntegration: true,
-            contextIsolation: true,
-            webviewTag: true
-        },
+        webPreferences: windowGuard.webPreferences(path.join(__dirname, 'preload.js')),
         titleBarStyle: process.env.DEBUG !== 'true' ? 'hidden' : '',
         frame: process.env.DEBUG === 'true'
     });
+    const indexFile = path.join(__dirname, 'index.html');
+    windowGuard.guardWindow(mainWindow.webContents, { indexUrl: pathToFileURL(indexFile).href, shell, log });
     background.attachWindow(mainWindow);
 
     if (process.platform === 'darwin') {
@@ -286,7 +283,7 @@ async function createWindow() {
         log.error('Failed to load extra-ipc-handlers:', e);
     }
 
-    await mainWindow.loadFile(path.join(__dirname, 'index.html'));
+    await mainWindow.loadFile(indexFile);
 }
 
 const launcherUpdater = require(path.join(__dirname, 'libs', 'launcher-updater.js')).registerLauncherUpdater({
