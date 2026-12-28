@@ -1696,141 +1696,377 @@ webview#website {
     display: none;
 }
 
-.runelite-view-intro {
-    margin: 0 0 12px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text);
+.mode-option[data-mode="runelite"][aria-pressed="true"] {
+    background: var(--gold);
+    color: var(--on-gold);
 }
 
 .loader-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
     width: 100%;
+    margin: 0 0 12px;
+}
+
+.loader-card-later {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.loader-card-later[hidden] {
+    display: none;
+}
+
+.loader-card-heading {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.loader-card-character {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.loader-card-links {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.loader-card-links .loader-card-link {
+    margin-left: 0;
+}
+
+.loader-card-proxy {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 8px;
+}
+
+.loader-card-select {
+    width: 100%;
+    height: 40px;
+    padding: 0 34px 0 14px;
+    background: var(--surface-2) var(--select-arrow) no-repeat right 14px center;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    appearance: none;
+}
+
+/* A <select size> list: every character is one click away, and long lists scroll. */
+.character-list {
+    box-sizing: content-box;
+    width: calc(100% - 2px);
+    padding: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-x: hidden;
+}
+
+.character-list option {
     box-sizing: border-box;
-    margin: 0 0 20px;
+    height: 34px;
+    padding: 8px 14px;
+    line-height: 18px;
+    cursor: pointer;
+}
+
+.character-list option:hover {
+    background-color: var(--surface-3);
+}
+
+/* the gradient covers Chromium's own selection blue */
+.character-list option:checked {
+    background: linear-gradient(color-mix(in srgb, var(--tint) 18%, var(--surface)) 0 100%);
+    box-shadow: inset 3px 0 0 var(--gold);
+    color: var(--text-strong);
+}
+
+.character-list:focus-visible,
+.loader-card-select:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.character-list:disabled,
+.loader-card-select:disabled {
+    opacity: .5;
+}
+
+.runelite-view #session-recorder-row {
+    box-sizing: border-box;
     padding: 12px 14px;
     background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 6px;
 }
 
-.loader-card[hidden] {
+.runelite-view-remove {
+    display: block;
+    margin-top: 12px;
+}
+
+.runelite-view-remove[hidden] {
     display: none;
 }
 
-.loader-card-text {
+/* The Microbot++ stage over the website. Its colours belong to the picture, so they stay the same in every theme. */
+.molten-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    container-type: size;
+    overflow: hidden;
+    background: #090504;
+    color: #f3e3cf;
+}
+
+.molten-stage[hidden] {
+    display: none;
+}
+
+.molten-wall {
+    position: absolute;
+    inset: 0;
+    background: url('../images/microbot-plus-plus/molten-wall.jpg') center top/cover no-repeat;
+    transition: filter 1.4s ease;
+}
+
+.molten-stage[data-heat="cold"] .molten-wall {
+    filter: grayscale(.85) brightness(.42) contrast(1.1);
+}
+
+.molten-stage[data-heat="heating"] .molten-wall {
+    filter: brightness(1.35);
+}
+
+.molten-glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(38% 42% at 50% 36%, rgba(255, 150, 40, .3), transparent);
+    mix-blend-mode: screen;
+    animation: molten-breathe 4.5s ease-in-out infinite;
+}
+
+.molten-stage[data-heat="cold"] :is(.molten-glow, .molten-sparks) {
+    display: none;
+}
+
+.molten-sparks {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 45%);
+    mask-image: linear-gradient(transparent, #000 45%);
+    pointer-events: none;
+}
+
+/* one tile taller than the stage; sliding up by exactly one tile loops without a seam */
+.molten-sparks i {
+    position: absolute;
+    inset: 0 0 -480px;
+    background: radial-gradient(circle at 60px 80px, #ffc86b 1.5px, transparent 2.5px),
+        radial-gradient(circle at 210px 300px, rgba(255, 170, 70, .7) 1px, transparent 2px),
+        radial-gradient(circle at 330px 170px, rgba(255, 150, 50, .8) 2px, transparent 3.5px),
+        radial-gradient(circle at 130px 430px, rgba(255, 190, 90, .6) 1px, transparent 2px);
+    background-size: 410px 480px;
+    animation: molten-rise 16s linear infinite;
+}
+
+.molten-sparks i + i {
+    background-position: 150px 210px;
+    background-size: 290px 480px;
+    opacity: .6;
+    animation-duration: 25s;
+}
+
+.molten-content {
+    position: absolute;
+    inset: auto 0 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+    align-items: center;
+    gap: 14px;
+    padding: 110px 24px clamp(18px, 6cqh, 64px);
+    background: linear-gradient(transparent, rgba(9, 5, 4, .82) 45%, #090504);
+    text-align: center;
 }
 
-.loader-card-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-strong);
+.molten-title {
+    margin: 0;
+    font-family: var(--logo);
+    font-size: clamp(40px, min(10cqw, 12cqh), 112px);
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    color: #ffe2a6;
+    text-shadow: 0 1px 0 #d98a2b, 0 3px 0 #7c3b0c, 0 5px 0 #3a1705, 0 14px 30px rgba(0, 0, 0, .8);
 }
 
-.loader-card.is-working .account-hint {
-    color: var(--gold-soft);
+.molten-title span {
+    font-family: var(--body);
+    font-size: .9em;
+    font-weight: 900;
+    letter-spacing: -.04em;
+    color: #ff9a2e;
 }
 
-.loader-card-note {
-    font-size: 12px;
-    font-style: italic;
-    color: var(--faint);
+.molten-status {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 640px;
 }
 
-.loader-card-note:empty {
+.molten-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    text-wrap: balance;
+}
+
+.molten-text[hidden],
+.molten-text:empty,
+.molten-note:empty,
+.molten-error:empty {
     display: none;
 }
 
-.loader-card-starts {
+.molten-note {
+    margin: 0;
+    font-size: 13px;
+    color: #cdbda8;
+}
+
+.molten-error {
+    max-width: 560px;
+    margin: 0;
+    padding: 8px 14px;
+    background: rgba(60, 10, 6, .85);
+    border: 1px solid #a8372b;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #ffc2b8;
+    overflow-wrap: anywhere;
+}
+
+.molten-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.molten-actions:not(:has(button:not([hidden]))) {
+    display: none;
+}
+
+.molten-button {
+    min-width: min(360px, 80cqw);
+    min-height: 58px;
+    padding: 0 28px;
+    background: linear-gradient(#ffcf6b, #f28a16 60%, #d9650c);
+    border: none;
+    border-radius: 8px;
+    box-shadow: inset 0 1px 0 #fff0c4, inset 0 -3px 0 rgba(90, 30, 0, .35), 0 0 44px rgba(255, 120, 20, .45);
+    color: #1f0d02;
+    font-family: var(--body);
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: filter .2s ease;
+}
+
+.molten-button-secondary {
+    min-width: 0;
+    background: rgba(20, 11, 7, .8);
+    border: 1px solid #8a4c1c;
+    box-shadow: none;
+    color: #ffd9a0;
+    font-size: 15px;
+}
+
+.molten-button[hidden] {
+    display: none;
+}
+
+.molten-button:hover {
+    filter: brightness(1.1);
+}
+
+.molten-button:focus-visible {
+    outline: 3px solid #ffe2a6;
+    outline-offset: 3px;
+}
+
+.molten-button:disabled {
+    cursor: default;
+    filter: saturate(.6) brightness(.75);
+}
+
+.molten-starts {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    min-width: 0;
+    gap: 10px;
+    max-width: 100%;
     font-size: 12px;
-    color: var(--faint);
+    color: #cdbda8;
 }
 
-.loader-card-starts[hidden] {
+.molten-starts[hidden] {
     display: none;
 }
 
-.loader-card-starts-label {
+.molten-starts-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.loader-card-starts .loader-card-link {
-    margin-left: 0;
+.molten-starts .loader-card-link {
     flex: none;
+    margin-left: 0;
+    color: #f3e3cf;
 }
 
-.loader-card-error {
-    font-size: 12px;
-    color: var(--red-text);
+@keyframes molten-breathe {
+    0%, 100% { opacity: .4; }
+    50% { opacity: 1; }
 }
 
-.loader-card-error:empty {
+@keyframes molten-rise {
+    to { transform: translateY(-480px); }
+}
+
+.loader-card[hidden] {
     display: none;
-}
-
-.loader-card-character {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
 }
 
 .loader-card-character[hidden] {
     display: none;
 }
 
-.loader-card-character-label {
-    font-size: 12px;
-    color: var(--faint);
-}
-
-.loader-card-proxy {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-    margin-top: 6px;
-}
-
 .loader-card-proxy[hidden] {
     display: none;
-}
-
-.loader-card-character-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.loader-card-select {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 6px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    color: var(--text);
-    font-family: var(--body);
-    font-size: 12px;
-}
-
-.loader-card-character-row .loader-card-link {
-    margin-left: 0;
-    flex: none;
 }
 
 .loader-card-warning {
@@ -1853,31 +2089,7 @@ webview#website {
     display: none;
 }
 
-.loader-card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-.loader-card-actions .account-action {
-    white-space: nowrap;
-}
-
-.loader-card-actions:not(:has(button:not([hidden]))) {
-    display: none;
-}
-
-.loader-card-actions [hidden] {
-    display: none;
-}
-
 #session-recorder-recordings {
-    margin-left: 0;
-    align-self: flex-start;
-}
-
-#runelite-loader-remove-accounts {
     margin-left: 0;
     align-self: flex-start;
 }
@@ -1967,6 +2179,7 @@ h2 {
 
 /* Don't add scrollbar-width/scrollbar-color here: Chromium then ignores these rules. */
 .sidebar::-webkit-scrollbar,
+.character-list::-webkit-scrollbar,
 .theme-editor-card::-webkit-scrollbar,
 .theme-editor-body::-webkit-scrollbar,
 .theme-picker-body::-webkit-scrollbar {
@@ -1974,6 +2187,7 @@ h2 {
 }
 
 .sidebar::-webkit-scrollbar-track,
+.character-list::-webkit-scrollbar-track,
 .theme-editor-card::-webkit-scrollbar-track,
 .theme-editor-body::-webkit-scrollbar-track,
 .theme-picker-body::-webkit-scrollbar-track {
@@ -1982,6 +2196,7 @@ h2 {
 
 /* Transparent border keeps a 10px grab area around a slimmer visible thumb. */
 .sidebar::-webkit-scrollbar-thumb,
+.character-list::-webkit-scrollbar-thumb,
 .theme-editor-card::-webkit-scrollbar-thumb,
 .theme-editor-body::-webkit-scrollbar-thumb,
 .theme-picker-body::-webkit-scrollbar-thumb {
@@ -1992,6 +2207,7 @@ h2 {
 }
 
 .sidebar::-webkit-scrollbar-thumb:hover,
+.character-list::-webkit-scrollbar-thumb:hover,
 .theme-editor-card::-webkit-scrollbar-thumb:hover,
 .theme-editor-body::-webkit-scrollbar-thumb:hover,
 .theme-picker-body::-webkit-scrollbar-thumb:hover {
@@ -1999,6 +2215,7 @@ h2 {
 }
 
 .sidebar::-webkit-scrollbar-thumb:active,
+.character-list::-webkit-scrollbar-thumb:active,
 .theme-editor-card::-webkit-scrollbar-thumb:active,
 .theme-editor-body::-webkit-scrollbar-thumb:active,
 .theme-picker-body::-webkit-scrollbar-thumb:active {

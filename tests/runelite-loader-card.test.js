@@ -11,7 +11,7 @@ describe('Microbot in RuneLite card', () => {
         expect(cardView({ visible: true, state: 'not-added' })).toEqual({
             hidden: false,
             hint: '',
-            button: 'Add Microbot to my RuneLite',
+            button: 'Add Microbot++ to my RuneLite',
             action: 'install',
             secondary: null,
             secondaryAction: null,
@@ -24,8 +24,8 @@ describe('Microbot in RuneLite card', () => {
     });
 
     test('working shows the progress text and no buttons', () => {
-        expect(cardView({ visible: true, state: 'working', progress: 'Downloading Microbot...' })).toMatchObject({
-            hint: 'Downloading Microbot...',
+        expect(cardView({ visible: true, state: 'working', progress: 'Downloading Microbot++...' })).toMatchObject({
+            hint: 'Downloading Microbot++...',
             button: null,
             remove: false
         });
@@ -34,7 +34,7 @@ describe('Microbot in RuneLite card', () => {
 
     test('added says how to use it, offers Open RuneLite and removal', () => {
         expect(cardView({ visible: true, state: 'added', opener: 'open' })).toMatchObject({
-            hint: 'Added. Open RuneLite the usual way; Microbot is in the sidebar.',
+            hint: 'Added. Open RuneLite the usual way; Microbot++ is in the sidebar.',
             button: 'Open RuneLite',
             action: 'open',
             remove: true
@@ -46,15 +46,15 @@ describe('Microbot in RuneLite card', () => {
     });
 
     test('after opening, the hint says RuneLite is starting', () => {
-        expect(cardView({ visible: true, state: 'added', opener: 'open', flash: 'RuneLite is starting. Microbot will be in the sidebar.' }).hint).toBe(
-            'RuneLite is starting. Microbot will be in the sidebar.'
+        expect(cardView({ visible: true, state: 'added', opener: 'open', flash: 'RuneLite is starting. Microbot++ will be in the sidebar.' }).hint).toBe(
+            'RuneLite is starting. Microbot++ will be in the sidebar.'
         );
     });
 
     test('added while waiting for a RuneLite update shows a quiet note', () => {
         expect(cardView({ visible: true, state: 'added', note: 'not-ready' })).toMatchObject({
             hint: TEXT.added,
-            note: 'Microbot is waiting for an update for the latest RuneLite.',
+            note: 'Microbot++ is waiting for an update for the latest RuneLite.',
             button: 'Open RuneLite',
             remove: true
         });
@@ -69,12 +69,12 @@ describe('Microbot in RuneLite card', () => {
         expect(cardView({ visible: true, state: 'added', opener: 'find' })).toMatchObject({ starts: '', change: false });
     });
 
-    test('switched off offers Turn Microbot on, Open RuneLite and Remove', () => {
+    test('switched off offers Turn Microbot++ on, Open RuneLite and Remove', () => {
         expect(cardView({ visible: true, state: 'switched-off', opener: 'open', starts: '~/Downloads/RuneLite.AppImage' })).toEqual({
             hidden: false,
-            hint: 'Microbot is switched off in your RuneLite.',
+            hint: 'Microbot++ is switched off in your RuneLite.',
             note: '',
-            button: 'Turn Microbot on',
+            button: 'Turn Microbot++ on',
             action: 'install',
             secondary: 'Open RuneLite',
             secondaryAction: 'open',
@@ -91,17 +91,17 @@ describe('Microbot in RuneLite card', () => {
         expect(cardView({ visible: true, state: 'update', reason: 'signed-out' })).toMatchObject({ button: 'Update', hint: TEXT.signedOut });
     });
 
-    test('Update explains when RuneLite will not load Microbot', () => {
+    test('Update explains when RuneLite will not load Microbot++', () => {
         expect(cardView({ visible: true, state: 'update', reason: 'not-loading' })).toMatchObject({
             button: 'Update',
-            hint: "RuneLite won't load Microbot right now. Press Update to fix it."
+            hint: "RuneLite won't load Microbot++ right now. Press Update to fix it."
         });
     });
 
     test('without access but still installed, only Remove is offered', () => {
         expect(cardView({ visible: true, state: 'remove-only' })).toEqual({
             hidden: false,
-            hint: 'Microbot is still in your RuneLite.',
+            hint: 'Microbot++ is still in your RuneLite.',
             button: null,
             action: null,
             secondary: null,
@@ -124,7 +124,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     const path = require('path');
     const vm = require('vm');
     const cheerio = require('cheerio');
-    const { layout } = require('../runelite-loader-card.js');
+    const { layout, stageView, listRows } = require('../runelite-loader-card.js');
 
     const LEGACY_CONTROLS = [
         'play',
@@ -173,7 +173,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     let findResult;
 
     function loadCard(states) {
-        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website'];
+        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later'];
         const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
         const options = [fakeElement({ dataset: { mode: 'client' } }), fakeElement({ dataset: { mode: 'runelite' } })];
         const sidebar = fakeElement();
@@ -185,6 +185,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
             open: jest.fn(async () => openResult),
             find: jest.fn(async () => findResult),
             setMode: jest.fn(async (mode) => ({ mode })),
+            onStartProblem: jest.fn(),
             onProgress: jest.fn()
         };
         const context = vm.createContext({
@@ -217,6 +218,75 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(layout({ visible: true }, 'nonsense')).toEqual({ switchHidden: false, mode: 'client' });
     });
 
+    test('stage: only in the Microbot++ tab, and it steps aside for the website', () => {
+        const added = { visible: true, state: 'added' };
+        expect(stageView(added, 'runelite', false)).toEqual({ hidden: false, heat: 'molten' });
+        expect(stageView(added, 'runelite', true).hidden).toBe(true);
+        expect(stageView(added, 'client', false).hidden).toBe(true);
+        expect(stageView({ visible: false }, 'runelite', false).hidden).toBe(true);
+        expect(stageView(null, 'runelite', false).hidden).toBe(true);
+    });
+
+    test.each([
+        [{ state: 'not-added' }, 'cold'],
+        [{ state: 'switched-off' }, 'cold'],
+        [{ state: 'remove-only' }, 'cold'],
+        [{ state: 'update', reason: 'signed-out' }, 'cold'],
+        [{ state: 'update', reason: 'not-loading' }, 'cold'],
+        [{ state: 'update', reason: 'new-version' }, 'molten'],
+        [{ state: 'added' }, 'molten'],
+        [{ state: 'working' }, 'heating']
+    ])('stage heat for %j is %s', (view, heat) => {
+        expect(stageView({ visible: true, ...view }, 'runelite', false).heat).toBe(heat);
+    });
+
+    test('the character list never collapses into a dropdown and stops growing at five rows', () => {
+        expect([1, 2, 4, 5, 40].map(listRows)).toEqual([2, 2, 4, 5, 5]);
+    });
+
+    test('adding Microbot++ heats the wall and swaps the intro for the progress', async () => {
+        const card = loadCard([{ visible: true, state: 'not-added', mode: 'runelite' }]);
+        let finish;
+        card.runeliteLoader.install.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+        await flush();
+        const stage = card.elements['runelite-stage'];
+        expect([stage.hidden, stage.dataset.heat]).toEqual([false, 'cold']);
+        expect(card.elements['runelite-stage-intro'].hidden).toBe(false);
+        expect(card.elements['runelite-loader-later'].hidden).toBe(false);
+
+        card.elements['runelite-loader-action'].click();
+        expect(stage.dataset.heat).toBe('heating');
+        expect(card.elements['runelite-stage-intro'].hidden).toBe(true);
+
+        finish({ visible: true, state: 'added', mode: 'runelite' });
+        await flush();
+        expect(stage.dataset.heat).toBe('molten');
+        expect(card.elements['runelite-loader-later'].hidden).toBe(true);
+    });
+
+    test('Your recordings uncovers the website; the same button or the tab brings the stage back', async () => {
+        const card = loadCard([{ visible: true, state: 'added', mode: 'runelite' }]);
+        await flush();
+        const stage = card.elements['runelite-stage'];
+        const link = card.elements['session-recorder-recordings'];
+
+        link.click();
+        await flush();
+        expect(stage.hidden).toBe(true);
+        expect(link.textContent).toBe('Back to Microbot++');
+
+        link.click();
+        await flush();
+        expect(stage.hidden).toBe(false);
+        expect(link.textContent).toBe('Your recordings');
+
+        link.click();
+        await flush();
+        card.options[1].click();
+        expect(stage.hidden).toBe(false);
+        expect(card.runeliteLoader.setMode).not.toHaveBeenCalled();
+    });
+
     test('without access there is no switch and the client screen stays as it is', async () => {
         const card = loadCard([{ visible: false }]);
         await flush();
@@ -237,7 +307,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.sidebar.classList.contains('mode-runelite')).toBe(false);
     });
 
-    test('the remembered choice opens on Microbot in RuneLite', async () => {
+    test('the remembered choice opens on Microbot++ in RuneLite', async () => {
         const card = loadCard([{ visible: true, state: 'added', mode: 'runelite' }]);
         await flush();
 
@@ -245,6 +315,21 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.elements['runelite-view'].hidden).toBe(false);
         expect(card.sidebar.classList.contains('mode-runelite')).toBe(true);
         expect(card.elements['runelite-loader-hint'].textContent).toBe(TEXT.added);
+    });
+
+    test('RuneLite that opened without Microbot is said on the card until the next try', async () => {
+        const added = { visible: true, state: 'added', mode: 'runelite', opener: 'open' };
+        const card = loadCard([added, added]);
+        card.runeliteLoader.open.mockResolvedValue({ ok: true, message: 'RuneLite is starting.' });
+        await flush();
+
+        card.runeliteLoader.onStartProblem.mock.calls[0][0]({ text: 'RuneLite opened without Microbot.' });
+        await flush();
+        expect(card.elements['runelite-loader-error'].textContent).toBe('RuneLite opened without Microbot.');
+
+        card.elements['runelite-loader-action'].click();
+        await flush();
+        expect(card.elements['runelite-loader-error'].textContent).toBe('');
     });
 
     test('choosing a side saves it and switches the screen', async () => {
@@ -306,7 +391,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     test('Open RuneLite starts it and says so for a while', async () => {
         jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
         try {
-            openResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' };
+            openResult = { ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' };
             const card = loadCard([{ visible: true, state: 'added', opener: 'open', mode: 'runelite' }]);
             await flush();
             const button = card.elements['runelite-loader-action'];
@@ -317,7 +402,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
             expect(card.runeliteLoader.open).toHaveBeenCalledTimes(1);
             expect(card.runeliteLoader.install).not.toHaveBeenCalled();
-            expect(card.elements['runelite-loader-hint'].textContent).toBe('RuneLite is starting. Microbot will be in the sidebar.');
+            expect(card.elements['runelite-loader-hint'].textContent).toBe('RuneLite is starting. Microbot++ will be in the sidebar.');
             expect(button.disabled).toBe(true);
 
             jest.advanceTimersByTime(6000);
@@ -354,12 +439,12 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.elements['runelite-loader-error'].textContent).toBe("RuneLite wasn't found on this PC. Press Find RuneLite… to choose it.");
     });
 
-    test('switched off: Turn Microbot on installs, the second button opens RuneLite', async () => {
-        openResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' };
+    test('switched off: Turn Microbot++ on installs, the second button opens RuneLite', async () => {
+        openResult = { ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' };
         const card = loadCard([{ visible: true, state: 'switched-off', opener: 'open', starts: '~/Downloads/RuneLite.AppImage', mode: 'runelite' }]);
         card.runeliteLoader.install.mockResolvedValue({ visible: true, state: 'added', opener: 'open', starts: '~/Downloads/RuneLite.AppImage', mode: 'runelite' });
         await flush();
-        expect(card.elements['runelite-loader-action'].textContent).toBe('Turn Microbot on');
+        expect(card.elements['runelite-loader-action'].textContent).toBe('Turn Microbot++ on');
         expect(card.elements['runelite-loader-open'].textContent).toBe('Open RuneLite');
         expect(card.elements['runelite-loader-starts'].hidden).toBe(false);
         expect(card.elements['runelite-loader-starts-label'].textContent).toBe('Starts ~/Downloads/RuneLite.AppImage');
@@ -374,7 +459,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     });
 
     test('Change… opens the picker and shows the new choice', async () => {
-        findResult = { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.', opener: 'open', starts: '~/Games/RuneLite.AppImage' };
+        findResult = { ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.', opener: 'open', starts: '~/Games/RuneLite.AppImage' };
         const card = loadCard([{ visible: true, state: 'added', opener: 'open', starts: '~/Downloads/RuneLite.AppImage', mode: 'runelite' }]);
         await flush();
         expect(card.elements['runelite-loader-change'].hidden).toBe(false);
@@ -450,11 +535,11 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
         test('the RuneLite view explains itself in one line', () => {
             const $ = cheerio.load(html);
-            expect($('#runelite-view .runelite-view-intro').text().trim()).toBe(
-                "Microbot runs inside the RuneLite you already use. You don't need this launcher open to play."
+            expect($('#runelite-stage #runelite-stage-intro').text().trim()).toBe(
+                "Microbot++ runs inside the RuneLite you already use. You don't need this launcher open to play."
             );
             expect($('#runelite-view #runelite-loader').length).toBe(1);
-            expect($('#launcher-mode .mode-option').map((_i, el) => $(el).text().trim()).get()).toEqual(['Microbot client', 'Microbot in RuneLite']);
+            expect($('#launcher-mode .mode-option').map((_i, el) => $(el).text().trim()).get()).toEqual(['Microbot client', 'Microbot++']);
             expect($('#launcher-mode').attr('hidden')).toBeDefined();
         });
     });

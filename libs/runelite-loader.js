@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
 const setupRuneliteCharacters = require('./runelite-characters.js');
 const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
+const setupLoaderAccount = require('./loader-account.js');
+const setupStartWatch = require('./start-watch.js');
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -31,25 +33,26 @@ const MODES = ['client', 'runelite'];
 const CREDENTIALS_HOLD_MS = 20000;
 
 const MESSAGES = {
-    unavailable: 'Microbot in RuneLite is not available for your account.',
+    unavailable: 'Microbot++ in RuneLite is not available for your account.',
     signedOut: 'Sign in to your Microbot account first.',
     offline: "Can't reach Microbot servers. Check your connection and try again.",
-    download: 'Microbot could not be downloaded. Try again in a minute.',
-    damaged: 'The Microbot download was damaged. Try again in a minute.',
+    download: 'Microbot++ could not be downloaded. Try again in a minute.',
+    damaged: 'The Microbot++ download was damaged. Try again in a minute.',
     java: 'Java 17 could not be set up on this PC. Try again in a minute.',
     link: 'Your Microbot account could not be linked to RuneLite. Try again in a minute.',
-    install: 'Microbot could not be added to RuneLite. Try again in a minute.',
-    remove: 'Microbot could not be removed from RuneLite. Try again in a minute.',
+    install: 'Microbot++ could not be added to RuneLite. Try again in a minute.',
+    remove: 'Microbot++ could not be removed from RuneLite. Try again in a minute.',
     timeout: 'This took too long. Try again in a minute.',
-    busy: 'Microbot is still busy with RuneLite. Wait a moment and try again.',
-    added: 'Microbot was added to RuneLite.',
-    removed: 'Microbot was removed from RuneLite.',
-    starting: 'RuneLite is starting. Microbot will be in the sidebar.',
-    startingAs: (name) => `RuneLite is starting as ${name}. Microbot will be in the sidebar.`,
-    through: (text, proxy) => `${text.replace(/\. Microbot will be in the sidebar\.$/, '')} through ${proxy}. Microbot will be in the sidebar.`,
+    busy: 'Microbot++ is still busy with RuneLite. Wait a moment and try again.',
+    added: 'Microbot++ was added to RuneLite.',
+    removed: 'Microbot++ was removed from RuneLite.',
+    starting: 'RuneLite is starting. Microbot++ will be in the sidebar.',
+    startingAs: (name) => `RuneLite is starting as ${name}. Microbot++ will be in the sidebar.`,
+    through: (text, proxy) => `${text.replace(/\. Microbot\+\+ will be in the sidebar\.$/, '')} through ${proxy}. Microbot++ will be in the sidebar.`,
     proxyInvalid: "That proxy can't be used. Only SOCKS5 proxies work in RuneLite; pick another one or No proxy.",
     proxyNotSaved: "The proxy couldn't be handed to RuneLite, so RuneLite was not started. Check that the .microbot folder in your home folder is writable, then try again.",
     checking: (name) => `Checking ${name}'s Jagex login...`,
+    linking: 'Linking RuneLite to your Microbot account...',
     waiting: 'Waiting for the previous client to finish starting...',
     notFound: "RuneLite wasn't found on this PC. Press Find RuneLite… to choose it.",
     launchFailed: 'RuneLite could not be started. Try opening it the usual way.',
@@ -167,6 +170,10 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const startWithCharacter = (start) =>
         inTurn(async () => {
+            if (loaderAccount.needsRefresh()) {
+                sendLaunchStatus(MESSAGES.linking);
+                await loaderAccount.refreshBeforeStart();
+            }
             const login = await characters.prepare();
             if (!login.ok) return { result: login, hold: false };
             const started = await start(login);
@@ -501,6 +508,7 @@ module.exports = function setupRuneliteLoader(deps) {
     const state = async () => {
         const access = await checkAccess();
         if (operation || !(access.available || access.reason === 'unreachable')) return viewFor(access, null);
+        if (access.available) loaderAccount.refresh();
         return viewFor(access, await currentStatus(access.available ? access.agent : null));
     };
 
@@ -522,19 +530,33 @@ module.exports = function setupRuneliteLoader(deps) {
         }
     };
 
+    const loaderAccount = setupLoaderAccount({
+        log,
+        fs,
+        auth,
+        loaderHome,
+        readSettings,
+        writeSetting,
+        checkAccess,
+        obtainToken,
+        currentOperation: () => operation?.promise,
+        startBudgetMs: deps.accountRefreshMs
+    });
+
     const installNow = async () => {
         sendProgress('Checking your Microbot account...');
         const access = await checkAccess();
         if (!access.available) {
             throw failure(access.reason === 'signed-out' ? MESSAGES.signedOut : access.reason === 'unreachable' ? MESSAGES.offline : MESSAGES.unavailable);
         }
-        sendProgress('Downloading Microbot...');
+        sendProgress('Downloading Microbot++...');
         const jar = await downloadAgent(access.agent);
         sendProgress('Checking Java...');
         const java = await findJava({ install: true });
         sendProgress('Linking your Microbot account...');
+        const email = loaderAccount.email();
         const token = await obtainToken();
-        sendProgress('Adding Microbot to RuneLite...');
+        sendProgress('Adding Microbot++ to RuneLite...');
         ensureUnchanged(jar, access.agent);
         const result = await runAgent(java, jar, ['--install', '--token-stdin'], {
             timeoutMs: INSTALL_TIMEOUT_MS,
@@ -546,6 +568,7 @@ module.exports = function setupRuneliteLoader(deps) {
             throw failure(result.timedOut ? MESSAGES.timeout : sentence(result.stderr) || MESSAGES.install);
         }
         log.info(`Added Microbot ${access.agent.version} to RuneLite.`);
+        loaderAccount.remember(email);
         cleanDownloads(jar);
         const message = sentence(result.stdout) || MESSAGES.added;
         const status = await readStatus(java, jar);
@@ -553,7 +576,7 @@ module.exports = function setupRuneliteLoader(deps) {
     };
 
     const removeNow = async () => {
-        sendProgress('Removing Microbot from RuneLite...');
+        sendProgress('Removing Microbot++ from RuneLite...');
         const access = await checkAccess();
         const agent = access.available ? access.agent : null;
         let jar = statusJar(agent);
@@ -566,7 +589,7 @@ module.exports = function setupRuneliteLoader(deps) {
             const named = lineJar(await readStatus(java, jar));
             jar = named || (agentJar && fs.existsSync(agentJar) ? agentJar : jar);
         }
-        sendProgress('Removing Microbot from RuneLite...');
+        sendProgress('Removing Microbot++ from RuneLite...');
         const result = await runAgent(java, jar, ['--remove'], { timeoutMs: REMOVE_TIMEOUT_MS });
         if (result.code !== 0) {
             log.warn(`Removing Microbot from RuneLite failed: ${describeRun(result, 'the removal')}`);
@@ -590,7 +613,7 @@ module.exports = function setupRuneliteLoader(deps) {
         }
         const promise = (async () => {
             try {
-                const { access, status, message } = await work();
+                const { access, status, message } = await (loaderAccount.settled() ? loaderAccount.settled().then(work) : work());
                 operation = null;
                 return { ...viewFor(access, status), message };
             } catch (error) {
@@ -623,6 +646,7 @@ module.exports = function setupRuneliteLoader(deps) {
     const startRuneLite = async (spec, name = null) => {
         const handed = handOverProxy();
         if (!handed.ok) return { ok: false, error: handed.error };
+        const forget = startWatch.begin();
         const result = await launch({
             spawn,
             spec,
@@ -637,6 +661,7 @@ module.exports = function setupRuneliteLoader(deps) {
             const message = name ? MESSAGES.startingAs(name) : MESSAGES.starting;
             return { ok: true, message: handed.proxy ? MESSAGES.through(message, handed.proxy) : message };
         }
+        forget();
         if (handed.proxy) {
             try {
                 writeLaunchProxy({ fs, microbotDir, address: '' });
@@ -646,6 +671,25 @@ module.exports = function setupRuneliteLoader(deps) {
         log.warn(`Could not start RuneLite (${spec.source}): error code ${code}.`);
         return { ok: false, error: MESSAGES.launchFailed };
     };
+
+    const showStartProblem = ({ title, text, silent }) => {
+        try {
+            const win = getWindow();
+            if (win && !win.isDestroyed()) win.webContents.send('runelite-loader:start-problem', { text });
+        } catch (error) {
+            log.warn(`Could not show that Microbot did not load: ${error?.message || error}`);
+        }
+        if (!silent) deps.notify?.(title, text.replace(`${title}. `, ''), focusWindow);
+    };
+
+    const startWatch = (deps.startWatch || setupStartWatch)({
+        fs,
+        log,
+        statusFile: path.join(loaderHome || path.join(microbotDir, 'loader'), 'status.json'),
+        clientLog: path.join(home, '.runelite', 'logs', 'client.log'),
+        readStatus: () => currentStatus(null),
+        onProblem: showStartProblem
+    });
 
     let opening = null;
 
@@ -725,6 +769,7 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const installedAgentJar = async () => {
         const status = await currentStatus(null);
+        if (!status && statusJar(null)) throw new Error('the Microbot agent did not say whether it is installed');
         return status?.enabled === false ? null : lineJar(status);
     };
 
@@ -738,6 +783,7 @@ module.exports = function setupRuneliteLoader(deps) {
         findAndOpen,
         javaForTools,
         installedAgentJar,
+        watchStart: () => startWatch.begin(),
         startInTurn: (start) => startWithCharacter(start),
         readSetting: (key) => readSettings()?.[key],
         writeSetting

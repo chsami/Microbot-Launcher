@@ -294,7 +294,7 @@ describe('runelite-loader', () => {
             expect(logged()).not.toContain(TOKEN);
             expect(JSON.stringify(webContents.send.mock.calls)).not.toContain(TOKEN);
             expect(JSON.stringify(result)).not.toContain(TOKEN);
-            expect(webContents.send).toHaveBeenCalledWith('runelite-loader:progress', { text: 'Adding Microbot to RuneLite...' });
+            expect(webContents.send).toHaveBeenCalledWith('runelite-loader:progress', { text: 'Adding Microbot++ to RuneLite...' });
             const download = auth.request.mock.calls.find(([config]) => config.path === '/api/loader/agent')[0];
             expect(download).toMatchObject({ method: 'get', responseType: 'arraybuffer' });
             expect(download.timeout).toBeGreaterThan(0);
@@ -739,7 +739,7 @@ describe('runelite-loader', () => {
             served = Object.assign(new Error(`maxContentLength size of ${JAR.length + 1} exceeded`), { code: 'ERR_BAD_RESPONSE' });
             const { loader } = setup();
 
-            expect((await loader.install()).error).toBe('The Microbot download was damaged. Try again in a minute.');
+            expect((await loader.install()).error).toBe('The Microbot++ download was damaged. Try again in a minute.');
         });
 
         test('unreadable launcher settings are never overwritten by the view choice', async () => {
@@ -790,7 +790,7 @@ describe('runelite-loader', () => {
                 env: { PATH: '/usr/bin', HOME: dir, DISPLAY: ':0', MICROBOT_CLIENT_TOKEN: TOKEN, JX_SESSION_ID: 'jagex-secret', HTTPS_PROXY: 'http://u:p@proxy:1' }
             });
 
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
 
             const [command, args, options] = launchSpawn.mock.calls[0];
             expect(command).toBe('/snap/bin/runelite');
@@ -799,6 +799,33 @@ describe('runelite-loader', () => {
             expect(options.env).toEqual({ PATH: '/usr/bin', HOME: dir, DISPLAY: ':0' });
             expect(JSON.stringify(launchSpawn.mock.calls)).not.toContain(TOKEN);
             expect(alerts.tokenForLoader).not.toHaveBeenCalled();
+        });
+
+        test.each(['openRuneLite', 'startInTurn'])('%s first links RuneLite to the account that is signed in now', async (start) => {
+            const { launchSpawn } = launchable();
+            const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+            const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+            await loader.install();
+            const tokenFile = path.join(dir, 'loader', 'client-token');
+            fs.writeFileSync(tokenFile, `${TOKEN}\n`);
+            const next = `mbc_${'N'.repeat(43)}`;
+            alerts.tokenForLoader.mockClear();
+            alerts.tokenForLoader.mockResolvedValue(next);
+
+            const seen = [];
+            const begin = () => (start === 'openRuneLite' ? loader.openRuneLite() : loader.startInTurn(async () => ({ ok: true })));
+            await begin();
+            expect(alerts.tokenForLoader).not.toHaveBeenCalled();
+            launchSpawn.mockImplementationOnce((command, args, options) => {
+                seen.push(fs.readFileSync(tokenFile, 'utf8').trim());
+                return launchSpawn(command, args, options);
+            });
+            email = 'other@example.com';
+            await begin();
+
+            expect(fs.readFileSync(tokenFile, 'utf8').trim()).toBe(next);
+            if (start === 'openRuneLite') expect(seen).toEqual([next]);
+            expect(logged()).not.toContain(next);
         });
 
         test('a proxy chosen on the card is handed to RuneLite once, with its login, and never on the command line', async () => {
@@ -816,13 +843,13 @@ describe('runelite-loader', () => {
             expect(list.proxies).toEqual([{ id: expect.any(String), label: 'Home (203.0.113.7:1080)' }]);
             expect((await ipcMain.invoke('runelite-loader:set-proxy', list.proxies[0].id)).proxy).toBe(list.proxies[0].id);
 
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
             const file = path.join(dir, 'loader', 'launch-proxy.json');
             expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ host: '203.0.113.7', port: 1080, username: 'ana', password: 's3cret' });
             expect(JSON.stringify(launchSpawn.mock.calls)).not.toContain('s3cret');
 
             expect((await ipcMain.invoke('runelite-loader:set-proxy', '')).proxy).toBe('');
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
             expect(fs.existsSync(file)).toBe(false);
         });
 
@@ -837,7 +864,7 @@ describe('runelite-loader', () => {
             const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
 
             expect((await loader.state()).proxies).toBeUndefined();
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
             expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(false);
         });
 
@@ -878,7 +905,7 @@ describe('runelite-loader', () => {
             const dialog = { showOpenDialog: jest.fn(async () => ({ canceled: false, filePaths: [chosen] })) };
             const { ipcMain } = setup({ spawn: launchSpawn, dialog, finder: undefined, platform: 'linux' });
 
-            expect(await ipcMain.invoke('runelite-loader:find')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.', opener: 'open', starts: ['~', 'RuneLite.AppImage'].join(path.sep) });
+            expect(await ipcMain.invoke('runelite-loader:find')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.', opener: 'open', starts: ['~', 'RuneLite.AppImage'].join(path.sep) });
 
             expect(JSON.parse(fs.readFileSync(settingsFile, 'utf8'))).toEqual({ launcherMode: 'runelite', runelitePath: chosen });
             expect(launchSpawn.mock.calls[0][0]).toBe(chosen);
@@ -961,7 +988,7 @@ describe('runelite-loader', () => {
             expect(await setup().loader.state()).toMatchObject({ state: 'update', reason: 'new-version' });
         });
 
-        test('Turn Microbot on runs the same install', async () => {
+        test('Turn Microbot++ on runs the same install', async () => {
             installed({ enabled: false });
             const { loader } = setup();
             expect((await loader.state()).state).toBe('switched-off');
@@ -1024,5 +1051,26 @@ describe('runelite-loader', () => {
             expect(log.warn).toHaveBeenCalledWith(expect.stringMatching(/^RuneLite \(appimage\) closed \d+\.\d s after starting, exit code 127\.$/));
             expect(logged()).not.toContain('Downloads');
         });
+    });
+
+    test('a RuneLite that opened without Microbot is shown in the launcher and as a notification', () => {
+        const notify = jest.fn();
+        let report;
+        const { webContents } = setup({
+            notify,
+            startWatch: ({ onProblem }) => {
+                report = onProblem;
+                return { begin: () => () => {} };
+            }
+        });
+
+        report({ title: 'RuneLite opened without Microbot', text: 'RuneLite opened without Microbot. Close RuneLite.', silent: false });
+        report({ title: 'RuneLite opened without Microbot', text: 'Microbot could not start inside RuneLite.', silent: true });
+
+        expect(webContents.send.mock.calls).toEqual([
+            ['runelite-loader:start-problem', { text: 'RuneLite opened without Microbot. Close RuneLite.' }],
+            ['runelite-loader:start-problem', { text: 'Microbot could not start inside RuneLite.' }]
+        ]);
+        expect(notify.mock.calls).toEqual([['RuneLite opened without Microbot', 'Close RuneLite.', expect.any(Function)]]);
     });
 });

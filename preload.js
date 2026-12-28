@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('electron', {
         list: () => ipcRenderer.invoke('plan-proxies:list'),
         merge: (payload) => ipcRenderer.invoke('plan-proxies:merge', payload)
     },
+    syncOrderedAccounts: () => ipcRenderer.invoke('ordered-accounts:sync'),
+    updateRentedProxies: (addresses) => ipcRenderer.invoke('rented-proxies:update', addresses),
     fetchLauncherVersion: () => ipcRenderer.invoke('fetch-launcher-version'), //jagex launcher
     fetchClientVersion: () => ipcRenderer.invoke('fetch-client-version'),
     openLauncher: () => ipcRenderer.invoke('open-launcher'),
@@ -139,6 +141,7 @@ contextBridge.exposeInMainWorld('electron', {
         login: (accountId) => ipcRenderer.invoke('runelite-loader:login', accountId),
         removeCharacters: () => ipcRenderer.invoke('runelite-loader:remove-characters'),
         onLaunchStatus: (func) => ipcRenderer.on('runelite-loader:launch-status', (event, data) => func(data)),
+        onStartProblem: (func) => ipcRenderer.on('runelite-loader:start-problem', (event, data) => func(data)),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
     },
     sessionRecorder: {

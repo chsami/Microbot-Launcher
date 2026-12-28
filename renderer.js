@@ -608,7 +608,7 @@ async function refreshAuthStatus() {
     updateSessionEmail(status?.authenticated ? status?.user?.email || '' : '');
     await ensureLauncherInitialized();
     updateEmbeddedPage();
-    await syncPlanProxies();
+    await syncFromMicrobot();
 }
 
 async function ensureLauncherInitialized() {
@@ -1950,7 +1950,7 @@ function startUpdateChecks() {
         const properties = await window.electron.readProperties();
         await checkForClientUpdate(properties);
         await refreshNightlyInfo(true);
-        await syncPlanProxies();
+        await syncFromMicrobot();
     }, 5 * 60 * 1000); // 5 minutes
 }
 
@@ -2375,7 +2375,7 @@ async function applyAccountProxy(account) {
     if (proxyIp === '') return;
     await withProperties(async (properties) => {
         const proxies = readSavedProxies(properties);
-        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? proxyIp;
+        const address = proxies.some((proxy) => proxy.address === proxyIp) ? proxyIp : rotatedPlanAddress(proxies, proxyIp) ?? currentRentalAddress(proxies, proxyIp) ?? proxyIp;
         if (properties['proxyip'] === address) return;
         if (!proxies.some((proxy) => proxy.address === address)) {
             proxies.push({ name: '', address });
@@ -3086,6 +3086,20 @@ function parseProxyEndpoint(address) {
     return endpoint && { ...endpoint, hasLogin: parts.length >= 4 };
 }
 
+// Same rule as libs/rented-proxies.js.
+function rentalKey(address) {
+    const value = typeof address === 'string' ? address.trim() : '';
+    const line = value.match(/^([a-z0-9.-]+:\d+):(mb-[0-9a-f]{20}):.+$/i);
+    if (line) return `${line[1]}|${line[2]}`.toLowerCase();
+    const uri = value.match(/^(?:socks5?:\/\/)?(mb-[0-9a-f]{20}):.*@([a-z0-9.-]+:\d+)\/?$/i);
+    return uri ? `${uri[2]}|${uri[1]}`.toLowerCase() : null;
+}
+
+function currentRentalAddress(proxies, address) {
+    const key = rentalKey(address);
+    return (key && proxies.find((proxy) => rentalKey(proxy.address) === key)?.address) || null;
+}
+
 function parseProxyLine(line) {
     const value = line.trim();
     if (parseProxyEndpoint(value)) return { name: '', address: value };
@@ -3130,6 +3144,26 @@ function rotatedPlanAddress(proxies, address) {
     return match ? match.address : null;
 }
 
+async function syncFromMicrobot() {
+    await syncPlanProxies();
+    void syncOrderedAccounts();
+}
+
+async function syncOrderedAccounts() {
+    if (!window.electron?.syncOrderedAccounts) return;
+    try {
+        const { expired } = await window.electron.syncOrderedAccounts();
+        if (expired > 0) {
+            showErrorToast(
+                `${expired === 1 ? 'An account' : `${expired} accounts`} you ordered couldn't be added, because the saved sign-in ended. Log in here with the login on the Game accounts page of the dashboard.`,
+                { logs: false }
+            );
+        }
+    } catch (error) {
+        console.warn('Could not add ordered accounts', error);
+    }
+}
+
 async function syncPlanProxies() {
     if (!window.electron?.planProxies) return;
     try {
@@ -3146,6 +3180,8 @@ async function syncPlanProxies() {
             renderProxySelect(result.proxies, properties['proxyip']);
             renderProxyList(result.proxies, properties['proxyip']);
         });
+        const rented = plan.map((proxy) => proxy.address).filter(rentalKey);
+        if (rented.length > 0) await window.electron.updateRentedProxies?.(rented);
     } catch (error) {
         console.warn('Could not sync plan proxy IPs', error);
     }
@@ -3217,7 +3253,7 @@ function renderProxyList(proxies, selected) {
         location.className = endpoint ? 'proxy-row-location' : 'proxy-row-location invalid';
         const loginNote = endpoint?.hasLogin ? ' · with login' : '';
         location.textContent = proxy.planId
-            ? `${proxyLocation(proxy)} · from your Microbot plan`
+            ? `${proxyLocation(proxy)} · from Microbot`
             : `${proxyLocation(proxy)}${loginNote}`;
         details.append(nameInput, location);
 
@@ -3263,7 +3299,7 @@ function renderProxyList(proxies, selected) {
 
         if (proxy.planId) {
             removeButton.disabled = true;
-            removeButton.title = 'Included in your Microbot plan. It goes away when it is no longer assigned to you.';
+            removeButton.title = 'From your Microbot account. It goes away when you no longer have it.';
         }
         row.append(details, useButton, removeButton);
         list.appendChild(row);
@@ -3275,12 +3311,25 @@ async function addProxiesFromText(text) {
     const invalid = [];
     let added = 0;
     let duplicates = 0;
+    let updated = 0;
+    const rented = [];
     await saveProxies(({ proxies, selected }) => {
         const wasEmpty = proxies.length === 0;
+        let current = selected;
         for (const line of lines) {
             const proxy = parseProxyLine(line);
+            const key = proxy && rentalKey(proxy.address);
+            if (key) rented.push(proxy.address);
+            const old = key ? proxies.filter((entry) => entry.address !== proxy.address && rentalKey(entry.address) === key) : [];
             if (!proxy) {
                 invalid.push(line);
+            } else if (old.length > 0) {
+                const name = proxy.name || old.find((entry) => entry.name)?.name || '';
+                const index = proxies.indexOf(old[0]);
+                if (rentalKey(current) === key) current = proxy.address;
+                proxies[index] = { name, address: proxy.address };
+                proxies = proxies.filter((entry, position) => position === index || rentalKey(entry.address) !== key);
+                updated++;
             } else if (proxies.some((entry) => entry.address === proxy.address)) {
                 duplicates++;
             } else {
@@ -3288,15 +3337,27 @@ async function addProxiesFromText(text) {
                 added++;
             }
         }
-        const nextSelected = wasEmpty && selected === '' && proxies.length > 0 ? proxies[0].address : selected;
+        const nextSelected = wasEmpty && current === '' && proxies.length > 0 ? proxies[0].address : current;
         return { proxies, selected: nextSelected };
     });
-    return { added, duplicates, invalid };
+    let charactersFailed = false;
+    if (rented.length > 0 && window.electron.updateRentedProxies) {
+        try {
+            charactersFailed = (await window.electron.updateRentedProxies(rented))?.ok === false;
+        } catch (error) {
+            charactersFailed = true;
+        }
+    }
+    return { added, updated, duplicates, invalid, charactersFailed };
 }
 
-function describeAddResult({ added, duplicates, invalid }) {
+function describeAddResult({ added, updated, duplicates, invalid, charactersFailed }) {
     const parts = [];
     if (added > 0) parts.push(`Added ${added} ${added === 1 ? 'proxy' : 'proxies'}.`);
+    if (updated > 0) {
+        parts.push(`Updated the password of ${updated} ${updated === 1 ? 'proxy' : 'proxies'}. Restart clients that use ${updated === 1 ? 'it' : 'them'}.`);
+    }
+    if (charactersFailed) parts.push("Some saved characters couldn't be updated. Paste the proxy again to retry.");
     if (duplicates > 0) parts.push(`${duplicates} already saved.`);
     if (invalid.length > 0) {
         parts.push(
@@ -3324,7 +3385,7 @@ function setupProxyManager() {
     };
 
     openButton.addEventListener('click', async () => {
-        await syncPlanProxies();
+        await syncFromMicrobot();
         await withProperties((properties) =>
             renderProxyList(readSavedProxies(properties), document.getElementById('proxy-ip')?.value || '')
         );
@@ -3357,7 +3418,7 @@ function setupProxyManager() {
         input.value = result.invalid.join('\n');
         if (message) {
             message.textContent = describeAddResult(result);
-            message.classList.toggle('success', result.invalid.length === 0);
+            message.classList.toggle('success', result.invalid.length === 0 && !result.charactersFailed);
         }
         input.focus();
     });

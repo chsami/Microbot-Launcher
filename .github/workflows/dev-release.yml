@@ -14,6 +14,10 @@ permissions:
     contents: write
 
 jobs:
+    tests:
+        if: github.ref == 'refs/heads/development'
+        uses: ./.github/workflows/tests.yml
+
     build_windows:
         if: github.ref == 'refs/heads/development'
         uses: ./.github/workflows/build-windows.yml
@@ -33,14 +37,14 @@ jobs:
             channel: dev
 
     release:
-        needs: [build_windows, build_linux, build_mac]
+        needs: [tests, build_windows, build_linux, build_mac]
         uses: ./.github/workflows/create-release.yml
         with:
             channel: dev
         secrets: inherit
 
     upload:
-        needs: release
+        needs: [tests, build_windows, build_linux, build_mac]
         uses: ./.github/workflows/upload-hetzner.yml
         with:
             channel: dev

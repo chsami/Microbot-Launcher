@@ -27,9 +27,12 @@ jobs:
 
             - name: Install dependencies
               run: npm ci
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
+            # Not in tests.yml: macOS runners often queue for minutes, so this uses only one.
             - name: Run tests
-              run: npm test
+              run: npm test -- --coverage=false
 
             - name: Prepare dev build
               if: inputs.channel == 'dev'
@@ -37,8 +40,8 @@ jobs:
               env:
                   DEV_BUILD_NUMBER: ${{ github.run_number }}
 
-            - name: Build macOS app (dmg & zip)
-              run: npm run mac
+            - name: Build macOS app (dmg)
+              run: npx electron-builder --mac dmg
 
             - name: Get version from package.json
               id: version
@@ -63,4 +66,5 @@ jobs:
               with:
                   name: microbot-launcher-mac-latest
                   retention-days: 7
+                  compression-level: 0
                   path: ${{ steps.find_dmg.outputs.dmg_path }}
