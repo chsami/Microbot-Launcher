@@ -1,0 +1,24 @@
+name: Tests
+
+# Runs beside the installers on development and main. These runs also save the
+# node_modules cache that pull requests restore: a cache saved by a pull request
+# is only visible to that same pull request.
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        name: Test (${{ matrix.os }})
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@v4
+            - uses: ./.github/actions/test-modules
+            # Coverage is the same on every system, so only Linux reports it.
+            - run: npm test -- --coverage=${{ runner.os == 'Linux' }}

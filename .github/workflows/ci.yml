@@ -38,6 +38,11 @@ jobs:
                       echo "released=false" >> $GITHUB_OUTPUT
                   fi
 
+    tests:
+        needs: check_version
+        if: needs.check_version.outputs.released == 'false'
+        uses: ./.github/workflows/tests.yml
+
     build_windows:
         needs: check_version
         if: needs.check_version.outputs.released == 'false'
@@ -54,7 +59,7 @@ jobs:
         uses: ./.github/workflows/build-mac.yml
 
     release:
-        needs: [build_windows, build_linux, build_mac]
+        needs: [tests, build_windows, build_linux, build_mac]
         uses: ./.github/workflows/create-release.yml
         secrets: inherit # Pass secrets to the reusable workflow
 

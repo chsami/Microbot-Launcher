@@ -46,32 +46,39 @@ jobs:
                   # Create directories on server if they don't exist
                   ssh root@138.201.81.246 "mkdir -p $RELEASE_DIR"
 
-                  # Upload Windows files with error handling
-                  if ls ./artifacts/microbot-launcher-exe-latest/*.exe 1> /dev/null 2>&1; then
-                    scp -r ./artifacts/microbot-launcher-exe-latest/* root@138.201.81.246:$RELEASE_DIR
-                    echo "✅ Windows files uploaded successfully"
-                  else
-                    echo "⚠️  Warning: Windows installer not found"
+                  WIN=./artifacts/microbot-launcher-exe-latest
+                  LINUX=./artifacts/microbot-launcher-linux-latest
+                  MAC=./artifacts/microbot-launcher-mac-latest
+                  shopt -s nullglob
+
+                  # The installers go up side by side, one connection each.
+                  pids=()
+                  send() {
+                      local label=$1; shift
+                      if [ $# -eq 0 ]; then
+                          echo "::warning::$label not found"
+                          return
+                      fi
+                      scp "$@" "root@138.201.81.246:$RELEASE_DIR" &
+                      pids+=($!)
+                  }
+                  send "Windows installer" "$WIN"/*.exe "$WIN"/*.blockmap
+                  send "Linux AppImage" "$LINUX"/*.AppImage
+                  send "macOS DMG" "$MAC"/*.dmg
+
+                  failed=0
+                  for pid in "${pids[@]}"; do
+                      wait "$pid" || failed=1
+                  done
+                  if [ "$failed" -ne 0 ]; then
+                      echo "::error::An installer failed to upload; the update feed was left unchanged"
+                      exit 1
                   fi
 
-                  # Upload Linux AppImage with error handling
-                  if ls ./artifacts/microbot-launcher-linux-latest/*.AppImage 1> /dev/null 2>&1; then
-                    scp -r ./artifacts/microbot-launcher-linux-latest/*.AppImage root@138.201.81.246:$RELEASE_DIR
-                    scp ./artifacts/microbot-launcher-linux-latest/latest-linux.yml root@138.201.81.246:$RELEASE_DIR
-                    echo "✅ Linux AppImage uploaded successfully"
-                  else
-                    echo "⚠️  Warning: Linux AppImage not found"
-                  fi
-
-                  # Upload macOS DMG with error handling
-                  if ls ./artifacts/microbot-launcher-mac-latest/*.dmg 1> /dev/null 2>&1; then
-                    scp -r ./artifacts/microbot-launcher-mac-latest/*.dmg root@138.201.81.246:$RELEASE_DIR
-                    echo "✅ macOS DMG uploaded successfully"
-                  else
-                    echo "⚠️  Warning: macOS DMG not found"
-                  fi
-
-                  echo "🎉 All uploads to Hetzner completed!"
+                  # The feed goes last, so it never names an installer that is not there yet.
+                  feed=("$WIN"/*.yml "$LINUX"/latest-linux.yml)
+                  scp "${feed[@]}" "root@138.201.81.246:$RELEASE_DIR"
+                  echo "All uploads to Hetzner completed"
 
             - name: Remove old dev builds from Hetzner
               if: inputs.channel == 'dev'

@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('electron', {
         list: () => ipcRenderer.invoke('plan-proxies:list'),
         merge: (payload) => ipcRenderer.invoke('plan-proxies:merge', payload)
     },
+    syncOrderedAccounts: () => ipcRenderer.invoke('ordered-accounts:sync'),
     updateRentedProxies: (addresses) => ipcRenderer.invoke('rented-proxies:update', addresses),
     fetchLauncherVersion: () => ipcRenderer.invoke('fetch-launcher-version'), //jagex launcher
     fetchClientVersion: () => ipcRenderer.invoke('fetch-client-version'),

@@ -4,6 +4,7 @@ const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
 const setupRuneliteCharacters = require('./runelite-characters.js');
 const setupAccountMemory = require('./account-memory.js');
 const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
+const setupLoaderAccount = require('./loader-account.js');
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -51,6 +52,7 @@ const MESSAGES = {
     proxyInvalid: "That proxy can't be used. Only SOCKS5 proxies work in RuneLite; pick another one or No proxy.",
     proxyNotSaved: "The proxy couldn't be handed to RuneLite, so RuneLite was not started. Check that the .microbot folder in your home folder is writable, then try again.",
     checking: (name) => `Checking ${name}'s Jagex login...`,
+    linking: 'Linking RuneLite to your Microbot account...',
     waiting: 'Waiting for the previous client to finish starting...',
     notFound: "RuneLite wasn't found on this PC. Press Find RuneLite… to choose it.",
     launchFailed: 'RuneLite could not be started. Try opening it the usual way.',
@@ -180,6 +182,10 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const startWithCharacter = (start) =>
         inTurn(async () => {
+            if (loaderAccount.needsRefresh()) {
+                sendLaunchStatus(MESSAGES.linking);
+                await loaderAccount.refreshBeforeStart();
+            }
             const login = await characters.prepare();
             if (!login.ok) return { result: login, hold: false };
             const started = await start(login);
@@ -514,6 +520,7 @@ module.exports = function setupRuneliteLoader(deps) {
     const state = async () => {
         const access = await checkAccess();
         if (operation || !(access.available || access.reason === 'unreachable')) return viewFor(access, null);
+        if (access.available) loaderAccount.refresh();
         return viewFor(access, await currentStatus(access.available ? access.agent : null));
     };
 
@@ -535,6 +542,19 @@ module.exports = function setupRuneliteLoader(deps) {
         }
     };
 
+    const loaderAccount = setupLoaderAccount({
+        log,
+        fs,
+        auth,
+        loaderHome,
+        readSettings,
+        writeSetting,
+        checkAccess,
+        obtainToken,
+        currentOperation: () => operation?.promise,
+        startBudgetMs: deps.accountRefreshMs
+    });
+
     const installNow = async () => {
         sendProgress('Checking your Microbot account...');
         const access = await checkAccess();
@@ -546,6 +566,7 @@ module.exports = function setupRuneliteLoader(deps) {
         sendProgress('Checking Java...');
         const java = await findJava({ install: true });
         sendProgress('Linking your Microbot account...');
+        const email = loaderAccount.email();
         const token = await obtainToken();
         sendProgress('Adding Microbot++ to RuneLite...');
         ensureUnchanged(jar, access.agent);
@@ -559,6 +580,7 @@ module.exports = function setupRuneliteLoader(deps) {
             throw failure(result.timedOut ? MESSAGES.timeout : sentence(result.stderr) || MESSAGES.install);
         }
         log.info(`Added Microbot ${access.agent.version} to RuneLite.`);
+        loaderAccount.remember(email);
         cleanDownloads(jar);
         const message = sentence(result.stdout) || MESSAGES.added;
         const status = await readStatus(java, jar);
@@ -603,7 +625,7 @@ module.exports = function setupRuneliteLoader(deps) {
         }
         const promise = (async () => {
             try {
-                const { access, status, message } = await work();
+                const { access, status, message } = await (loaderAccount.settled() ? loaderAccount.settled().then(work) : work());
                 operation = null;
                 return { ...viewFor(access, status), message };
             } catch (error) {
