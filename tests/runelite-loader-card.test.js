@@ -185,6 +185,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
             open: jest.fn(async () => openResult),
             find: jest.fn(async () => findResult),
             setMode: jest.fn(async (mode) => ({ mode })),
+            onStartProblem: jest.fn(),
             onProgress: jest.fn()
         };
         const context = vm.createContext({
@@ -314,6 +315,21 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.elements['runelite-view'].hidden).toBe(false);
         expect(card.sidebar.classList.contains('mode-runelite')).toBe(true);
         expect(card.elements['runelite-loader-hint'].textContent).toBe(TEXT.added);
+    });
+
+    test('RuneLite that opened without Microbot is said on the card until the next try', async () => {
+        const added = { visible: true, state: 'added', mode: 'runelite', opener: 'open' };
+        const card = loadCard([added, added]);
+        card.runeliteLoader.open.mockResolvedValue({ ok: true, message: 'RuneLite is starting.' });
+        await flush();
+
+        card.runeliteLoader.onStartProblem.mock.calls[0][0]({ text: 'RuneLite opened without Microbot.' });
+        await flush();
+        expect(card.elements['runelite-loader-error'].textContent).toBe('RuneLite opened without Microbot.');
+
+        card.elements['runelite-loader-action'].click();
+        await flush();
+        expect(card.elements['runelite-loader-error'].textContent).toBe('');
     });
 
     test('choosing a side saves it and switches the screen', async () => {

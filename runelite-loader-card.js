@@ -177,6 +177,7 @@
     let choosing = null;
     let characterMessage = '';
     let websiteShown = false;
+    let startProblem = '';
 
     const currentView = () => characterView(characterData, { expired, proxies: latest.proxies === true });
 
@@ -329,7 +330,7 @@
         const remove = $('runelite-loader-remove');
         remove.hidden = !shown.remove;
         remove.disabled = busy;
-        $('runelite-loader-error').textContent = shown.error;
+        $('runelite-loader-error').textContent = shown.error || (latest.state === 'working' ? '' : startProblem);
         const note = $('runelite-loader-note');
         if (note) note.textContent = shown.note;
         renderCharacters();
@@ -497,6 +498,7 @@
     const act = async (action) => {
         if (busy || !api()) return;
         const before = latest;
+        startProblem = '';
         busy = true;
         requests += 1;
         render({ visible: true, state: 'working', progress: TEXT.working, mode });
@@ -514,6 +516,7 @@
 
     const launchRuneLite = async (action) => {
         if (busy || !api()?.[action]) return;
+        startProblem = '';
         busy = true;
         if (choosing) await choosing;
         render({ ...latest, error: '' });
@@ -565,6 +568,12 @@
         recorderApi()?.onStatus?.((view) => renderRecorder(view));
         api()?.onLaunchStatus?.((data) => {
             if (busy && data?.text) render({ ...latest, flash: data.text });
+        });
+        api()?.onStartProblem?.((data) => {
+            if (!data?.text) return;
+            startProblem = data.text;
+            render({ ...latest, flash: '' });
+            refresh();
         });
         api()?.onProgress?.((data) => {
             if (busy && data?.text) render({ visible: true, state: 'working', progress: data.text, mode });
