@@ -1,4 +1,4 @@
-const { TEXT, typeView, nextOption } = require('../account-type-card.js');
+const { TEXT, typeView, nextOption, textAfter } = require('../account-type-card.js');
 const types = require('../libs/account-types');
 
 const plan = (extra) => ({ modes: types.MODES, builds: types.BUILDS, mode: '', build: '', ownMode: '', ownBuild: '', levels: null, accountId: '1', ...extra });
@@ -33,5 +33,10 @@ describe('account type on the Microbot++ tab', () => {
         expect(nextOption(names, 0, 'm', 'm')).toBe(2);
         expect(nextOption(names, 2, 'o', 'mo')).toBe(3);
         expect(nextOption(names, 2, 'x', 'x')).toBe(2);
+    });
+
+    test('text typed while the memory file loads or saves is kept', () => {
+        expect(textAfter('old', 'old', 'new')).toBe('new');
+        expect(textAfter('old and more', 'old', 'new')).toBe('old and more');
     });
 });

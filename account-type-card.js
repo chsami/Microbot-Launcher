@@ -65,8 +65,11 @@
         return match === undefined ? current : match;
     };
 
+    /** What the text box holds after an answer from the launcher: what the member typed while waiting is kept. */
+    const textAfter = (typed, before, answer) => (typed === before ? answer : typed);
+
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, typeView, nextOption };
+        module.exports = { TEXT, typeView, nextOption, textAfter };
         return;
     }
 
@@ -291,14 +294,16 @@
         message.classList.toggle('bad', bad);
     };
 
-    const showMemory = (result) => {
+    const showMemory = (result, before) => {
         if (result.text === undefined) {
             say(result.error || TEXT.failed, true);
             $('account-memory-reload').hidden = !result.changed;
             return;
         }
         memory = { ...memory, text: result.text, version: result.version };
-        $('account-memory-text').value = result.text;
+        const box = $('account-memory-text');
+        const kept = textAfter(box.value, before, result.text);
+        if (box.value !== kept) box.value = kept;
         $('account-memory-path').textContent = result.file;
         $('account-memory-path').title = result.file;
         $('account-memory-reload').hidden = true;
@@ -308,13 +313,14 @@
 
     const loadMemory = async () => {
         const { accountId } = memory;
+        const before = $('account-memory-text').value;
         let result;
         try {
             result = await api().memory(accountId);
         } catch (error) {
             result = { error: TEXT.failed };
         }
-        if (memory?.accountId === accountId) showMemory(result);
+        if (memory?.accountId === accountId) showMemory(result, before);
     };
 
     const openMemory = async () => {
@@ -350,16 +356,17 @@
         if (!memory || memory.version === null) return;
         const { accountId, version } = memory;
         const save = $('account-memory-save');
+        const before = $('account-memory-text').value;
         save.disabled = true;
         let result;
         try {
-            result = await api().saveMemory(accountId, $('account-memory-text').value, version);
+            result = await api().saveMemory(accountId, before, version);
         } catch (error) {
             result = { error: TEXT.failed };
         }
         save.disabled = false;
         if (memory?.accountId !== accountId) return;
-        showMemory(result);
+        showMemory(result, before);
         if (result.saved) refresh();
     };
 
