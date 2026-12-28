@@ -28,6 +28,7 @@
         missing: 'Character no longer in the launcher',
         missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
         addedMany: (count) => `Added ${count} characters. Pick one under Log in as.`,
+        addedAs: (type, count) => `The new ${count === 1 ? 'account is' : 'accounts are'} set to ${type}.`,
         confirmRemoveAll: (count) => `Remove ${count === 1 ? 'your Jagex character' : `all ${count} Jagex characters`} from this launcher?`,
         confirmRemoveAllDetail:
             "Their saved logins are deleted from this computer, so RuneLite won't log in as them. Your game accounts are not affected, and you can add them again with Add Jagex account.",
@@ -148,6 +149,8 @@
             options,
             value: automatic || (chosen ? chosen.accountId : missing || ''),
             name: chosen ? chosen.displayName : null,
+            accountId: chosen ? chosen.accountId : null,
+            missing: Boolean(missing),
             warning,
             relogin,
             loginFor: relogin ? chosen.accountId : null,
@@ -221,6 +224,12 @@
         if (warning) warning.textContent = view.warning && view.warning === latest.error ? '' : view.warning;
         const message = $('runelite-loader-character-message');
         if (message) message.textContent = characterMessage;
+        window.microbotAccountType?.show({
+            shown: Boolean(box && !box.hidden && characterData && !view.missing),
+            accountId: view.accountId,
+            name: view.name,
+            disabled: busy || adding
+        });
         renderProxy();
     };
 
@@ -424,6 +433,7 @@
         if (result && Array.isArray(result.characters)) characterData = result;
         if (target && result?.renewed) expired = expired.filter((id) => id !== target);
         if (!target && result?.added > 1) characterMessage = TEXT.addedMany(result.added);
+        if (!target && result?.accountType) characterMessage = [characterMessage, TEXT.addedAs(result.accountType, result.added)].filter(Boolean).join(' ');
         if (!target && result?.added === 0 && !result.error && !result.cancelled) characterMessage = TEXT.noneAdded;
         if (result?.error) render({ ...latest, error: result.error });
         else render(latest);
@@ -584,5 +594,6 @@
 
     window.refreshRuneliteLoader = refresh;
     window.refreshRuneliteCharacters = refreshCharacters;
+    window.showMicrobotStage = () => showWebsite(false);
     init();
 })();

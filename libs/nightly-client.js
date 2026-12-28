@@ -1,6 +1,7 @@
 const path = require('path');
 const { pipeline } = require('stream/promises');
 const { isSafeClientVersion } = require('./client-jars.js');
+const { NIGHTLY_TAG, sha256OfFile, assertChecksum } = require('./release-files.js');
 
 const NIGHTLY_INFO_FILE = 'nightly.json';
 const NIGHTLY_PATH = '/releases/microbot/nightly/libs/';
@@ -173,7 +174,7 @@ function isCompleteJar(fs, file) {
     }
 }
 
-async function downloadToFile({ axios, fs, url, partial, timeouts, onProgress = () => {} }) {
+async function downloadToFile({ axios, fs, url, partial, timeouts, checksum = null, onProgress = () => {} }) {
     const controller = new AbortController();
     let failure = null;
     let idleTimer = null;
@@ -218,6 +219,7 @@ async function downloadToFile({ axios, fs, url, partial, timeouts, onProgress = 
         if (!isCompleteJar(fs, partial)) {
             throw nightlyError(MESSAGES.failed, new Error(`${url} is not a complete jar`));
         }
+        assertChecksum(checksum && (await sha256OfFile(fs, partial)), checksum, url);
         return response.headers || {};
     } catch (error) {
         fs.rmSync(partial, { force: true });
@@ -261,7 +263,7 @@ function installFile(fs, partial, target) {
     }
 }
 
-async function prepareNightly({ axios, fs, log, microbotDir, filestorage, progress = () => {}, timeouts = DEFAULT_TIMEOUTS }) {
+async function prepareNightly({ axios, fs, log, microbotDir, filestorage, releaseFiles, progress = () => {}, timeouts = DEFAULT_TIMEOUTS }) {
     const installed = readNightlyInfo(fs, microbotDir);
     let remote;
     try {
@@ -283,26 +285,33 @@ async function prepareNightly({ axios, fs, log, microbotDir, filestorage, progre
     let identity = { build: remote.build, etag: remote.etag, builtAt: remote.builtAt };
     try {
         if (!sameBuild) {
-            const headers = await downloadToFile({
-                axios,
-                fs,
-                url: remote.url,
-                partial: jarPart,
-                timeouts,
-                onProgress: (loaded, total) => {
-                    if (total) {
-                        const percent = Math.min(100, (loaded * 100) / total);
-                        progress(Number((10 + percent * 0.8).toFixed(2)), `Downloading the nightly build... (${percent.toFixed(0)}%)`);
-                    } else {
-                        progress(50, `Downloading the nightly build... (${(loaded / (1024 * 1024)).toFixed(1)} MB)`);
-                    }
+            const onProgress = (loaded, total) => {
+                if (total) {
+                    const percent = Math.min(100, (loaded * 100) / total);
+                    progress(Number((10 + percent * 0.8).toFixed(2)), `Downloading the nightly build... (${percent.toFixed(0)}%)`);
+                } else {
+                    progress(50, `Downloading the nightly build... (${(loaded / (1024 * 1024)).toFixed(1)} MB)`);
+                }
+            };
+            await releaseFiles.fetchReleaseFile({
+                tag: NIGHTLY_TAG,
+                name: `microbot-${remote.version}.jar`,
+                serverUrl: remote.url,
+                download: async (url, checksum) => {
+                    const headers = await downloadToFile({ axios, fs, url, partial: jarPart, timeouts, checksum, onProgress });
+                    // Later checks compare the build with the download server, so only its headers name a build.
+                    if (url === remote.url) identity = buildFromHeaders(remote.version, headers) || identity;
                 }
             });
-            identity = buildFromHeaders(remote.version, headers) || identity;
         }
         if (remote.hasAgent) {
             progress(92, 'Downloading the nightly build...');
-            await downloadToFile({ axios, fs, url: remote.agentUrl, partial: agentPart, timeouts });
+            await releaseFiles.fetchReleaseFile({
+                tag: NIGHTLY_TAG,
+                name: `hwid-agent-${remote.version}.jar`,
+                serverUrl: remote.agentUrl,
+                download: (url, checksum) => downloadToFile({ axios, fs, url, partial: agentPart, timeouts, checksum })
+            });
         }
         if (!sameBuild) installFile(fs, jarPart, path.join(microbotDir, clientJarName(identity.build)));
         if (remote.hasAgent) installFile(fs, agentPart, path.join(microbotDir, agentJarName(identity.build)));

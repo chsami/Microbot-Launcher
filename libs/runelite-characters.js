@@ -61,6 +61,7 @@ module.exports = function setupRuneliteCharacters(deps) {
     const sessionTimeoutMs = deps.sessionTimeoutMs || SESSION_TIMEOUT_MS;
     const onChecking = deps.onChecking || (() => {});
     const focusWindow = deps.focusWindow || (() => {});
+    const onAdded = deps.onAdded || (() => '');
     let loginRunning = false;
     let preparing = 0;
 
@@ -296,7 +297,8 @@ module.exports = function setupRuneliteCharacters(deps) {
         if (!target && added.length === 1) choose(String(added[0].accountId));
         const renewed = target ? Boolean(after.find((entry) => String(entry.accountId) === accountId && entry.sessionId && entry.sessionId !== target.sessionId)) : false;
         if (renewed && (readSettings() || {})[CHARACTER_KEY] === undefined) choose(accountId);
-        const result = { ...list(), added: added.length, renewed };
+        const accountType = target ? '' : onAdded(added.map((account) => String(account.accountId)));
+        const result = { ...list(), added: added.length, renewed, ...(accountType ? { accountType } : {}) };
         return target && !renewed ? { ...result, error: MESSAGES.notIncluded(String(target.displayName)) } : result;
     };
 
@@ -324,7 +326,7 @@ module.exports = function setupRuneliteCharacters(deps) {
         return { ...list(), removed: count };
     };
 
-    return { list, choose, chooseProxy, proxyAddress, prepare, login, removeAll };
+    return { list, accounts: readAccounts, choose, chooseProxy, proxyAddress, prepare, login, removeAll };
 };
 
 module.exports.CHARACTER_KEY = CHARACTER_KEY;

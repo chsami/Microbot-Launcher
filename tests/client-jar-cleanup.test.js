@@ -283,6 +283,19 @@ describe('client jar cleanup and listing with an isolated home', () => {
             expect(readDownloaded()).toEqual(['2.6.28']);
         });
 
+        test('download-client refuses a jar that does not match its release', async () => {
+            const released = require('../libs/release-files.js').sha256(Buffer.from('released'));
+            axios.get = jest.fn().mockResolvedValue({
+                data: { assets: [{ name: 'microbot-2.6.28.jar', digest: `sha256:${released}` }] }
+            });
+
+            const result = await handlers['download-client']({ sender: { send: jest.fn() } }, '2.6.28');
+
+            expect(result.error).toMatch(/does not match its release/);
+            expect(axios.mock.calls.map(([config]) => new URL(config.url).host)).toEqual(['files.microbot.cloud', 'github.com']);
+            expect(fs.readdirSync(microbotDir).filter((name) => name.startsWith('microbot-'))).toEqual([]);
+        });
+
         test('rejects unsafe versions before touching the file system', async () => {
             const sender = { send: jest.fn() };
             const unsafe = ['../../escape', 'a/b', 'a\\b', '', null, 42];

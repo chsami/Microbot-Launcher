@@ -2,6 +2,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
 const setupRuneliteCharacters = require('./runelite-characters.js');
+const setupAccountMemory = require('./account-memory.js');
 const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
 const setupLoaderAccount = require('./loader-account.js');
 const setupStartWatch = require('./start-watch.js');
@@ -145,7 +146,19 @@ module.exports = function setupRuneliteLoader(deps) {
         sessionTimeoutMs: deps.sessionTimeoutMs,
         auth: deps.jagexAuth,
         onChecking: (name) => sendLaunchStatus(MESSAGES.checking(name)),
-        focusWindow
+        focusWindow,
+        onAdded: (accountIds) => accountMemory.added(accountIds)
+    });
+
+    const accountMemory = setupAccountMemory({
+        fs,
+        log,
+        home,
+        loaderHome: agentJar ? path.dirname(agentJar) : path.join(microbotDir, 'loader'),
+        readSettings,
+        writeSetting,
+        accounts: characters.accounts,
+        showItemInFolder: deps.showItemInFolder
     });
 
     const inTurn = (work) => {
@@ -764,6 +777,11 @@ module.exports = function setupRuneliteLoader(deps) {
     ipcMain.handle('runelite-loader:set-proxy', (_event, proxyId) => characters.chooseProxy(proxyId));
     ipcMain.handle('runelite-loader:login', (_event, accountId) => characters.login(accountId));
     ipcMain.handle('runelite-loader:remove-characters', () => characters.removeAll());
+    ipcMain.handle('runelite-loader:account-type', (_event, accountId) => accountMemory.plan(accountId));
+    ipcMain.handle('runelite-loader:set-account-type', (_event, accountId, choice) => accountMemory.choose(accountId, choice));
+    ipcMain.handle('runelite-loader:memory', (_event, accountId) => accountMemory.openFile(accountId));
+    ipcMain.handle('runelite-loader:save-memory', (_event, accountId, text, version) => accountMemory.saveFile(accountId, text, version));
+    ipcMain.handle('runelite-loader:show-memory', (_event, accountId) => accountMemory.showFile(accountId));
 
     const javaForTools = () => findJava({ install: true });
 

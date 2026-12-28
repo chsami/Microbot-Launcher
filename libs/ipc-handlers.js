@@ -33,6 +33,8 @@ module.exports = async function (deps) {
         'libs',
         'nightly-client.js'
     ));
+    const { createReleaseFiles, sha256, assertChecksum } = require(path.join(projectDir, 'libs', 'release-files.js'));
+    const releaseFiles = createReleaseFiles({ axios, log });
     let nightlyInFlight = null;
 
     function invalidVersionResult(version) {
@@ -193,67 +195,73 @@ module.exports = async function (deps) {
         if (!isSafeClientVersion(version)) {
             return invalidVersionResult(version);
         }
-        const url = `${filestorage}/releases/microbot/stable/microbot-${version}.jar`;
+        const name = `microbot-${version}.jar`;
+        const filePath = path.join(microbotDir, name);
+        const partialPath = `${filePath}.part`;
         try {
             send({
                 percent: 90,
                 status: 'Downloading Microbot-' + version + ''
             });
-            if (
-                fs.existsSync(path.join(microbotDir, `microbot-${version}.jar`))
-            ) {
-                return {
-                    success: true,
-                    path: path.join(microbotDir, `microbot-${version}.jar`)
-                };
+            if (fs.existsSync(filePath)) {
+                return { success: true, path: filePath };
             }
-            const response = await axios({
-                method: 'get',
-                url: url,
-                responseType: 'arraybuffer',
-                onDownloadProgress: (progressEvent) => {
-                    if (progressEvent.total) {
-                        const progress = (
-                            (progressEvent.loaded * 100) /
-                            progressEvent.total
-                        ).toFixed(2);
-                        // Scale from 10% to 90% for download progress
-                        let currentPercent = (10 + progress * 0.8).toFixed(2);
-                        send({
-                            percent: currentPercent,
-                            status: `Downloading client ${version}... (${progress}%)`
-                        });
-                    } else {
-                        // Fallback
-                        const downloadedMB = (
-                            progressEvent.loaded /
-                            (1024 * 1024)
-                        ).toFixed(1);
-                        send({
-                            percent: 50,
-                            status: `Downloading client ${version}... (${downloadedMB}MB)`
-                        });
+            const download = async (url, checksum) => {
+                const response = await axios({
+                    method: 'get',
+                    url: url,
+                    responseType: 'arraybuffer',
+                    onDownloadProgress: (progressEvent) => {
+                        if (progressEvent.total) {
+                            const progress = (
+                                (progressEvent.loaded * 100) /
+                                progressEvent.total
+                            ).toFixed(2);
+                            // Scale from 10% to 90% for download progress
+                            let currentPercent = (10 + progress * 0.8).toFixed(2);
+                            send({
+                                percent: currentPercent,
+                                status: `Downloading client ${version}... (${progress}%)`
+                            });
+                        } else {
+                            // Fallback
+                            const downloadedMB = (
+                                progressEvent.loaded /
+                                (1024 * 1024)
+                            ).toFixed(1);
+                            send({
+                                percent: 50,
+                                status: `Downloading client ${version}... (${downloadedMB}MB)`
+                            });
+                        }
                     }
-                }
+                });
+                const body = Buffer.from(response.data);
+                assertChecksum(sha256(body), checksum, name);
+                return body;
+            };
+            const data = await releaseFiles.fetchReleaseFile({
+                tag: version,
+                name,
+                serverUrl: `${filestorage}/releases/microbot/stable/${name}`,
+                download
             });
-            const filePath = path.join(microbotDir, `microbot-${version}.jar`);
-            fs.writeFileSync(filePath, response.data);
+            fs.writeFileSync(partialPath, data);
+            fs.renameSync(partialPath, filePath);
             try {
                 markClientDownloaded(fs, microbotDir, version);
             } catch (markError) {
                 log.error(`Failed to record downloaded client ${version}: ${markError.message}`);
             }
-            await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version });
+            await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version, releaseFiles });
             send({
                 percent: 100,
                 status: 'Completed!'
             });
             return { success: true, path: filePath };
         } catch (error) {
-            log.error(
-                `Error downloading client ${version} from ${url}:`,
-                error
-            );
+            fs.rmSync(partialPath, { force: true });
+            log.error(`Error downloading client ${version}:`, error);
             return { error: error.message };
         }
     }
@@ -270,6 +278,7 @@ module.exports = async function (deps) {
                 log,
                 microbotDir,
                 filestorage,
+                releaseFiles,
                 progress
             }).finally(() => {
                 nightlyInFlight = null;
@@ -317,7 +326,7 @@ module.exports = async function (deps) {
             const filePath = path.join(microbotDir, `microbot-${version}.jar`);
             log.info(filePath);
             if (!version.startsWith('nightly-') && fs.existsSync(filePath)) {
-                ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version }).catch((error) =>
+                ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version, releaseFiles }).catch((error) =>
                     log.warn(`HWID agent ensure failed (${version}): ${error.message}`)
                 );
             }
