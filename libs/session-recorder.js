@@ -11,6 +11,9 @@ const MAX_JAR_BYTES = 512 * 1024 * 1024;
 const MAX_TEXT = 300;
 const UPDATE_EVERY_MS = 30 * 60 * 1000;
 const OPEN_GRACE_MS = 6 * 60 * 1000;
+const GAME_CONFIG_URL = 'https://oldschool.config.runescape.com/jav_config.ws';
+const GAME_TIMEOUT_MS = 4000;
+const PROTOCOL_PATH = 'net/rsprox/protocol/v';
 const VERSION_PATTERN = /^[0-9]{1,6}(\.[0-9]{1,6}){1,3}$/;
 const SHA_PATTERN = /^[a-f0-9]{64}$/;
 
@@ -23,12 +26,13 @@ const MESSAGES = {
     stopped: 'The Session Recorder stopped. Turn it off and on to start it again.',
     notRunning: 'Turn the Session Recorder on first.',
     opening: 'RuneLite is starting through the Session Recorder.',
+    paused: 'Recording is paused until the Session Recorder is updated for the new game version. RuneLite opens without it.',
     updating: 'Updating the Session Recorder...',
     updatingOpen: 'The Session Recorder is updating. Try again in a few seconds.'
 };
 
 module.exports = function setupSessionRecorder(deps) {
-    const { ipcMain, log, fs, spawn, auth, runelite, directory } = deps;
+    const { ipcMain, log, fs, spawn, axios, auth, runelite, directory } = deps;
     const getWindow = deps.getWindow || (() => null);
     const updateEveryMs = deps.updateEveryMs || UPDATE_EVERY_MS;
     const env = deps.env || process.env;
@@ -41,8 +45,12 @@ module.exports = function setupSessionRecorder(deps) {
     let version = null;
     let updating = null;
     let openedAt = 0;
+    let supportedRevision = null;
+    let gameRevision = null;
 
     const isOn = () => runelite.readSetting(SETTING_KEY) === true;
+
+    const outdated = () => supportedRevision !== null && gameRevision !== null && gameRevision > supportedRevision;
 
     const push = () => {
         try {
@@ -60,7 +68,7 @@ module.exports = function setupSessionRecorder(deps) {
             on: isOn(),
             running: Boolean(child) && status?.state === 'ready' && !updating,
             updating: Boolean(updating),
-            message: (updating && MESSAGES.updating) || error || status?.error || status?.message || (isOn() ? MESSAGES.starting : '')
+            message: (updating && MESSAGES.updating) || error || (isOn() && outdated() && MESSAGES.paused) || status?.error || status?.message || (isOn() ? MESSAGES.starting : '')
         };
     };
 
@@ -74,6 +82,23 @@ module.exports = function setupSessionRecorder(deps) {
             if (code !== 401 && code !== 403 && code !== 404) log.warn(`Could not check the Session Recorder: ${e?.message || e}`);
             return null;
         }
+    };
+
+    const checkGame = async () => {
+        if (supportedRevision === null || outdated()) return;
+        try {
+            const { data } = await axios.get(GAME_CONFIG_URL, {
+                responseType: 'text',
+                timeout: GAME_TIMEOUT_MS,
+                signal: AbortSignal.timeout(GAME_TIMEOUT_MS)
+            });
+            gameRevision = parseGameRevision(data) ?? gameRevision;
+        } catch (e) {
+            log.warn(`Could not check the game version for the Session Recorder: ${e?.message || e}`);
+        }
+        if (!outdated()) return;
+        log.warn(`The Session Recorder ${version} supports game version ${supportedRevision}, the game is on ${gameRevision}. Recording is paused.`);
+        push();
     };
 
     const jarPath = (info) => path.join(directory, `session-recorder-${info.version}.jar`);
@@ -151,6 +176,8 @@ module.exports = function setupSessionRecorder(deps) {
             const proc = spawn(java, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: cleanEnv(env, platform) });
             child = proc;
             version = info.version;
+            supportedRevision = readSupportedRevision(fs, jar);
+            checkGame();
             let buffered = '';
             proc.stdout?.on('data', (chunk) => {
                 buffered += chunk.toString();
@@ -175,6 +202,7 @@ module.exports = function setupSessionRecorder(deps) {
                 push();
                 if (restart && status?.state === 'stopped' && isOn()) start(restart);
             });
+            if (supportedRevision === null) log.warn(`Could not tell which game version the Session Recorder ${info.version} supports.`);
             log.info(`Started the Session Recorder ${info.version}${agent ? ' with Microbot' : ''}.`);
         } catch (e) {
             error = e?.memberMessage || MESSAGES.start;
@@ -213,6 +241,7 @@ module.exports = function setupSessionRecorder(deps) {
     };
 
     const timer = setInterval(() => {
+        if (child) checkGame();
         update().catch((e) => log.warn(`Could not update the Session Recorder: ${e?.message || e}`));
     }, updateEveryMs);
     timer.unref?.();
@@ -221,6 +250,7 @@ module.exports = function setupSessionRecorder(deps) {
         const info = await fetchInfo();
         if (!info) return view(false);
         if (isOn() && !child && !error) start();
+        else if (isOn() && child) checkGame();
         return view(true);
     };
 
@@ -247,6 +277,8 @@ module.exports = function setupSessionRecorder(deps) {
 
     const open = async () => {
         if (cannotOpen()) return cannotOpen();
+        await checkGame();
+        if (outdated() && !updating) return runelite.openRuneLite();
         return runelite.startInTurn ? runelite.startInTurn(async () => send()) : send();
     };
 
@@ -267,6 +299,28 @@ function parseInfo(data) {
     if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_JAR_BYTES) return null;
     if (!/^\/api\/loader\/[a-z/]+$/.test(url)) return null;
     return { version, sha256: sha, size, url };
+}
+
+function parseGameRevision(text) {
+    const match = /^param=25=(\d{1,5})\s*$/m.exec(String(text ?? ''));
+    return match ? Number(match[1]) : null;
+}
+
+function readSupportedRevision(fs, jar) {
+    try {
+        const data = fs.readFileSync(jar);
+        let latest = null;
+        let at = data.indexOf(PROTOCOL_PATH);
+        while (at !== -1) {
+            const from = at + PROTOCOL_PATH.length;
+            const match = /^(\d{3,5})\//.exec(data.toString('latin1', from, from + 6));
+            if (match) latest = Math.max(latest ?? 0, Number(match[1]));
+            at = data.indexOf(PROTOCOL_PATH, from);
+        }
+        return latest;
+    } catch (_) {
+        return null;
+    }
 }
 
 function parseStatus(text) {
@@ -301,4 +355,5 @@ function failure(memberMessage) {
 
 module.exports.parseInfo = parseInfo;
 module.exports.parseStatus = parseStatus;
+module.exports.parseGameRevision = parseGameRevision;
 module.exports.STATUS_PREFIX = STATUS_PREFIX;

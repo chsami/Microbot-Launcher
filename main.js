@@ -186,6 +186,7 @@ async function loadLibraries() {
                     log,
                     fs,
                     spawn,
+                    axios,
                     auth: apiAuth,
                     runelite,
                     directory: loaderHome,
