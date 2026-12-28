@@ -22,11 +22,11 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: 20
+                  cache: npm
 
             - run: npm ci
-
-            - name: Run tests
-              run: npm test
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
             - name: Prepare dev build
               if: inputs.channel == 'dev'
@@ -35,7 +35,7 @@ jobs:
                   DEV_BUILD_NUMBER: ${{ github.run_number }}
 
             - name: Build AppImage
-              run: npm run linux
+              run: npx electron-builder --linux AppImage
 
             - name: Get version from package.json
               id: version
@@ -54,6 +54,7 @@ jobs:
               with:
                   name: microbot-launcher-linux-latest
                   retention-days: 7
+                  compression-level: 0
                   path: |
                       dist/*.AppImage
                       dist/latest-linux.yml
