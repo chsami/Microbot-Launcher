@@ -608,7 +608,7 @@ async function refreshAuthStatus() {
     updateSessionEmail(status?.authenticated ? status?.user?.email || '' : '');
     await ensureLauncherInitialized();
     updateEmbeddedPage();
-    await syncPlanProxies();
+    await syncFromMicrobot();
 }
 
 async function ensureLauncherInitialized() {
@@ -1950,7 +1950,7 @@ function startUpdateChecks() {
         const properties = await window.electron.readProperties();
         await checkForClientUpdate(properties);
         await refreshNightlyInfo(true);
-        await syncPlanProxies();
+        await syncFromMicrobot();
     }, 5 * 60 * 1000); // 5 minutes
 }
 
@@ -3144,6 +3144,26 @@ function rotatedPlanAddress(proxies, address) {
     return match ? match.address : null;
 }
 
+async function syncFromMicrobot() {
+    await syncPlanProxies();
+    void syncOrderedAccounts();
+}
+
+async function syncOrderedAccounts() {
+    if (!window.electron?.syncOrderedAccounts) return;
+    try {
+        const { expired } = await window.electron.syncOrderedAccounts();
+        if (expired > 0) {
+            showErrorToast(
+                `${expired === 1 ? 'An account' : `${expired} accounts`} you ordered couldn't be added, because the saved sign-in ended. Log in here with the login on the Game accounts page of the dashboard.`,
+                { logs: false }
+            );
+        }
+    } catch (error) {
+        console.warn('Could not add ordered accounts', error);
+    }
+}
+
 async function syncPlanProxies() {
     if (!window.electron?.planProxies) return;
     try {
@@ -3160,6 +3180,8 @@ async function syncPlanProxies() {
             renderProxySelect(result.proxies, properties['proxyip']);
             renderProxyList(result.proxies, properties['proxyip']);
         });
+        const rented = plan.map((proxy) => proxy.address).filter(rentalKey);
+        if (rented.length > 0) await window.electron.updateRentedProxies?.(rented);
     } catch (error) {
         console.warn('Could not sync plan proxy IPs', error);
     }
@@ -3231,7 +3253,7 @@ function renderProxyList(proxies, selected) {
         location.className = endpoint ? 'proxy-row-location' : 'proxy-row-location invalid';
         const loginNote = endpoint?.hasLogin ? ' · with login' : '';
         location.textContent = proxy.planId
-            ? `${proxyLocation(proxy)} · from your Microbot plan`
+            ? `${proxyLocation(proxy)} · from Microbot`
             : `${proxyLocation(proxy)}${loginNote}`;
         details.append(nameInput, location);
 
@@ -3277,7 +3299,7 @@ function renderProxyList(proxies, selected) {
 
         if (proxy.planId) {
             removeButton.disabled = true;
-            removeButton.title = 'Included in your Microbot plan. It goes away when it is no longer assigned to you.';
+            removeButton.title = 'From your Microbot account. It goes away when you no longer have it.';
         }
         row.append(details, useButton, removeButton);
         list.appendChild(row);
@@ -3363,7 +3385,7 @@ function setupProxyManager() {
     };
 
     openButton.addEventListener('click', async () => {
-        await syncPlanProxies();
+        await syncFromMicrobot();
         await withProperties((properties) =>
             renderProxyList(readSavedProxies(properties), document.getElementById('proxy-ip')?.value || '')
         );

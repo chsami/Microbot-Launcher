@@ -64,14 +64,21 @@ describe('plan proxy IPC', () => {
     };
 
     test('list loads the signed-in account\'s proxies from billing, and merge applies them', async () => {
-        const request = jest.fn().mockResolvedValue({ data: { proxies: [{ id: 'a', label: 'US 1', address: '1.2.3.4:1080:u:p' }] } });
+        const login = 'mb-0123456789abcdef0123';
+        const connection = { host: `${login}.proxy.example.com`, port: 1080, username: login, password: 'new' };
+        const request = jest.fn(async ({ path }) => path === '/api/billing/me'
+            ? { data: { proxies: [{ id: 'a', label: 'US 1', address: '1.2.3.4:1080:u:p' }] } }
+            : { data: { orders: [{ rentals: [{ id: 'r', country: 'NL', connection }, { id: 'none', country: 'NL', connection: null }] }] } });
+        const rented = `${login}.proxy.example.com:1080:${login}`;
         const { list, merge } = setup({ email: () => 'me@example.com', request });
 
         const { plan } = await list();
-        const result = merge({ proxies: [], selected: '', plan });
+        const result = merge({ proxies: [{ name: 'Mine', address: `${rented}:old` }], selected: `${rented}:old`, plan });
 
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'get', path: '/api/billing/me' }));
-        expect(result.proxies).toEqual([{ name: 'US 1', address: '1.2.3.4:1080:u:p', planId: 'a' }]);
+        expect(plan[1]).toEqual({ id: 'rental:r', name: 'Microbot Netherlands', address: `${rented}:new` });
+        expect(result.proxies).toEqual([{ name: 'Mine', address: `${rented}:new`, planId: 'rental:r' }, { name: 'US 1', address: '1.2.3.4:1080:u:p', planId: 'a' }]);
+        expect(result.selected).toBe(`${rented}:new`);
     });
 
     test('signed out lists no plan proxies; a network error lists none so nothing changes', async () => {
