@@ -1,0 +1,16 @@
+name: Temporary build timing
+on: pull_request
+permissions:
+    contents: write
+jobs:
+    tests:
+        uses: ./.github/workflows/tests.yml
+    w:
+        uses: ./.github/workflows/build-windows.yml
+        with: {channel: dev}
+    l:
+        uses: ./.github/workflows/build-linux.yml
+        with: {channel: dev}
+    m:
+        uses: ./.github/workflows/build-mac.yml
+        with: {channel: dev}
