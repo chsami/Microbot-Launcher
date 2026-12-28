@@ -15,6 +15,8 @@
         turnOn: 'Turn Microbot++ on',
         find: 'Find RuneLite…',
         working: 'Working...',
+        recordings: 'Your recordings',
+        back: 'Back to Microbot++',
         failed: 'Something went wrong. Try again in a minute.',
         none: "None (I'll log in inside RuneLite)",
         addAccount: 'Add Jagex account',
@@ -46,6 +48,22 @@
         if (!view?.visible) return { switchHidden: true, mode: 'client' };
         return { switchHidden: false, mode: MODES.includes(chosen) ? chosen : 'client' };
     };
+
+    // The lava behind Microbot++: cold until it runs in RuneLite, heating while the launcher works on it.
+    const heat = (view) => {
+        if (view?.state === 'working') return 'heating';
+        const running = view?.state === 'added' || (view?.state === 'update' && !['signed-out', 'not-loading'].includes(view.reason));
+        return running ? 'molten' : 'cold';
+    };
+
+    // The stage covers the website, so it steps aside while the member looks at their recordings there.
+    const stageView = (view, mode, websiteShown) => ({
+        hidden: layout(view, mode).mode !== 'runelite' || Boolean(websiteShown),
+        heat: heat(view)
+    });
+
+    // Rows of the character list: 2 keeps it a list instead of a dropdown, longer lists scroll.
+    const listRows = (count) => Math.min(Math.max(count, 2), 5);
 
     const cardView = (view) => {
         if (!view?.visible) return { hidden: true };
@@ -143,7 +161,7 @@
     const offersCharacters = (shown) => !shown.hidden && (OPENERS.includes(shown.action) || OPENERS.includes(shown.secondaryAction));
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, MODES, cardView, layout, characterView, proxyView, offersCharacters };
+        module.exports = { TEXT, MODES, cardView, layout, stageView, listRows, characterView, proxyView, offersCharacters };
         return;
     }
 
@@ -158,6 +176,7 @@
     let removing = false;
     let choosing = null;
     let characterMessage = '';
+    let websiteShown = false;
 
     const currentView = () => characterView(characterData, { expired, proxies: latest.proxies === true });
 
@@ -178,6 +197,7 @@
                         return option;
                     })
                 );
+                select.size = listRows(view.options.length);
                 select.dataset.options = key;
             }
             select.value = view.value;
@@ -249,6 +269,23 @@
         document.querySelector('.sidebar')?.classList.toggle('mode-runelite', shown.mode === 'runelite');
         const runeliteView = $('runelite-view');
         if (runeliteView) runeliteView.hidden = shown.mode !== 'runelite';
+        renderStage();
+    };
+
+    const renderStage = () => {
+        const stage = $('runelite-stage');
+        if (stage) {
+            const shown = stageView(latest, mode, websiteShown);
+            stage.hidden = shown.hidden;
+            stage.dataset.heat = shown.heat;
+        }
+        const recordings = $('session-recorder-recordings');
+        if (recordings) recordings.textContent = websiteShown ? TEXT.back : TEXT.recordings;
+    };
+
+    const showWebsite = (on) => {
+        websiteShown = on;
+        renderStage();
     };
 
     const render = (view) => {
@@ -261,8 +298,11 @@
         const shown = cardView(latest);
         card.hidden = shown.hidden;
         if (shown.hidden) return;
-        card.classList.toggle('is-working', latest.state === 'working');
         $('runelite-loader-hint').textContent = shown.hint;
+        const intro = $('runelite-stage-intro');
+        if (intro) intro.hidden = Boolean(shown.hint);
+        const later = $('runelite-loader-later');
+        if (later) later.hidden = latest.state !== 'not-added';
         const button = $('runelite-loader-action');
         button.hidden = !shown.button;
         button.textContent = shown.button || '';
@@ -318,9 +358,12 @@
     };
 
     const openRecordings = async () => {
+        if (websiteShown) return showWebsite(false);
         const webview = $('website');
         const result = await window.electron?.dashboard?.open();
-        if (webview && result?.url) webview.src = new URL('/admin/mousedata?tab=runs', result.url).href;
+        if (!webview || !result?.url) return;
+        webview.src = new URL('/admin/mousedata?tab=runs', result.url).href;
+        showWebsite(true);
     };
 
     const toggleRecorder = async (on) => {
@@ -437,7 +480,9 @@
     };
 
     const choose = async (next) => {
-        if (!MODES.includes(next) || !latest.visible || next === mode) return;
+        if (!MODES.includes(next) || !latest.visible) return;
+        showWebsite(false);
+        if (next === mode) return;
         mode = next;
         latest = { ...latest, mode: next };
         applyLayout();
