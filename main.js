@@ -135,6 +135,18 @@ async function loadLibraries() {
             } catch (planProxiesError) {
                 log.error('Error setting up plan proxy IPs:', planProxiesError);
             }
+            try {
+                require(path.join(__dirname, 'libs', 'ordered-accounts.js'))({
+                    ipcMain,
+                    log,
+                    fs,
+                    auth: apiAuth,
+                    writeAccountsToFile: (...args) => require(path.join(__dirname, 'libs', 'oauth-jagex.js')).writeAccountsToFile(...args),
+                    stateFile: path.join(microbotDir, 'ordered-accounts.json')
+                });
+            } catch (orderedAccountsError) {
+                log.error('Error setting up ordered accounts:', orderedAccountsError);
+            }
         }
         try {
             deps.alerts = require(path.join(__dirname, 'libs', 'client-alerts.js'))({
