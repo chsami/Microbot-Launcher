@@ -4,6 +4,7 @@ const { cleanEnv } = require('./runelite-launch');
 
 const INFO_PATH = '/api/loader/recorder/info';
 const SETTING_KEY = 'sessionRecorder';
+const AGENT_COPY = 'recorder-agent.jar';
 const STATUS_PREFIX = '@session-recorder ';
 const INFO_TIMEOUT_MS = 10000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -101,6 +102,40 @@ module.exports = function setupSessionRecorder(deps) {
         push();
     };
 
+    const agentCopy = path.join(directory, AGENT_COPY);
+
+    /**
+     * The recorder keeps the agent path it was started with for as long as it runs, and installing or updating
+     * Microbot renames the installed jar. So it gets a path of its own, filled again before every start.
+     */
+    const refreshAgent = async () => {
+        let installed;
+        try {
+            installed = await runelite.installedAgentJar();
+        } catch (e) {
+            log.warn(`Could not find the installed Microbot agent, the Session Recorder keeps the one it has: ${e?.message || e}`);
+            return;
+        }
+        try {
+            if (!installed) {
+                fs.rmSync(agentCopy, { force: true });
+                return;
+            }
+            const data = fs.readFileSync(installed);
+            if (fs.existsSync(agentCopy) && sha256(fs.readFileSync(agentCopy)) === sha256(data)) return;
+            const temp = `${agentCopy}.${process.pid}.part`;
+            fs.writeFileSync(temp, data, { mode: 0o600 });
+            try {
+                fs.renameSync(temp, agentCopy);
+            } catch (e) {
+                fs.rmSync(temp, { force: true });
+                throw e;
+            }
+        } catch (e) {
+            log.warn(`Could not hand the Microbot agent to the Session Recorder: ${e?.code || e?.message || e}`);
+        }
+    };
+
     const jarPath = (info) => path.join(directory, `session-recorder-${info.version}.jar`);
 
     const matches = (file, info) => {
@@ -170,9 +205,9 @@ module.exports = function setupSessionRecorder(deps) {
             } catch (e) {
                 throw failure(MESSAGES.java);
             }
-            const agent = await runelite.installedAgentJar().catch(() => null);
+            await refreshAgent();
             if (!isOn() || child) return;
-            const args = ['-jar', jar, ...(agent ? ['--agent', agent] : [])];
+            const args = ['-jar', jar, '--agent', agentCopy];
             const proc = spawn(java, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: cleanEnv(env, platform) });
             child = proc;
             version = info.version;
@@ -203,7 +238,7 @@ module.exports = function setupSessionRecorder(deps) {
                 if (restart && status?.state === 'stopped' && isOn()) start(restart);
             });
             if (supportedRevision === null) log.warn(`Could not tell which game version the Session Recorder ${info.version} supports.`);
-            log.info(`Started the Session Recorder ${info.version}${agent ? ' with Microbot' : ''}.`);
+            log.info(`Started the Session Recorder ${info.version}${fs.existsSync(agentCopy) ? ' with Microbot' : ''}.`);
         } catch (e) {
             error = e?.memberMessage || MESSAGES.start;
             if (!e?.memberMessage) log.warn(`The Session Recorder could not start: ${e?.message || e}`);
@@ -271,6 +306,7 @@ module.exports = function setupSessionRecorder(deps) {
     const send = () => {
         if (cannotOpen()) return cannotOpen();
         openedAt = Date.now();
+        runelite.watchStart?.();
         child.stdin.write('open\n');
         return { ok: true, message: MESSAGES.opening };
     };
@@ -279,7 +315,11 @@ module.exports = function setupSessionRecorder(deps) {
         if (cannotOpen()) return cannotOpen();
         await checkGame();
         if (outdated() && !updating) return runelite.openRuneLite();
-        return runelite.startInTurn ? runelite.startInTurn(async () => send()) : send();
+        const start = async () => {
+            await refreshAgent();
+            return send();
+        };
+        return runelite.startInTurn ? runelite.startInTurn(start) : start();
     };
 
     ipcMain.handle('session-recorder:state', () => state());

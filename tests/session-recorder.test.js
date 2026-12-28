@@ -44,6 +44,7 @@ describe('session-recorder', () => {
     let sent;
     let game;
     let axios;
+    let agentJar;
 
     const setup = () => {
         const ipcMain = new FakeIpcMain();
@@ -89,6 +90,8 @@ describe('session-recorder', () => {
             })
         };
         settings = {};
+        agentJar = path.join(dir, 'agent-950a6667.jar');
+        fs.writeFileSync(agentJar, 'agent 1');
         sent = [];
         children = [];
         runelite = {
@@ -99,7 +102,8 @@ describe('session-recorder', () => {
             },
             openRuneLite: jest.fn(async () => ({ ok: true, message: 'Starting RuneLite...', opener: 'open' })),
             javaForTools: jest.fn(async () => '/jdk/bin/java'),
-            installedAgentJar: jest.fn(async () => '/home/p/.microbot/loader/agent.jar')
+            installedAgentJar: jest.fn(async () => agentJar),
+            watchStart: jest.fn()
         };
         spawn = jest.fn((command, args, options) => {
             const child = new EventEmitter();
@@ -143,7 +147,7 @@ describe('session-recorder', () => {
         expect(children).toHaveLength(1);
         const jar = path.join(dir, 'session-recorder-1.0.0.jar');
         expect(children[0].command).toBe('/jdk/bin/java');
-        expect(children[0].args).toEqual(['-jar', jar, '--agent', '/home/p/.microbot/loader/agent.jar']);
+        expect(children[0].args).toEqual(['-jar', jar, '--agent', path.join(dir, 'recorder-agent.jar')]);
         expect(children[0].env).toEqual({ HOME: '/home/p', DISPLAY: ':0' });
         expect(fs.readFileSync(jar)).toEqual(JAR);
 
@@ -347,6 +351,48 @@ describe('session-recorder', () => {
         expect(parseGameRevision('param=2=1\r\nparam=25=243\r\n')).toBe(243);
         expect(parseGameRevision('param=255=9\nparam=25=\n')).toBeNull();
         expect(parseGameRevision(undefined)).toBeNull();
+    });
+
+    const handed = () => path.join(dir, 'recorder-agent.jar');
+
+    test('reinstalling Microbot while the recorder runs still starts RuneLite with Microbot', async () => {
+        const ipc = await turnOn();
+        expect(fs.readFileSync(handed(), 'utf8')).toBe('agent 1');
+
+        fs.rmSync(agentJar);
+        agentJar = path.join(dir, 'agent.jar');
+        fs.writeFileSync(agentJar, 'agent 2');
+        expect((await ipc.invoke('session-recorder:open')).ok).toBe(true);
+
+        const given = children[0].args[children[0].args.indexOf('--agent') + 1];
+        expect(fs.readFileSync(given, 'utf8')).toBe('agent 2');
+        expect(children[0].written).toEqual(['open\n']);
+        expect(runelite.watchStart).toHaveBeenCalledTimes(1);
+        expect(fs.readdirSync(dir).filter((name) => name.endsWith('.part'))).toEqual([]);
+    });
+
+    test('Microbot added after the recorder started is used, and removed again when it is removed', async () => {
+        const installed = agentJar;
+        agentJar = null;
+        const ipc = await turnOn();
+        expect(fs.existsSync(handed())).toBe(false);
+
+        agentJar = installed;
+        await ipc.invoke('session-recorder:open');
+        expect(fs.readFileSync(handed(), 'utf8')).toBe('agent 1');
+
+        agentJar = null;
+        await ipc.invoke('session-recorder:open');
+        expect(fs.existsSync(handed())).toBe(false);
+    });
+
+    test('the agent it has is kept when the installed one cannot be found right now', async () => {
+        const ipc = await turnOn();
+        runelite.installedAgentJar.mockRejectedValue(new Error('no answer'));
+
+        expect((await ipc.invoke('session-recorder:open')).ok).toBe(true);
+
+        expect(fs.readFileSync(handed(), 'utf8')).toBe('agent 1');
     });
 
     test('parsing refuses odd answers', () => {

@@ -1052,4 +1052,25 @@ describe('runelite-loader', () => {
             expect(logged()).not.toContain('Downloads');
         });
     });
+
+    test('a RuneLite that opened without Microbot is shown in the launcher and as a notification', () => {
+        const notify = jest.fn();
+        let report;
+        const { webContents } = setup({
+            notify,
+            startWatch: ({ onProblem }) => {
+                report = onProblem;
+                return { begin: () => () => {} };
+            }
+        });
+
+        report({ title: 'RuneLite opened without Microbot', text: 'RuneLite opened without Microbot. Close RuneLite.', silent: false });
+        report({ title: 'RuneLite opened without Microbot', text: 'Microbot could not start inside RuneLite.', silent: true });
+
+        expect(webContents.send.mock.calls).toEqual([
+            ['runelite-loader:start-problem', { text: 'RuneLite opened without Microbot. Close RuneLite.' }],
+            ['runelite-loader:start-problem', { text: 'Microbot could not start inside RuneLite.' }]
+        ]);
+        expect(notify.mock.calls).toEqual([['RuneLite opened without Microbot', 'Close RuneLite.', expect.any(Function)]]);
+    });
 });
