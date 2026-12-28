@@ -124,7 +124,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     const path = require('path');
     const vm = require('vm');
     const cheerio = require('cheerio');
-    const { layout } = require('../runelite-loader-card.js');
+    const { layout, stageView, listRows } = require('../runelite-loader-card.js');
 
     const LEGACY_CONTROLS = [
         'play',
@@ -173,7 +173,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     let findResult;
 
     function loadCard(states) {
-        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website'];
+        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later'];
         const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
         const options = [fakeElement({ dataset: { mode: 'client' } }), fakeElement({ dataset: { mode: 'runelite' } })];
         const sidebar = fakeElement();
@@ -215,6 +215,75 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(layout(null, 'runelite')).toEqual({ switchHidden: true, mode: 'client' });
         expect(layout({ visible: true }, 'runelite')).toEqual({ switchHidden: false, mode: 'runelite' });
         expect(layout({ visible: true }, 'nonsense')).toEqual({ switchHidden: false, mode: 'client' });
+    });
+
+    test('stage: only in the Microbot++ tab, and it steps aside for the website', () => {
+        const added = { visible: true, state: 'added' };
+        expect(stageView(added, 'runelite', false)).toEqual({ hidden: false, heat: 'molten' });
+        expect(stageView(added, 'runelite', true).hidden).toBe(true);
+        expect(stageView(added, 'client', false).hidden).toBe(true);
+        expect(stageView({ visible: false }, 'runelite', false).hidden).toBe(true);
+        expect(stageView(null, 'runelite', false).hidden).toBe(true);
+    });
+
+    test.each([
+        [{ state: 'not-added' }, 'cold'],
+        [{ state: 'switched-off' }, 'cold'],
+        [{ state: 'remove-only' }, 'cold'],
+        [{ state: 'update', reason: 'signed-out' }, 'cold'],
+        [{ state: 'update', reason: 'not-loading' }, 'cold'],
+        [{ state: 'update', reason: 'new-version' }, 'molten'],
+        [{ state: 'added' }, 'molten'],
+        [{ state: 'working' }, 'heating']
+    ])('stage heat for %j is %s', (view, heat) => {
+        expect(stageView({ visible: true, ...view }, 'runelite', false).heat).toBe(heat);
+    });
+
+    test('the character list never collapses into a dropdown and stops growing at five rows', () => {
+        expect([1, 2, 4, 5, 40].map(listRows)).toEqual([2, 2, 4, 5, 5]);
+    });
+
+    test('adding Microbot++ heats the wall and swaps the intro for the progress', async () => {
+        const card = loadCard([{ visible: true, state: 'not-added', mode: 'runelite' }]);
+        let finish;
+        card.runeliteLoader.install.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+        await flush();
+        const stage = card.elements['runelite-stage'];
+        expect([stage.hidden, stage.dataset.heat]).toEqual([false, 'cold']);
+        expect(card.elements['runelite-stage-intro'].hidden).toBe(false);
+        expect(card.elements['runelite-loader-later'].hidden).toBe(false);
+
+        card.elements['runelite-loader-action'].click();
+        expect(stage.dataset.heat).toBe('heating');
+        expect(card.elements['runelite-stage-intro'].hidden).toBe(true);
+
+        finish({ visible: true, state: 'added', mode: 'runelite' });
+        await flush();
+        expect(stage.dataset.heat).toBe('molten');
+        expect(card.elements['runelite-loader-later'].hidden).toBe(true);
+    });
+
+    test('Your recordings uncovers the website; the same button or the tab brings the stage back', async () => {
+        const card = loadCard([{ visible: true, state: 'added', mode: 'runelite' }]);
+        await flush();
+        const stage = card.elements['runelite-stage'];
+        const link = card.elements['session-recorder-recordings'];
+
+        link.click();
+        await flush();
+        expect(stage.hidden).toBe(true);
+        expect(link.textContent).toBe('Back to Microbot++');
+
+        link.click();
+        await flush();
+        expect(stage.hidden).toBe(false);
+        expect(link.textContent).toBe('Your recordings');
+
+        link.click();
+        await flush();
+        card.options[1].click();
+        expect(stage.hidden).toBe(false);
+        expect(card.runeliteLoader.setMode).not.toHaveBeenCalled();
     });
 
     test('without access there is no switch and the client screen stays as it is', async () => {
@@ -450,11 +519,11 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
         test('the RuneLite view explains itself in one line', () => {
             const $ = cheerio.load(html);
-            expect($('#runelite-view .runelite-view-intro').text().trim()).toBe(
+            expect($('#runelite-stage #runelite-stage-intro').text().trim()).toBe(
                 "Microbot++ runs inside the RuneLite you already use. You don't need this launcher open to play."
             );
             expect($('#runelite-view #runelite-loader').length).toBe(1);
-            expect($('#launcher-mode .mode-option').map((_i, el) => $(el).text().trim()).get()).toEqual(['Microbot client', 'Microbot++ in RuneLite']);
+            expect($('#launcher-mode .mode-option').map((_i, el) => $(el).text().trim()).get()).toEqual(['Microbot client', 'Microbot++']);
             expect($('#launcher-mode').attr('hidden')).toBeDefined();
         });
     });
