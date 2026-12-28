@@ -293,6 +293,57 @@ describe('nightly client', () => {
         expect(fs.readdirSync(microbotDir)).toEqual([]);
     });
 
+    test('every download file is closed before it is read, replaced or removed', async () => {
+        const streams = [];
+        const stillOpen = [];
+        const noteOpen = (action) => {
+            if (streams.some((stream) => !stream.closed)) stillOpen.push(action);
+        };
+        const watched = {
+            ...fs,
+            createWriteStream: (...args) => {
+                noteOpen('write');
+                streams.push(fs.createWriteStream(...args));
+                return streams.at(-1);
+            },
+            createReadStream: (...args) => {
+                streams.push(fs.createReadStream(...args));
+                return streams.at(-1);
+            },
+            renameSync: (...args) => {
+                noteOpen('rename');
+                fs.renameSync(...args);
+            },
+            rmSync: (...args) => {
+                noteOpen('remove');
+                fs.rmSync(...args);
+            }
+        };
+
+        await prepare(createServer({ client: jar('changed'), released: { client: CLIENT }, githubDownloads: true }), { fs: watched });
+        await prepare(createServer({ stall: true, built: SECOND_BUILT }), { fs: watched });
+
+        expect(streams.length).toBeGreaterThan(4);
+        expect(stillOpen).toEqual([]);
+    });
+
+    test('a download that cannot be removed still falls back to the installed build', async () => {
+        await prepare(createServer());
+        const locked = {
+            ...fs,
+            rmSync: () => {
+                throw Object.assign(new Error('EPERM: operation not permitted, lstat'), { code: 'EPERM' });
+            }
+        };
+
+        const result = await prepare(
+            createServer({ built: SECOND_BUILT, client: jar('changed'), released: { client: CLIENT } }),
+            { fs: locked }
+        );
+
+        expect(result).toMatchObject({ success: true, updated: false, warning: MESSAGES.downloadFallback });
+    });
+
     test('gives up on a stalled download instead of hanging', async () => {
         const result = await prepare(createServer({ stall: true }));
 

@@ -13,13 +13,17 @@ const DIGEST = /^sha256:([0-9a-f]{64})$/i;
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
+/** Settles once the file is closed: Windows can't rename, replace or fully delete a file that is still open. */
 function sha256OfFile(fs, file) {
     return new Promise((resolve, reject) => {
         const hash = crypto.createHash('sha256');
+        let failure = null;
         fs.createReadStream(file)
-            .on('error', reject)
+            .on('error', (error) => {
+                failure = error;
+            })
             .on('data', (chunk) => hash.update(chunk))
-            .on('end', () => resolve(hash.digest('hex')));
+            .on('close', () => (failure ? reject(failure) : resolve(hash.digest('hex'))));
     });
 }
 
