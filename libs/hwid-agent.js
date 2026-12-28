@@ -1,5 +1,6 @@
 const path = require('path');
 const { isSafeClientVersion } = require('./client-jars.js');
+const { sha256, assertChecksum } = require('./release-files.js');
 
 const hwidAgentFile = 'hwid-agent-<version>.jar';
 const HWID_SPOOF_PROPERTY = 'hwid_spoof';
@@ -9,17 +10,25 @@ const PROPERTIES_FILE = 'resource_versions.json';
 const EARLIER_RUN_FILES = [PROPERTIES_FILE, 'accounts.json'];
 const CLIENT_JAR = /^microbot-.+\.jar$/;
 
-async function ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version }) {
+async function ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage, version, releaseFiles }) {
     if (!isSafeClientVersion(version)) return null;
     const candidate = hwidAgentFile.replace('<version>', version);
     const jarPath = path.join(microbotDir, candidate);
     if (fs.existsSync(jarPath)) return jarPath;
-    const url = `${filestorage}/releases/microbot/stable/${candidate}`;
     const partialPath = `${jarPath}.part`;
     try {
-        const response = await axios({ method: 'get', url, responseType: 'arraybuffer' });
-        const data = Buffer.from(response.data);
-        if (!isZip(data)) throw new Error('downloaded file is not a jar');
+        const data = await releaseFiles.fetchReleaseFile({
+            tag: version,
+            name: candidate,
+            serverUrl: `${filestorage}/releases/microbot/stable/${candidate}`,
+            download: async (url, checksum) => {
+                const response = await axios({ method: 'get', url, responseType: 'arraybuffer' });
+                const body = Buffer.from(response.data);
+                if (!isZip(body)) throw new Error('downloaded file is not a jar');
+                assertChecksum(sha256(body), checksum, candidate);
+                return body;
+            }
+        });
         fs.writeFileSync(partialPath, data);
         fs.renameSync(partialPath, jarPath);
         log.info(`Downloaded HWID agent ${candidate}`);
