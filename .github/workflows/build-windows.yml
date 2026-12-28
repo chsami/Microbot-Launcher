@@ -21,10 +21,11 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: 20
+                  cache: npm
 
             - run: npm ci
-
-            - run: npm test
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
             - name: Prepare dev build
               if: inputs.channel == 'dev'
@@ -54,6 +55,7 @@ jobs:
               with:
                   name: microbot-launcher-exe-latest
                   retention-days: 7
+                  compression-level: 0
                   path: filtered/
 
             - name: Upload project assets

@@ -1,0 +1,28 @@
+name: Install test dependencies
+description: >
+    Sets up Node and restores node_modules from a cache keyed on the lockfile, running
+    npm ci only when the lockfile changed. The packaging binaries are left out, so this
+    is for running tests and not for building installers.
+
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-node@v4
+          with:
+              node-version: 20
+
+        - name: Restore node_modules
+          id: modules
+          uses: actions/cache@v4
+          with:
+              path: node_modules
+              key: test-modules-${{ runner.os }}-${{ runner.arch }}-node20-${{ hashFiles('package-lock.json') }}
+
+        - name: Install dependencies
+          if: steps.modules.outputs.cache-hit != 'true'
+          shell: bash
+          env:
+              ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          run: |
+              npm ci --no-audit --no-fund
+              rm -rf node_modules/app-builder-bin
