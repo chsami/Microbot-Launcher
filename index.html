@@ -718,6 +718,11 @@
                         <div class="molten-sparks" aria-hidden="true"><i></i><i></i></div>
                         <div class="molten-content">
                             <h1 class="molten-title">Microbot<span>++</span></h1>
+                            <div id="account-forge" class="forge" hidden>
+                                <p id="account-forge-name" class="forge-name"></p>
+                                <div id="account-forge-levels" class="forge-levels"></div>
+                                <p id="account-forge-about" class="forge-about"></p>
+                            </div>
                             <div class="molten-status" aria-live="polite">
                                 <p id="runelite-stage-intro" class="molten-text">Microbot++ runs inside the RuneLite you already use. You don't need this launcher open to play.</p>
                                 <p id="runelite-loader-hint" class="molten-text"></p>
@@ -731,6 +736,23 @@
                             <div id="runelite-loader-starts" class="molten-starts" hidden>
                                 <span id="runelite-loader-starts-label" class="molten-starts-label"></span>
                                 <button id="runelite-loader-change" class="loader-card-link" type="button" hidden>Change…</button>
+                            </div>
+                        </div>
+                        <div id="account-memory" class="memory-panel" role="dialog" aria-labelledby="account-memory-title" hidden>
+                            <div class="memory-slab">
+                                <h2 id="account-memory-title" class="memory-title"></h2>
+                                <p class="memory-about">Microbot++ reads this file when it plays this account, and adds what it learns. One note per line. Change the levels, or write your own rules.</p>
+                                <textarea id="account-memory-text" class="memory-text" spellcheck="false" aria-label="Memory file"></textarea>
+                                <div class="memory-file">
+                                    <span id="account-memory-path" class="memory-path"></span>
+                                    <button id="account-memory-folder" class="loader-card-link" type="button">Show in folder</button>
+                                </div>
+                                <p id="account-memory-message" class="memory-message" role="status"></p>
+                                <div class="memory-actions">
+                                    <button id="account-memory-close" class="molten-button molten-button-secondary" type="button">Close</button>
+                                    <button id="account-memory-reload" class="molten-button molten-button-secondary" type="button" hidden>Reload</button>
+                                    <button id="account-memory-save" class="molten-button memory-save" type="button">Save</button>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -804,6 +826,25 @@
                             <span id="runelite-loader-add-note" class="loader-card-note-plain"></span>
                             <span id="runelite-loader-character-warning" class="loader-card-warning"></span>
                             <span id="runelite-loader-character-message" class="loader-card-character-message" aria-live="polite"></span>
+                            <div id="account-type" class="account-type" hidden>
+                                <span id="account-type-heading" class="loader-card-heading">Account type</span>
+                                <div class="account-type-row" role="group" aria-labelledby="account-type-heading">
+                                    <div class="type-picker">
+                                        <button id="account-mode-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-mode-list" aria-label="Game mode"></button>
+                                    </div>
+                                    <span class="account-type-plus" aria-hidden="true"></span>
+                                    <div class="type-picker">
+                                        <button id="account-build-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-build-list" aria-label="Build"></button>
+                                    </div>
+                                    <div id="account-mode-list" class="type-list" role="listbox" aria-label="Game mode" hidden></div>
+                                    <div id="account-build-list" class="type-list" role="listbox" aria-label="Build" hidden></div>
+                                </div>
+                                <div class="loader-card-links">
+                                    <span id="account-type-note" class="loader-card-note-plain"></span>
+                                    <button id="account-memory-open" class="loader-card-link" type="button">Memory file</button>
+                                </div>
+                                <span id="account-type-error" class="loader-card-warning" role="alert"></span>
+                            </div>
                             <div id="runelite-loader-proxy" class="loader-card-proxy" hidden>
                                 <label class="loader-card-heading" for="runelite-loader-proxy-select">Proxy</label>
                                 <select id="runelite-loader-proxy-select" class="loader-card-select"></select>
@@ -987,6 +1028,7 @@
     </script>
     <script src="profiles-screen.js"></script>
     <script src="setup-guide.js"></script>
+    <script src="account-type-card.js"></script>
     <script src="runelite-loader-card.js"></script>
     <script src="libs/custom-theme.js"></script>
     <script src="libs/theme-apply.js"></script>
