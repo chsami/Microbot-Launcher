@@ -801,6 +801,33 @@ describe('runelite-loader', () => {
             expect(alerts.tokenForLoader).not.toHaveBeenCalled();
         });
 
+        test.each(['openRuneLite', 'startInTurn'])('%s first links RuneLite to the account that is signed in now', async (start) => {
+            const { launchSpawn } = launchable();
+            const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
+            const { loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
+            await loader.install();
+            const tokenFile = path.join(dir, 'loader', 'client-token');
+            fs.writeFileSync(tokenFile, `${TOKEN}\n`);
+            const next = `mbc_${'N'.repeat(43)}`;
+            alerts.tokenForLoader.mockClear();
+            alerts.tokenForLoader.mockResolvedValue(next);
+
+            const seen = [];
+            const begin = () => (start === 'openRuneLite' ? loader.openRuneLite() : loader.startInTurn(async () => ({ ok: true })));
+            await begin();
+            expect(alerts.tokenForLoader).not.toHaveBeenCalled();
+            launchSpawn.mockImplementationOnce((command, args, options) => {
+                seen.push(fs.readFileSync(tokenFile, 'utf8').trim());
+                return launchSpawn(command, args, options);
+            });
+            email = 'other@example.com';
+            await begin();
+
+            expect(fs.readFileSync(tokenFile, 'utf8').trim()).toBe(next);
+            if (start === 'openRuneLite') expect(seen).toEqual([next]);
+            expect(logged()).not.toContain(next);
+        });
+
         test('a proxy chosen on the card is handed to RuneLite once, with its login, and never on the command line', async () => {
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
