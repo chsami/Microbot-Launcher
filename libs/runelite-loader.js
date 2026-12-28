@@ -32,22 +32,22 @@ const MODES = ['client', 'runelite'];
 const CREDENTIALS_HOLD_MS = 20000;
 
 const MESSAGES = {
-    unavailable: 'Microbot in RuneLite is not available for your account.',
+    unavailable: 'Microbot++ in RuneLite is not available for your account.',
     signedOut: 'Sign in to your Microbot account first.',
     offline: "Can't reach Microbot servers. Check your connection and try again.",
-    download: 'Microbot could not be downloaded. Try again in a minute.',
-    damaged: 'The Microbot download was damaged. Try again in a minute.',
+    download: 'Microbot++ could not be downloaded. Try again in a minute.',
+    damaged: 'The Microbot++ download was damaged. Try again in a minute.',
     java: 'Java 17 could not be set up on this PC. Try again in a minute.',
     link: 'Your Microbot account could not be linked to RuneLite. Try again in a minute.',
-    install: 'Microbot could not be added to RuneLite. Try again in a minute.',
-    remove: 'Microbot could not be removed from RuneLite. Try again in a minute.',
+    install: 'Microbot++ could not be added to RuneLite. Try again in a minute.',
+    remove: 'Microbot++ could not be removed from RuneLite. Try again in a minute.',
     timeout: 'This took too long. Try again in a minute.',
-    busy: 'Microbot is still busy with RuneLite. Wait a moment and try again.',
-    added: 'Microbot was added to RuneLite.',
-    removed: 'Microbot was removed from RuneLite.',
-    starting: 'RuneLite is starting. Microbot will be in the sidebar.',
-    startingAs: (name) => `RuneLite is starting as ${name}. Microbot will be in the sidebar.`,
-    through: (text, proxy) => `${text.replace(/\. Microbot will be in the sidebar\.$/, '')} through ${proxy}. Microbot will be in the sidebar.`,
+    busy: 'Microbot++ is still busy with RuneLite. Wait a moment and try again.',
+    added: 'Microbot++ was added to RuneLite.',
+    removed: 'Microbot++ was removed from RuneLite.',
+    starting: 'RuneLite is starting. Microbot++ will be in the sidebar.',
+    startingAs: (name) => `RuneLite is starting as ${name}. Microbot++ will be in the sidebar.`,
+    through: (text, proxy) => `${text.replace(/\. Microbot\+\+ will be in the sidebar\.$/, '')} through ${proxy}. Microbot++ will be in the sidebar.`,
     proxyInvalid: "That proxy can't be used. Only SOCKS5 proxies work in RuneLite; pick another one or No proxy.",
     proxyNotSaved: "The proxy couldn't be handed to RuneLite, so RuneLite was not started. Check that the .microbot folder in your home folder is writable, then try again.",
     checking: (name) => `Checking ${name}'s Jagex login...`,
@@ -548,14 +548,14 @@ module.exports = function setupRuneliteLoader(deps) {
         if (!access.available) {
             throw failure(access.reason === 'signed-out' ? MESSAGES.signedOut : access.reason === 'unreachable' ? MESSAGES.offline : MESSAGES.unavailable);
         }
-        sendProgress('Downloading Microbot...');
+        sendProgress('Downloading Microbot++...');
         const jar = await downloadAgent(access.agent);
         sendProgress('Checking Java...');
         const java = await findJava({ install: true });
         sendProgress('Linking your Microbot account...');
         const email = loaderAccount.email();
         const token = await obtainToken();
-        sendProgress('Adding Microbot to RuneLite...');
+        sendProgress('Adding Microbot++ to RuneLite...');
         ensureUnchanged(jar, access.agent);
         const result = await runAgent(java, jar, ['--install', '--token-stdin'], {
             timeoutMs: INSTALL_TIMEOUT_MS,
@@ -575,7 +575,7 @@ module.exports = function setupRuneliteLoader(deps) {
     };
 
     const removeNow = async () => {
-        sendProgress('Removing Microbot from RuneLite...');
+        sendProgress('Removing Microbot++ from RuneLite...');
         const access = await checkAccess();
         const agent = access.available ? access.agent : null;
         let jar = statusJar(agent);
@@ -588,7 +588,7 @@ module.exports = function setupRuneliteLoader(deps) {
             const named = lineJar(await readStatus(java, jar));
             jar = named || (agentJar && fs.existsSync(agentJar) ? agentJar : jar);
         }
-        sendProgress('Removing Microbot from RuneLite...');
+        sendProgress('Removing Microbot++ from RuneLite...');
         const result = await runAgent(java, jar, ['--remove'], { timeoutMs: REMOVE_TIMEOUT_MS });
         if (result.code !== 0) {
             log.warn(`Removing Microbot from RuneLite failed: ${describeRun(result, 'the removal')}`);

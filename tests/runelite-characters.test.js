@@ -27,7 +27,7 @@ class FakeIpcMain {
 
 const SESSION_A = 'fake-session-aaaaaaaaaaaaaaaa';
 const SESSION_B = 'fake-session-bbbbbbbbbbbbbbbb';
-const STARTING = 'RuneLite is starting. Microbot will be in the sidebar.';
+const STARTING = 'RuneLite is starting. Microbot++ will be in the sidebar.';
 
 const ACCOUNTS = [
     { accountId: 'char-old', displayName: 'zezima', sessionId: SESSION_A, createdOn: '2026-01-01T00:00:00.000Z', profile: 'default' },
@@ -403,7 +403,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             const spawn = launchable();
             const { loader, webContents } = setupLoader({ spawn, env: { PATH: '/usr/bin', HOME: home, JX_SESSION_ID: 'inherited-session' } });
 
-            expect(await loader.openRuneLite()).toEqual({ ok: true, message: 'RuneLite is starting as zezima. Microbot will be in the sidebar.' });
+            expect(await loader.openRuneLite()).toEqual({ ok: true, message: 'RuneLite is starting as zezima. Microbot++ will be in the sidebar.' });
 
             expect(checkSession.mock.calls[0][0]).toMatchObject({ accountId: 'char-old', sessionId: SESSION_A });
             expect(webContents.send).toHaveBeenCalledWith('runelite-loader:launch-status', { text: "Checking zezima's Jagex login..." });
