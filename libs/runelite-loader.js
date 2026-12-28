@@ -4,6 +4,7 @@ const { makeFinder, launch, describeSpec } = require('./runelite-launch.js');
 const setupRuneliteCharacters = require('./runelite-characters.js');
 const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
 const setupLoaderAccount = require('./loader-account.js');
+const setupStartWatch = require('./start-watch.js');
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -645,6 +646,7 @@ module.exports = function setupRuneliteLoader(deps) {
     const startRuneLite = async (spec, name = null) => {
         const handed = handOverProxy();
         if (!handed.ok) return { ok: false, error: handed.error };
+        const forget = startWatch.begin();
         const result = await launch({
             spawn,
             spec,
@@ -659,6 +661,7 @@ module.exports = function setupRuneliteLoader(deps) {
             const message = name ? MESSAGES.startingAs(name) : MESSAGES.starting;
             return { ok: true, message: handed.proxy ? MESSAGES.through(message, handed.proxy) : message };
         }
+        forget();
         if (handed.proxy) {
             try {
                 writeLaunchProxy({ fs, microbotDir, address: '' });
@@ -668,6 +671,25 @@ module.exports = function setupRuneliteLoader(deps) {
         log.warn(`Could not start RuneLite (${spec.source}): error code ${code}.`);
         return { ok: false, error: MESSAGES.launchFailed };
     };
+
+    const showStartProblem = ({ title, text, silent }) => {
+        try {
+            const win = getWindow();
+            if (win && !win.isDestroyed()) win.webContents.send('runelite-loader:start-problem', { text });
+        } catch (error) {
+            log.warn(`Could not show that Microbot did not load: ${error?.message || error}`);
+        }
+        if (!silent) deps.notify?.(title, text.replace(`${title}. `, ''), focusWindow);
+    };
+
+    const startWatch = (deps.startWatch || setupStartWatch)({
+        fs,
+        log,
+        statusFile: path.join(loaderHome || path.join(microbotDir, 'loader'), 'status.json'),
+        clientLog: path.join(home, '.runelite', 'logs', 'client.log'),
+        readStatus: () => currentStatus(null),
+        onProblem: showStartProblem
+    });
 
     let opening = null;
 
@@ -747,6 +769,7 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const installedAgentJar = async () => {
         const status = await currentStatus(null);
+        if (!status && statusJar(null)) throw new Error('the Microbot agent did not say whether it is installed');
         return status?.enabled === false ? null : lineJar(status);
     };
 
@@ -760,6 +783,7 @@ module.exports = function setupRuneliteLoader(deps) {
         findAndOpen,
         javaForTools,
         installedAgentJar,
+        watchStart: () => startWatch.begin(),
         startInTurn: (start) => startWithCharacter(start),
         readSetting: (key) => readSettings()?.[key],
         writeSetting

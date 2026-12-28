@@ -179,7 +179,13 @@ async function loadLibraries() {
                     settingsFile: path.join(microbotDir, 'launcher-settings.json'),
                     launchQueue: deps.launchQueue,
                     dialog,
-                    getWindow: () => mainWindow
+                    getWindow: () => mainWindow,
+                    notify: (title, body, onClick) => {
+                        if (!Notification.isSupported()) return;
+                        const notice = new Notification({ title, body });
+                        notice.on('click', onClick);
+                        notice.show();
+                    }
                 });
                 require(path.join(__dirname, 'libs', 'session-recorder.js'))({
                     ipcMain,
