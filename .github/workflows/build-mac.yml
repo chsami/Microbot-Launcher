@@ -32,7 +32,7 @@ jobs:
 
             # Not in tests.yml: macOS runners often queue for minutes, so this uses only one.
             - name: Run tests
-              run: npm test
+              run: npm test -- --coverage=false
 
             - name: Prepare dev build
               if: inputs.channel == 'dev'

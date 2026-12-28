@@ -20,4 +20,5 @@ jobs:
         steps:
             - uses: actions/checkout@v4
             - uses: ./.github/actions/test-modules
-            - run: npm test
+            # Coverage is the same on every system, so only Linux reports it.
+            - run: npm test -- --coverage=${{ runner.os == 'Linux' }}
