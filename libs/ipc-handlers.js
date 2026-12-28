@@ -260,7 +260,9 @@ module.exports = async function (deps) {
             });
             return { success: true, path: filePath };
         } catch (error) {
-            fs.rmSync(partialPath, { force: true });
+            try {
+                fs.rmSync(partialPath, { force: true });
+            } catch (_) {}
             log.error(`Error downloading client ${version}:`, error);
             return { error: error.message };
         }

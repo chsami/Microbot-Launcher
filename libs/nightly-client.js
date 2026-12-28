@@ -174,6 +174,13 @@ function isCompleteJar(fs, file) {
     }
 }
 
+// A file that can't be removed, such as one a virus scanner holds open, must not hide why the download failed.
+function removePartial(fs, partial) {
+    try {
+        fs.rmSync(partial, { force: true });
+    } catch (_) {}
+}
+
 async function downloadToFile({ axios, fs, url, partial, timeouts, checksum = null, onProgress = () => {} }) {
     const controller = new AbortController();
     let failure = null;
@@ -206,9 +213,11 @@ async function downloadToFile({ axios, fs, url, partial, timeouts, checksum = nu
             armIdle();
             onProgress(loaded, total);
         });
+        const writer = fs.createWriteStream(partial);
         try {
-            await pipeline(response.data, fs.createWriteStream(partial));
+            await pipeline(response.data, writer);
         } catch (error) {
+            if (!writer.closed) await new Promise((resolve) => writer.once('close', resolve));
             if (failure) throw failure;
             if (['ENOSPC', 'EACCES', 'EPERM', 'EROFS'].includes(error?.code)) throw nightlyError(MESSAGES.disk, error);
             throw nightlyError(MESSAGES.failed, error);
@@ -222,7 +231,7 @@ async function downloadToFile({ axios, fs, url, partial, timeouts, checksum = nu
         assertChecksum(checksum && (await sha256OfFile(fs, partial)), checksum, url);
         return response.headers || {};
     } catch (error) {
-        fs.rmSync(partial, { force: true });
+        removePartial(fs, partial);
         if (failure) throw failure;
         throw error.userMessage ? error : nightlyError(MESSAGES.failed, error);
     } finally {
@@ -258,7 +267,7 @@ function installFile(fs, partial, target) {
     try {
         fs.renameSync(partial, target);
     } catch (error) {
-        fs.rmSync(partial, { force: true });
+        removePartial(fs, partial);
         throw nightlyError(MESSAGES.disk, error);
     }
 }
@@ -316,8 +325,8 @@ async function prepareNightly({ axios, fs, log, microbotDir, filestorage, releas
         if (!sameBuild) installFile(fs, jarPart, path.join(microbotDir, clientJarName(identity.build)));
         if (remote.hasAgent) installFile(fs, agentPart, path.join(microbotDir, agentJarName(identity.build)));
     } catch (error) {
-        fs.rmSync(jarPart, { force: true });
-        fs.rmSync(agentPart, { force: true });
+        removePartial(fs, jarPart);
+        removePartial(fs, agentPart);
         log.error(`Nightly download failed (${remote.url}): ${error.message}`);
         return fallback(installed, MESSAGES.downloadFallback, userMessageOf(error, MESSAGES.failed));
     }
