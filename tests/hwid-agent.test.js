@@ -11,11 +11,16 @@ const {
     SPOOF_ENABLED_ARG,
     settleHwidSpoofChoice
 } = require('../libs/hwid-agent.js');
+const { sha256 } = require('../libs/release-files.js');
 
 const FILESTORAGE = 'https://files.microbot.example';
 const VERSION = '2.6.21';
 
 let microbotDir;
+
+const releaseFiles = {
+    fetchReleaseFile: ({ serverUrl, download }) => download(serverUrl, sha256(Buffer.from('PK\x03\x04agent', 'latin1')))
+};
 
 function createLog() {
     return { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
@@ -36,7 +41,7 @@ describe('ensureHwidAgentJar', () => {
         const axios = jest.fn();
         const log = createLog();
 
-        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, version: VERSION });
+        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
 
         expect(result).toBe(existing);
         expect(axios).not.toHaveBeenCalled();
@@ -47,7 +52,7 @@ describe('ensureHwidAgentJar', () => {
         const axios = jest.fn().mockResolvedValue({ data: jar });
         const log = createLog();
 
-        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, version: VERSION });
+        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
 
         expect(axios).toHaveBeenCalledWith(
             expect.objectContaining({ url: `${FILESTORAGE}/releases/microbot/stable/hwid-agent-${VERSION}.jar` })
@@ -61,11 +66,20 @@ describe('ensureHwidAgentJar', () => {
         const axios = jest.fn().mockResolvedValue({ data: Buffer.from('<html>error</html>') });
         const log = createLog();
 
-        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, version: VERSION });
+        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
 
         expect(result).toBeNull();
         expect(fs.readdirSync(microbotDir)).toEqual([]);
         expect(log.warn).toHaveBeenCalled();
+    });
+
+    test('refuses a jar that is not the released one', async () => {
+        const axios = jest.fn().mockResolvedValue({ data: Buffer.from('PK\x03\x04changed', 'latin1') });
+
+        const result = await ensureHwidAgentJar({ axios, fs, log: createLog(), microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
+
+        expect(result).toBeNull();
+        expect(fs.readdirSync(microbotDir)).toEqual([]);
     });
 
     test('leaves no jar behind when writing fails', async () => {
@@ -79,7 +93,7 @@ describe('ensureHwidAgentJar', () => {
             }
         };
 
-        const result = await ensureHwidAgentJar({ axios, fs: failingFs, log, microbotDir, filestorage: FILESTORAGE, version: VERSION });
+        const result = await ensureHwidAgentJar({ axios, fs: failingFs, log, microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
 
         expect(result).toBeNull();
         expect(fs.readdirSync(microbotDir)).toEqual([]);
@@ -90,7 +104,7 @@ describe('ensureHwidAgentJar', () => {
         const axios = jest.fn().mockRejectedValue(new Error('404: not found'));
         const log = createLog();
 
-        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, version: VERSION });
+        const result = await ensureHwidAgentJar({ axios, fs, log, microbotDir, filestorage: FILESTORAGE, releaseFiles, version: VERSION });
 
         expect(result).toBeNull();
         expect(fs.existsSync(path.join(microbotDir, `hwid-agent-${VERSION}.jar`))).toBe(false);
@@ -99,14 +113,14 @@ describe('ensureHwidAgentJar', () => {
 
     test('refuses an unsafe version without downloading', async () => {
         const axios = jest.fn();
-        const result = await ensureHwidAgentJar({ axios, fs, log: createLog(), microbotDir, filestorage: FILESTORAGE, version: '../evil' });
+        const result = await ensureHwidAgentJar({ axios, fs, log: createLog(), microbotDir, filestorage: FILESTORAGE, releaseFiles, version: '../evil' });
         expect(result).toBeNull();
         expect(axios).not.toHaveBeenCalled();
     });
 
     test('returns null for a missing version', async () => {
         const axios = jest.fn();
-        const result = await ensureHwidAgentJar({ axios, fs, log: createLog(), microbotDir, filestorage: FILESTORAGE, version: null });
+        const result = await ensureHwidAgentJar({ axios, fs, log: createLog(), microbotDir, filestorage: FILESTORAGE, releaseFiles, version: null });
         expect(result).toBeNull();
         expect(axios).not.toHaveBeenCalled();
     });

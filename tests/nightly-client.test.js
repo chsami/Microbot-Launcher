@@ -13,6 +13,7 @@ const {
     prepareNightly,
     nightlyStatus
 } = require('../libs/nightly-client.js');
+const { createReleaseFiles, githubUrl, sha256 } = require('../libs/release-files.js');
 const { listClientJars, readDownloadedClients } = require('../libs/client-jars.js');
 
 jest.mock('../libs/oauth-jagex.js', () => ({
@@ -24,6 +25,8 @@ const filestorage = 'https://files.example';
 const baseUrl = `${filestorage}/releases/microbot/nightly/libs/`;
 const JAR_URL = `${baseUrl}microbot-2.6.38.jar`;
 const AGENT_URL = `${baseUrl}hwid-agent-2.6.38.jar`;
+const GITHUB_JAR_URL = githubUrl('nightly', 'microbot-2.6.38.jar');
+const GITHUB_AGENT_URL = githubUrl('nightly', 'hwid-agent-2.6.38.jar');
 const FIRST_BUILT = 'Sat, 24 Oct 2026 02:21:50 GMT';
 const SECOND_BUILT = 'Sun, 25 Oct 2026 02:20:10 GMT';
 const FIRST_BUILD = 'nightly-2.6.38-20261024022150';
@@ -61,8 +64,11 @@ function createServer(overrides = {}) {
         agentFails: false,
         stall: false,
         contentLength: null,
+        released: null, // what GitHub has, when that differs from the download server
+        githubDownloads: false,
         ...overrides
     };
+    const released = () => ({ client: server.client, agent: server.agent, ...server.released });
     const headersFor = (body) => ({
         'last-modified': server.built,
         etag: `"${server.built.length}-${body.length}"`,
@@ -70,6 +76,11 @@ function createServer(overrides = {}) {
     });
     const axios = jest.fn(async ({ url, signal }) => {
         if (server.offline) throw new Error('getaddrinfo ENOTFOUND');
+        if (url === GITHUB_JAR_URL || url === GITHUB_AGENT_URL) {
+            if (!server.githubDownloads) throw new Error('getaddrinfo ENOTFOUND github.com');
+            const body = url === GITHUB_JAR_URL ? released().client : released().agent;
+            return { data: Readable.from([body]), headers: { 'last-modified': SECOND_BUILT, 'content-length': String(body.length) } };
+        }
         if (url === AGENT_URL) {
             if (server.agentMissing) throw notFound();
             if (server.agentFails) throw new Error('socket hang up');
@@ -88,8 +99,19 @@ function createServer(overrides = {}) {
             headers: headersFor(server.client)
         };
     });
-    axios.get = jest.fn(async () => {
+    axios.get = jest.fn(async (url) => {
         if (server.offline) throw new Error('getaddrinfo ENOTFOUND');
+        if (url.startsWith('https://api.github.com/')) {
+            const { client, agent } = released();
+            return {
+                data: {
+                    assets: [
+                        { name: 'microbot-2.6.38.jar', digest: `sha256:${sha256(client)}` },
+                        { name: 'hwid-agent-2.6.38.jar', digest: `sha256:${sha256(agent)}` }
+                    ]
+                }
+            };
+        }
         return { data: server.listing };
     });
     axios.head = jest.fn(async (url) => {
@@ -117,7 +139,16 @@ describe('nightly client', () => {
 
     const file = (name) => path.join(microbotDir, name);
     const prepare = (server, extra = {}) =>
-        prepareNightly({ axios: server.axios, fs, log, microbotDir, filestorage, timeouts: FAST, ...extra });
+        prepareNightly({
+            axios: server.axios,
+            fs,
+            log,
+            microbotDir,
+            filestorage,
+            releaseFiles: createReleaseFiles({ axios: server.axios, log }),
+            timeouts: FAST,
+            ...extra
+        });
 
     test('picks the most recently built jar, not the highest version', () => {
         const entries = parseNightlyListing(LISTING);
@@ -194,14 +225,7 @@ describe('nightly client', () => {
             }
         };
 
-        const result = await prepareNightly({
-            axios: createServer({ built: SECOND_BUILT }).axios,
-            fs: lockingFs,
-            log,
-            microbotDir,
-            filestorage,
-            timeouts: FAST
-        });
+        const result = await prepare(createServer({ built: SECOND_BUILT }), { fs: lockingFs });
 
         expect(result).toMatchObject({ success: true, updated: true });
         expect(result.info.build).toBe(SECOND_BUILD);
@@ -247,10 +271,33 @@ describe('nightly client', () => {
         expect(fs.existsSync(file(agentJarName(FIRST_BUILD)))).toBe(true);
     });
 
+    test('a client changed on the download server is replaced by the one from GitHub', async () => {
+        const server = createServer({ client: jar('changed'), released: { client: CLIENT }, githubDownloads: true });
+
+        const result = await prepare(server);
+
+        expect(server.downloads()).toEqual([JAR_URL, GITHUB_JAR_URL, AGENT_URL]);
+        expect(result).toMatchObject({ success: true, updated: true });
+        expect(result.info.build).toBe(FIRST_BUILD);
+        expect(fs.readFileSync(file(clientJarName(FIRST_BUILD)))).toEqual(CLIENT);
+        expect(await prepare(server)).toMatchObject({ success: true, updated: false });
+    });
+
+    test.each([
+        ['client', { client: jar('changed'), released: { client: CLIENT } }],
+        ['HWID agent', { agent: jar('changed'), released: { agent: AGENT } }]
+    ])('a changed %s is never installed when GitHub cannot be reached', async (_, changed) => {
+        const result = await prepare(createServer(changed));
+
+        expect(result).toEqual({ error: MESSAGES.failed });
+        expect(fs.readdirSync(microbotDir)).toEqual([]);
+    });
+
     test('gives up on a stalled download instead of hanging', async () => {
         const result = await prepare(createServer({ stall: true }));
 
-        expect(result.error).toBe(MESSAGES.stalled);
+        expect(result.error).toBe(MESSAGES.failed);
+        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining(MESSAGES.stalled));
         expect(fs.readdirSync(microbotDir)).toEqual([]);
     });
 
