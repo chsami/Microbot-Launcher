@@ -1708,6 +1708,36 @@ webview#website {
     margin: 0 0 12px;
 }
 
+.runelite-view .runelite-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 50px;
+    margin-bottom: 16px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.runelite-view .runelite-play[hidden],
+.runelite-play [hidden] {
+    display: none;
+}
+
+/* The stage already shows the error, unless the memory file is open on top of it. */
+.runelite-play-error {
+    display: none;
+    margin: -6px 0 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--red-text);
+    overflow-wrap: anywhere;
+}
+
+body:has(#account-memory:not([hidden])) .runelite-play-error:not(:empty) {
+    display: block;
+}
+
 .loader-card-later {
     margin: 0;
     font-size: 13px;

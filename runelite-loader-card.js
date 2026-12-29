@@ -11,6 +11,8 @@
         removeOnly: 'Microbot++ is still in your RuneLite.',
         notReady: 'Microbot++ is waiting for an update for the latest RuneLite.',
         open: 'Open RuneLite',
+        play: 'Play',
+        starting: 'Starting...',
         switchedOff: 'Microbot++ is switched off in your RuneLite.',
         turnOn: 'Turn Microbot++ on',
         find: 'Find RuneLite…',
@@ -122,6 +124,17 @@
         return { ...base, button: TEXT.add, action: 'install' };
     };
 
+    // The sidebar's copy of the stage's main button: always in the same place, whatever the stage shows.
+    const playView = (view) => {
+        const shown = cardView(view);
+        const working = view?.state === 'working';
+        if (shown.hidden || (!shown.button && !working)) return { hidden: true, label: '', icon: false };
+        if (working) return { hidden: false, label: TEXT.working, icon: false };
+        if (view.flash) return { hidden: false, label: TEXT.starting, icon: false };
+        const opens = shown.action === 'open';
+        return { hidden: false, label: opens ? TEXT.play : shown.button, icon: opens };
+    };
+
     const OPENERS = ['open', 'find'];
     const AUTO = 'auto:';
 
@@ -164,7 +177,7 @@
     const offersCharacters = (shown) => !shown.hidden && (OPENERS.includes(shown.action) || OPENERS.includes(shown.secondaryAction));
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, MODES, cardView, layout, stageView, listRows, characterView, proxyView, offersCharacters };
+        module.exports = { TEXT, MODES, cardView, playView, layout, stageView, listRows, characterView, proxyView, offersCharacters };
         return;
     }
 
@@ -298,6 +311,16 @@
         renderStage();
     };
 
+    const renderPlay = (disabled) => {
+        const play = $('runelite-play');
+        if (!play) return;
+        const shown = playView(latest);
+        play.hidden = shown.hidden;
+        play.disabled = disabled || latest.state === 'working';
+        $('runelite-play-label').textContent = shown.label;
+        $('runelite-play-icon').toggleAttribute('hidden', !shown.icon);
+    };
+
     const render = (view) => {
         latest = view || { visible: false };
         if (!latest.visible) mode = 'client';
@@ -318,6 +341,7 @@
         button.textContent = shown.button || '';
         button.disabled = busy || Boolean(latest.flash);
         button.dataset.action = shown.action || '';
+        renderPlay(button.disabled);
         const secondary = $('runelite-loader-open');
         if (secondary) {
             secondary.hidden = !shown.secondary;
@@ -340,6 +364,8 @@
         remove.hidden = !shown.remove;
         remove.disabled = busy;
         $('runelite-loader-error').textContent = shown.error || (latest.state === 'working' ? '' : startProblem);
+        const playError = $('runelite-play-error');
+        if (playError) playError.textContent = $('runelite-loader-error').textContent;
         const note = $('runelite-loader-note');
         if (note) note.textContent = shown.note;
         renderCharacters();
@@ -560,6 +586,11 @@
 
     const init = () => {
         $('runelite-loader-action')?.addEventListener('click', press);
+        $('runelite-play')?.addEventListener('click', () => {
+            // progress and errors show on the stage, so bring it back from behind the website
+            showWebsite(false);
+            press();
+        });
         $('runelite-loader-open')?.addEventListener('click', () => {
             const action = $('runelite-loader-open').dataset.action;
             if (action === 'open' || action === 'find') launchRuneLite(action);

@@ -124,7 +124,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     const path = require('path');
     const vm = require('vm');
     const cheerio = require('cheerio');
-    const { layout, stageView, listRows } = require('../runelite-loader-card.js');
+    const { layout, playView, stageView, listRows } = require('../runelite-loader-card.js');
 
     const LEGACY_CONTROLS = [
         'play',
@@ -158,6 +158,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
                 contains: (name) => classes.has(name)
             },
             setAttribute: (name, value) => (attributes[name] = value),
+            toggleAttribute: (name, on) => (attributes[name] = on),
             getAttribute: (name) => attributes[name],
             addEventListener: (type, fn) => (listeners[type] = fn),
             click() {
@@ -173,7 +174,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     let findResult;
 
     function loadCard(states) {
-        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later'];
+        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later', 'runelite-play', 'runelite-play-label', 'runelite-play-icon', 'runelite-play-error'];
         const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
         const options = [fakeElement({ dataset: { mode: 'client' } }), fakeElement({ dataset: { mode: 'runelite' } })];
         const sidebar = fakeElement();
@@ -242,6 +243,58 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
 
     test('the character list never collapses into a dropdown and stops growing at five rows', () => {
         expect([1, 2, 4, 5, 40].map(listRows)).toEqual([2, 2, 4, 5, 5]);
+    });
+
+    test.each([
+        [{ state: 'added', opener: 'open' }, 'Play', true],
+        [{ state: 'added', opener: 'open', flash: 'RuneLite is starting.' }, 'Starting...', false],
+        [{ state: 'added', opener: 'find' }, 'Find RuneLite…', false],
+        [{ state: 'not-added' }, 'Add Microbot++ to my RuneLite', false],
+        [{ state: 'switched-off' }, 'Turn Microbot++ on', false],
+        [{ state: 'update', reason: 'new-version' }, 'Update', false],
+        [{ state: 'working' }, 'Working...', false]
+    ])('the sidebar button for %j says %s', (view, label, icon) => {
+        expect(playView({ visible: true, ...view })).toEqual({ hidden: false, label, icon });
+    });
+
+    test('the sidebar button is hidden when there is nothing to start', () => {
+        expect(playView({ visible: true, state: 'remove-only' }).hidden).toBe(true);
+        expect(playView({ visible: false }).hidden).toBe(true);
+        expect(playView(null).hidden).toBe(true);
+    });
+
+    test('Play in the sidebar opens RuneLite once and brings the stage back from the website', async () => {
+        openResult = { ok: false, error: 'It did not start.' };
+        const card = loadCard([{ visible: true, state: 'added', opener: 'open', mode: 'runelite' }]);
+        await flush();
+        const play = card.elements['runelite-play'];
+        expect([play.hidden, play.disabled]).toEqual([false, false]);
+        card.elements['session-recorder-recordings'].click();
+        await flush();
+        expect(card.elements['runelite-stage'].hidden).toBe(true);
+
+        play.click();
+        expect(play.disabled).toBe(true);
+        play.click();
+        await flush();
+
+        expect(card.runeliteLoader.open).toHaveBeenCalledTimes(1);
+        expect(card.elements['runelite-stage'].hidden).toBe(false);
+        expect(card.elements['runelite-play-error'].textContent).toBe('It did not start.');
+        expect(play.disabled).toBe(false);
+    });
+
+    test('the sidebar button adds Microbot++ when it is not in RuneLite yet', async () => {
+        const card = loadCard([{ visible: true, state: 'not-added', mode: 'runelite' }]);
+        card.runeliteLoader.install.mockResolvedValue({ visible: true, state: 'added', opener: 'open', mode: 'runelite' });
+        await flush();
+
+        card.elements['runelite-play'].click();
+        expect(card.elements['runelite-play-label'].textContent).toBe('Working...');
+        await flush();
+
+        expect(card.runeliteLoader.install).toHaveBeenCalledTimes(1);
+        expect(card.elements['runelite-play-label'].textContent).toBe('Play');
     });
 
     test('adding Microbot++ heats the wall and swaps the intro for the progress', async () => {
