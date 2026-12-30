@@ -57,6 +57,8 @@
       "runelite-loader-card.js",
       "account-type-card.js",
       "mouse-recorder-card.js",
+      "mouse-recorder-overlay.js",
+      "mouse-recorder-overlay.html",
       "halloween.js",
       "preload.js",
       "package.json",

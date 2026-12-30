@@ -153,11 +153,13 @@ contextBridge.exposeInMainWorld('electron', {
         state: () => ipcRenderer.invoke('mouse-recorder:state'),
         start: (options) => ipcRenderer.invoke('mouse-recorder:start', options),
         stop: () => ipcRenderer.invoke('mouse-recorder:stop'),
+        showOverlay: () => ipcRenderer.invoke('mouse-recorder:show-overlay'),
         save: (choice) => ipcRenderer.invoke('mouse-recorder:save', choice),
         discard: () => ipcRenderer.invoke('mouse-recorder:discard'),
         rename: (choice) => ipcRenderer.invoke('mouse-recorder:rename', choice),
         remove: (choice) => ipcRenderer.invoke('mouse-recorder:remove', choice),
-        onStatus: (func) => ipcRenderer.on('mouse-recorder:status', (event, data) => func(data))
+        onStatus: (func) => ipcRenderer.on('mouse-recorder:status', (event, data) => func(data)),
+        onOpen: (func) => ipcRenderer.on('mouse-recorder:open', () => func())
     },
     sessionRecorder: {
         state: () => ipcRenderer.invoke('session-recorder:state'),

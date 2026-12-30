@@ -33,6 +33,7 @@ module.exports = function setupMouseRecorder(deps) {
     const getWindow = deps.getWindow || (() => null);
     const source = deps.source || createInputSource(deps);
     const now = deps.now || Date.now;
+    const overlay = deps.overlay || null;
     const file = path.join(directory, UNSAVED_FILE);
 
     let phase = 'idle';
@@ -53,10 +54,12 @@ module.exports = function setupMouseRecorder(deps) {
         needsPassword: source.needsPassword === true,
         seconds: phase === 'recording' ? Math.round((now() - startedAt) / 1000) : unsaved?.seconds || 0,
         counts: phase === 'recording' ? collector.counts() : unsaved?.counts || null,
-        progress
+        progress,
+        overlayHidden: phase === 'recording' && overlay?.isHidden() === true
     });
 
     const push = () => {
+        overlay?.update(view());
         const win = getWindow();
         if (win && !win.isDestroyed()) win.webContents.send('mouse-recorder:status', view());
     };
@@ -138,6 +141,21 @@ module.exports = function setupMouseRecorder(deps) {
         push();
         return view();
     };
+
+    /** Stopping from the overlay leaves the member in another program, so the launcher comes up to name the recording. */
+    const finishFromOverlay = () => {
+        finish();
+        deps.showLauncher?.();
+        const win = getWindow();
+        if (win && !win.isDestroyed()) win.webContents.send('mouse-recorder:open');
+    };
+
+    const showOverlay = () => {
+        overlay?.show();
+        return view();
+    };
+
+    overlay?.listen({ onStop: finishFromOverlay, onHide: push });
 
     const keep = () => {
         try {
@@ -272,6 +290,7 @@ module.exports = function setupMouseRecorder(deps) {
     ipcMain.handle('mouse-recorder:state', () => state());
     ipcMain.handle('mouse-recorder:start', (_event, options) => start(options));
     ipcMain.handle('mouse-recorder:stop', () => finish());
+    ipcMain.handle('mouse-recorder:show-overlay', () => showOverlay());
     ipcMain.handle('mouse-recorder:save', (_event, choice) => save(choice));
     ipcMain.handle('mouse-recorder:discard', () => discard());
     ipcMain.handle('mouse-recorder:rename', (_event, choice) => rename(choice));

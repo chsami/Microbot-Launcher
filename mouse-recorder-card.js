@@ -4,8 +4,8 @@
     const NEW_STYLE = 'new';
 
     const TEXT = {
-        open: 'Record or manage your styles',
-        rowIdle: 'Record your own hand, and Microbot++ can move and type like you.',
+        rowIdle: 'Record how you move, click and type',
+        rowStyles: (names) => `${names.length === 1 ? names[0] : `${names.length} styles`}. Record or manage`,
         rowRecording: (time) => `Recording, ${time}`,
         rowReview: 'A recording is waiting to be saved.',
         record: 'Record',
@@ -64,7 +64,7 @@
         const styles = state?.styles || [];
         const live = phase === 'recording';
         const kept = phase === 'review' || phase === 'saving';
-        let row = TEXT.rowIdle;
+        let row = styles.length ? TEXT.rowStyles(styles.map((style) => style.name)) : TEXT.rowIdle;
         if (live) row = TEXT.rowRecording(time);
         else if (kept) row = TEXT.rowReview;
         return {
@@ -74,6 +74,7 @@
             showIntro: phase === 'idle' || phase === 'starting',
             showMeter: live || kept,
             showSave: kept,
+            showOverlay: live && state.overlayHidden === true,
             busy: phase === 'starting' || phase === 'saving',
             time,
             lead: live ? TEXT.recording : phase === 'saving' ? TEXT.saving(state.progress) : kept ? TEXT.review : '',
@@ -175,8 +176,7 @@
     const render = (state) => {
         latest = state;
         const view = recorderView(state);
-        const row = $('mouse-recorder-row');
-        row.classList.toggle('recording', view.live);
+        $('mouse-recorder-open').classList.toggle('recording', view.live);
         $('mouse-recorder-hint').textContent = view.row;
         $('recorder-intro').hidden = !view.showIntro;
         $('recorder-password').textContent = view.password;
@@ -195,6 +195,7 @@
         $('recorder-fill').style.transform = `scaleX(${view.filled})`;
         $('recorder-goal').textContent = view.goal;
         $('recorder-save-form').hidden = !view.showSave;
+        $('recorder-overlay').hidden = !view.showOverlay;
         drawTargets(view.targets);
         drawStyles(view.styles);
         $('recorder-start').hidden = !view.showIntro;
@@ -262,7 +263,7 @@
 
     const init = () => {
         if (!api() || !$('mouse-recorder')) return;
-        $('mouse-recorder-row').classList.remove('hidden');
+        $('mouse-recorder-open').hidden = false;
         $('mouse-recorder-open').addEventListener('click', open);
         $('recorder-close').addEventListener('click', close);
         $('recorder-start').addEventListener('click', () => {
@@ -274,12 +275,17 @@
             event.preventDefault();
             save();
         });
+        $('recorder-overlay').addEventListener('click', () => run(() => api().showOverlay()));
         $('recorder-discard').addEventListener('click', discard);
         $('recorder-target').addEventListener('change', () => render(latest));
         $('mouse-recorder').addEventListener('keydown', (event) => {
             if (event.key === 'Escape') close();
         });
         api().onStatus((state) => render(state));
+        api().onOpen(() => {
+            document.querySelector('.mode-option[data-mode="runelite"]')?.click();
+            open();
+        });
         window.electron?.ipcRenderer?.receive('auth:changed', refresh);
         refresh();
     };

@@ -29,3 +29,15 @@ test('each phase shows its own part', () => {
 test('the sidebar keeps saying that it records', () => {
     expect(recorderView({ phase: 'recording', seconds: 252 }).row).toBe('Recording, 4:12');
 });
+
+test('the button names the style there is, or counts them', () => {
+    expect(recorderView({ phase: 'idle', styles: [] }).row).toBe('Record how you move, click and type');
+    expect(recorderView({ phase: 'idle', styles: [desk] }).row).toBe('Desk. Record or manage');
+    expect(recorderView({ phase: 'idle', styles: [desk, emulator] }).row).toBe('2 styles. Record or manage');
+});
+
+test('a hidden overlay can be asked back while it records', () => {
+    expect(recorderView({ phase: 'recording', overlayHidden: true }).showOverlay).toBe(true);
+    expect(recorderView({ phase: 'recording', overlayHidden: false }).showOverlay).toBe(false);
+    expect(recorderView({ phase: 'review', overlayHidden: true }).showOverlay).toBe(false);
+});
