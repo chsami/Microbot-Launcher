@@ -137,8 +137,9 @@ contextBridge.exposeInMainWorld('electron', {
         find: () => ipcRenderer.invoke('runelite-loader:find'),
         characters: () => ipcRenderer.invoke('runelite-loader:characters'),
         setCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:set-character', accountId),
-        setProxy: (proxyId) => ipcRenderer.invoke('runelite-loader:set-proxy', proxyId),
+        linkProxy: (accountId, proxyId) => ipcRenderer.invoke('runelite-loader:link-proxy', accountId, proxyId),
         login: (accountId) => ipcRenderer.invoke('runelite-loader:login', accountId),
+        removeCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:remove-character', accountId),
         removeCharacters: () => ipcRenderer.invoke('runelite-loader:remove-characters'),
         accountType: (accountId) => ipcRenderer.invoke('runelite-loader:account-type', accountId),
         setAccountType: (accountId, choice) => ipcRenderer.invoke('runelite-loader:set-account-type', accountId, choice),
@@ -148,6 +149,18 @@ contextBridge.exposeInMainWorld('electron', {
         onLaunchStatus: (func) => ipcRenderer.on('runelite-loader:launch-status', (event, data) => func(data)),
         onStartProblem: (func) => ipcRenderer.on('runelite-loader:start-problem', (event, data) => func(data)),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
+    },
+    mouseRecorder: {
+        state: () => ipcRenderer.invoke('mouse-recorder:state'),
+        start: (options) => ipcRenderer.invoke('mouse-recorder:start', options),
+        stop: () => ipcRenderer.invoke('mouse-recorder:stop'),
+        showOverlay: () => ipcRenderer.invoke('mouse-recorder:show-overlay'),
+        save: (choice) => ipcRenderer.invoke('mouse-recorder:save', choice),
+        discard: () => ipcRenderer.invoke('mouse-recorder:discard'),
+        rename: (choice) => ipcRenderer.invoke('mouse-recorder:rename', choice),
+        remove: (choice) => ipcRenderer.invoke('mouse-recorder:remove', choice),
+        onStatus: (func) => ipcRenderer.on('mouse-recorder:status', (event, data) => func(data)),
+        onOpen: (func) => ipcRenderer.on('mouse-recorder:open', () => func())
     },
     sessionRecorder: {
         state: () => ipcRenderer.invoke('session-recorder:state'),

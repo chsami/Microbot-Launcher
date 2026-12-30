@@ -23,6 +23,7 @@ process.on('uncaughtException', (error) => {
 
 let mainWindow = null;
 let remoteStart = null;
+let mouseRecorder = null;
 
 // Ensure the .microbot directory exists
 require(path.join(__dirname, 'libs', 'private-directory.js')).ensurePrivateDirectory(fs, microbotDir, log);
@@ -148,6 +149,37 @@ async function loadLibraries() {
                 log.error('Error setting up ordered accounts:', orderedAccountsError);
             }
         }
+        if (apiAuth) {
+            try {
+                const { powerMonitor, screen, systemPreferences } = require('electron');
+                mouseRecorder = require(path.join(__dirname, 'libs', 'mouse-recorder.js'))({
+                    ipcMain,
+                    log,
+                    fs,
+                    spawn,
+                    auth: apiAuth,
+                    powerMonitor,
+                    directory: path.join(microbotDir, 'mouse-recorder'),
+                    version: packageJson.version,
+                    scale: () => screen.getPrimaryDisplay().scaleFactor,
+                    trusted: () => systemPreferences.isTrustedAccessibilityClient(true),
+                    getWindow: () => mainWindow,
+                    showLauncher: () => background.showWindow(),
+                    overlay: require(path.join(__dirname, 'libs', 'mouse-recorder-overlay.js'))({
+                        BrowserWindow,
+                        ipcMain,
+                        screen,
+                        shell,
+                        log,
+                        fs,
+                        file: path.join(microbotDir, 'mouse-recorder', 'overlay.json')
+                    })
+                });
+                app.on('will-quit', () => mouseRecorder.stop());
+            } catch (mouseRecorderError) {
+                log.error('Error setting up the mouse recorder:', mouseRecorderError);
+            }
+        }
         try {
             deps.alerts = require(path.join(__dirname, 'libs', 'client-alerts.js'))({
                 ipcMain,
@@ -258,6 +290,8 @@ async function createWindow() {
     const indexFile = path.join(__dirname, 'index.html');
     windowGuard.guardWindow(mainWindow.webContents, { indexUrl: pathToFileURL(indexFile).href, shell, log });
     background.attachWindow(mainWindow);
+    // The overlay is a window too, so it would keep the launcher running after its own window closed.
+    mainWindow.on('closed', () => mouseRecorder?.stop());
 
     if (process.platform === 'darwin') {
         mainWindow.setWindowButtonVisibility(false);

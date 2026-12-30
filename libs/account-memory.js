@@ -157,6 +157,18 @@ module.exports = function setupAccountMemory(deps) {
         }
     };
 
+    /** The names and ids of an account's type, without its levels: what its card in the launcher shows. */
+    const typeOf = (accountId) => {
+        try {
+            const notes = readNotes(readText(fileFor(accountId)) || '');
+            const { mode, build, ownMode, ownBuild } = describe(notes[MODE_TOPIC], notes[BUILD_TOPIC]);
+            return { mode, build, modeName: types.findMode(mode)?.name || ownMode, buildName: types.findBuild(build)?.name || ownBuild };
+        } catch (error) {
+            log.warn(`Could not read an account's type: ${error?.code || 'unknown error'}`);
+            return null;
+        }
+    };
+
     const save = (accountId, { mode, build }) => {
         const file = fileFor(accountId);
         const date = localDate(now());
@@ -247,7 +259,7 @@ module.exports = function setupAccountMemory(deps) {
         }
     };
 
-    return { plan, choose, added, openFile, saveFile, showFile };
+    return { plan, typeOf, choose, added, openFile, saveFile, showFile };
 };
 
 Object.assign(module.exports, { MESSAGES, HEADER, MODE_TOPIC, BUILD_TOPIC, NEW_ACCOUNT_KEY, characterKey, readNotes, putNote });

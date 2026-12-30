@@ -124,7 +124,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     const path = require('path');
     const vm = require('vm');
     const cheerio = require('cheerio');
-    const { layout, playView, stageView, listRows } = require('../runelite-loader-card.js');
+    const { layout, playView, stageView } = require('../runelite-loader-card.js');
 
     const LEGACY_CONTROLS = [
         'play',
@@ -239,10 +239,6 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         [{ state: 'working' }, 'heating']
     ])('stage heat for %j is %s', (view, heat) => {
         expect(stageView({ visible: true, ...view }, 'runelite', false).heat).toBe(heat);
-    });
-
-    test('the character list never collapses into a dropdown and stops growing at five rows', () => {
-        expect([1, 2, 4, 5, 40].map(listRows)).toEqual([2, 2, 4, 5, 5]);
     });
 
     test.each([

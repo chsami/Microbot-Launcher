@@ -122,7 +122,7 @@
         if (sidebar) {
             snow = snowEngine()({
                 root: sidebar,
-                catchers: '.sidebar :is(.play-button:not(:disabled), .add-accounts, .account-action.primary)',
+                catchers: '.sidebar :is(.play-button:not(:disabled), .add-accounts, .account-card:not(.account-card--quiet) .account-action.primary, .loader-card-actions .account-action.primary)',
                 count: 45,
                 giftRate: 0.05,
                 zIndex: 40,

@@ -187,21 +187,21 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect((await ipcMain.invoke('runelite-loader:remove-characters')).removed).toBe(4);
         });
 
-        test('drops a chosen proxy that only came from a removed account', async () => {
-            writeSettings({ runeliteProxy: '203.0.113.7:1080:user:secretpass' });
+        test('drops links to removed accounts, and a proxy that only came from one', async () => {
+            writeSettings({ runeliteProxies: { '': '203.0.113.7:1080:user:secretpass', 'char-old': '198.51.100.2:1080' } });
 
             await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
 
-            expect(readSettings().runeliteProxy).toBeNull();
+            expect(readSettings().runeliteProxies).toEqual({});
         });
 
-        test('keeps a chosen proxy that is still saved in the launcher', async () => {
+        test('keeps the proxy of RuneLite without a character while it is still saved', async () => {
             fs.writeFileSync(path.join(microbotDir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '198.51.100.2:1080' }] }));
             writeSettings({ runeliteProxy: '198.51.100.2:1080' });
 
             await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
 
-            expect(readSettings().runeliteProxy).toBe('198.51.100.2:1080');
+            expect(readSettings()).toMatchObject({ runeliteProxy: null, runeliteProxies: { '': '198.51.100.2:1080' } });
         });
 
         test('says so when accounts.json cannot be removed', async () => {
@@ -211,6 +211,52 @@ describe('characters on the Microbot in RuneLite card', () => {
 
             expect(result.error).toBe(MESSAGES.notRemoved);
             expect(result.characters).toHaveLength(4);
+        });
+    });
+
+    describe('removing one character', () => {
+        const remove = (ipcMain, id) => ipcMain.invoke('runelite-loader:remove-character', id);
+
+        test('deletes only that account, its login for RuneLite, its proxy link and the choice', async () => {
+            writeSettings({ runeliteProxies: { 'char-new': '198.51.100.2:1080', 'char-old': '198.51.100.3:1080' } });
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            launcherWrite(ACCOUNTS[1]);
+            const kept = readAccountsFile().filter((account) => account.accountId !== 'char-new');
+
+            const result = await remove(ipcMain, 'char-new');
+
+            expect(result).toMatchObject({ removed: 1, chosen: null, missing: null });
+            expect(result.error).toBeUndefined();
+            expect(result.characters.map(({ accountId }) => accountId)).not.toContain('char-new');
+            expect(result.characters).toHaveLength(3);
+            expect(readAccountsFile()).toEqual(kept);
+            expect(fs.existsSync(credentialsFile())).toBe(false);
+            expect(readSettings()).toMatchObject({ runeliteCharacter: null, runeliteProxies: { 'char-old': '198.51.100.3:1080' } });
+        });
+
+        test('leaves the choice and the RuneLite login of another character alone', async () => {
+            writeSettings({});
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            launcherWrite(ACCOUNTS[1]);
+
+            const result = await remove(ipcMain, 'char-old');
+
+            expect(result.chosen).toBe('char-new');
+            expect(fs.existsSync(credentialsFile())).toBe(true);
+        });
+
+        test('an unknown character removes nothing', async () => {
+            const { ipcMain } = setupLoader();
+            for (const id of ['char-gone', '', undefined]) expect((await remove(ipcMain, id)).error).toBe(MESSAGES.unknown);
+            expect(readAccountsFile()).toHaveLength(5);
+        });
+
+        test('waits for an open Jagex login', async () => {
+            const { ipcMain } = setupLoader({ jagexAuth: { authFlowRunning: () => true, startAuthFlow: jest.fn() } });
+            expect((await remove(ipcMain, 'char-old')).error).toBe(MESSAGES.loginOpenRemove);
+            expect(readAccountsFile()).toHaveLength(5);
         });
     });
 
@@ -260,25 +306,101 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(readSettings()).toHaveProperty('runeliteCharacter', null);
         });
 
-        test('the RuneLite proxy follows the chosen character until another is picked, and picking a character follows it again', async () => {
-            const { ipcMain } = setupLoader();
-            const followed = await ipcMain.invoke('runelite-loader:set-character', 'char-new');
-            const own = followed.proxies.find((proxy) => proxy.label === '203.0.113.7:1080');
-            expect(own).toBeTruthy();
-            expect(followed.proxy).toBe(own.id);
-            expect(JSON.stringify(followed)).not.toContain('secretpass');
+        describe('proxy links', () => {
+            const OWN = '203.0.113.7:1080:user:secretpass';
+            const HOME = '198.51.100.2:1080:ana:pw';
+            const save = (proxies) => fs.writeFileSync(path.join(microbotDir, 'resource_versions.json'), JSON.stringify({ proxies }));
+            const proxyOf = (data, id) => data.proxies.find((proxy) => proxy.id === data.characters.find((character) => character.accountId === id).proxyId)?.location || '';
+            const characters = () => setupRuneliteCharacters({
+                fs,
+                log,
+                microbotDir,
+                home,
+                settingsFile,
+                readSettings,
+                writeSetting: (key, value) => {
+                    writeSettings({ ...readSettings(), [key]: value });
+                    return true;
+                },
+                checkSession
+            });
 
-            expect((await ipcMain.invoke('runelite-loader:set-proxy', '')).proxy).toBe('');
-            expect(readSettings()).toHaveProperty('runeliteProxy', '');
-            expect((await ipcMain.invoke('runelite-loader:set-character', 'char-old')).proxy).toBe('');
-            expect((await ipcMain.invoke('runelite-loader:set-character', 'char-new')).proxy).toBe(own.id);
-            expect((await ipcMain.invoke('runelite-loader:set-proxy', 'no-such-id')).error).toBe(MESSAGES.unknownProxy);
+            beforeEach(() => save([{ name: 'Home', address: HOME }]));
+
+            test('every character keeps its own proxy, whichever one is chosen', () => {
+                const loader = characters();
+                const home = loader.list().proxies.find((proxy) => proxy.name === 'Home').id;
+                expect(proxyOf(loader.list(), 'char-new')).toBe('203.0.113.7:1080');
+
+                loader.linkProxy('char-old', home);
+                const data = loader.linkProxy('char-new', '');
+                expect([proxyOf(data, 'char-old'), proxyOf(data, 'char-new')]).toEqual(['198.51.100.2:1080', '']);
+                expect(JSON.stringify(data)).not.toMatch(/secretpass|ana:pw/);
+
+                loader.choose('char-old');
+                expect(loader.proxyAddress()).toBe(HOME);
+                loader.choose('char-new');
+                expect(loader.proxyAddress()).toBe('');
+                loader.choose('char-old');
+                expect(loader.proxyAddress()).toBe(HOME);
+                loader.choose(null);
+                expect(loader.proxyAddress()).toBe('');
+                expect(readAccountsFile().find((account) => account.accountId === 'char-new').proxyIp).toBe(OWN);
+            });
+
+            test('the Jagex login of a character is checked through its linked proxy', async () => {
+                const loader = characters();
+                loader.linkProxy('char-old', loader.list().proxies.find((proxy) => proxy.name === 'Home').id);
+                loader.choose('char-old');
+                await loader.prepare();
+                expect(checkSession.mock.calls[0][0]).toMatchObject({ accountId: 'char-old', proxyIp: HOME });
+            });
+
+            test('the single proxy of older versions stays with the character it was chosen for', () => {
+                writeSettings({ runeliteCharacter: 'char-old', runeliteProxy: HOME });
+                const loader = characters();
+                expect(proxyOf(loader.list(), 'char-old')).toBe('198.51.100.2:1080');
+                expect(loader.proxyAddress()).toBe(HOME);
+
+                loader.choose(null);
+                expect(loader.proxyAddress()).toBe('');
+                expect(readSettings()).toMatchObject({ runeliteProxy: null, runeliteProxies: { 'char-old': HOME } });
+                loader.choose('char-old');
+                expect(loader.proxyAddress()).toBe(HOME);
+            });
+
+            test('a link follows a Microbot proxy to its new password', () => {
+                writeSettings({ runeliteCharacter: 'char-old', runeliteProxies: { 'char-old': HOME } });
+                save([{ name: 'Home', address: '198.51.100.2:1080:ana:next', planId: 'plan-1' }]);
+                expect(characters().proxyAddress()).toBe('198.51.100.2:1080:ana:next');
+            });
+
+            test('another supplier’s proxy at the same address is not swapped in', () => {
+                writeSettings({ runeliteCharacter: 'char-old', runeliteProxies: { 'char-old': HOME } });
+                save([{ name: 'Other', address: '198.51.100.2:1080:bob:pw' }]);
+                expect(characters().proxyAddress()).toBe(HOME);
+            });
+
+            test('a linked proxy that was removed from the launcher stays visible while it is used', () => {
+                writeSettings({ runeliteCharacter: 'char-old', runeliteProxies: { 'char-old': HOME } });
+                save([]);
+                const loader = characters();
+                expect(proxyOf(loader.list(), 'char-old')).toBe('198.51.100.2:1080');
+                expect(loader.proxyAddress()).toBe(HOME);
+            });
+
+            test('unknown accounts and proxies are refused', async () => {
+                const { ipcMain } = setupLoader();
+                expect((await ipcMain.invoke('runelite-loader:link-proxy', 'char-gone', '')).error).toBe(MESSAGES.unknown);
+                expect((await ipcMain.invoke('runelite-loader:link-proxy', 'char-old', 'no-such-id')).error).toBe(MESSAGES.unknownProxy);
+                expect(readSettings().runeliteProxies).toBeUndefined();
+            });
         });
 
         test('an unknown character is refused and not saved', async () => {
             const result = await setupLoader().ipcMain.invoke('runelite-loader:set-character', 'char-gone');
 
-            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.' });
+            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.' });
             expect(readSettings().runeliteCharacter).toBeUndefined();
         });
 
@@ -453,11 +575,11 @@ describe('characters on the Microbot in RuneLite card', () => {
 
             writeSettings({ runeliteCharacter: 'char-old' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check zezima's Jagex login. Check your connection, or choose None to log in inside RuneLite."
+                "Couldn't check zezima's Jagex login. Check your connection, or choose No account to log in inside RuneLite."
             );
             writeSettings({ runeliteCharacter: 'char-new' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, or choose None to log in inside RuneLite."
+                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, or choose No account to log in inside RuneLite."
             );
             checkSession.mockRejectedValue(new Error('boom'));
             expect((await setupLoader({ spawn }).loader.openRuneLite()).ok).toBe(false);
