@@ -65,8 +65,8 @@ module.exports = function setupProxyChoices({ fs, path, microbotDir }) {
             const endpoint = parseProxyEndpoint(value);
             if (!endpoint) return;
             const location = `${endpoint.host}:${endpoint.port}`;
-            const label = typeof name === 'string' && name.trim() ? `${name.trim()} (${location})` : location;
-            proxies.push({ address: value, label });
+            const given = typeof name === 'string' ? name.trim() : '';
+            proxies.push({ address: value, label: given ? `${given} (${location})` : location, name: given, location });
         };
         (Array.isArray(properties.proxies) ? properties.proxies : []).forEach((entry) => add(entry?.name, entry?.address));
         add('', properties.proxyip);

@@ -55,6 +55,7 @@
       "profiles-screen.js",
       "setup-guide.js",
       "runelite-loader-card.js",
+      "proxy-links-card.js",
       "account-type-card.js",
       "mouse-recorder-card.js",
       "mouse-style-progress.js",

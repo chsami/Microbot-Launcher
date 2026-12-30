@@ -3199,6 +3199,7 @@ function saveProxies(update, { renderList = true } = {}) {
         await window.electron.writeProperties(properties);
         renderProxySelect(next.proxies, next.selected);
         if (renderList) renderProxyList(next.proxies, next.selected);
+        window.refreshRuneliteCharacters?.();
         return next;
     });
 }

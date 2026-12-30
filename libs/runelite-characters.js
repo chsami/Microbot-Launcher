@@ -2,11 +2,16 @@ const path = require('path');
 const { orderAccounts } = require('./accounts-loader.js');
 const setupProxyChoices = require('./proxy-choices.js');
 const { parseProxyEndpoint } = setupProxyChoices;
+const { rentalKey } = require('./rented-proxies.js');
 const { refreshSession, peekSession, sessionExpired } = require('./jagex-session.js');
 const credentials = require('./overwrite-credential-properties.js');
 
 const CHARACTER_KEY = 'runeliteCharacter';
+// One proxy for whichever character was chosen: replaced by LINKS_KEY, still read once from older settings.
 const PROXY_KEY = 'runeliteProxy';
+// accountId to proxy address, '' for no proxy. NO_CHARACTER is RuneLite without a character.
+const LINKS_KEY = 'runeliteProxies';
+const NO_CHARACTER = '';
 const SESSION_TIMEOUT_MS = 20000;
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -20,7 +25,7 @@ const MESSAGES = {
     notSaved: (name) => `${name}'s login could not be saved for RuneLite. Check that the .runelite folder in your home folder is writable, then try again.`,
     unknown: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
     notChosen: "Couldn't save which character to log in as. Pick it again.",
-    proxyNotSaved: "Couldn't save the proxy choice. Pick it again.",
+    proxyNotSaved: "Couldn't save the proxy link. Try it again.",
     unknownProxy: 'That proxy is no longer saved in the launcher. Pick another one.',
     settings: "The launcher settings file (launcher-settings.json) can't be read, so the launcher doesn't know which character to log in as. Fix or delete that file in the .microbot folder, then try again.",
     loginOpen: 'A Jagex login is already open in your browser.',
@@ -123,18 +128,56 @@ module.exports = function setupRuneliteCharacters(deps) {
 
     const proxyChoices = setupProxyChoices({ fs, path, microbotDir });
 
-    const savedProxies = () => proxyChoices.savedProxies(readProperties(), rawAccounts());
-
-    const chosenAddress = (settings, accounts) => {
-        const chosen = settings[PROXY_KEY];
-        if (typeof chosen === 'string') return chosen.trim();
-        const saved = settings[CHARACTER_KEY];
-        const account = typeof saved === 'string' ? find(accounts, saved) : null;
-        return account && typeof account.proxyIp === 'string' ? account.proxyIp.trim() : '';
+    const sameEndpoint = (a, b) => {
+        const [one, two] = [parseProxyEndpoint(a), parseProxyEndpoint(b)];
+        return Boolean(one && two && one.host === two.host && one.port === two.port);
     };
 
+    // Proxies from Microbot get new passwords; the link follows the proxy, not the old password.
+    const currentAddress = (address, properties) => {
+        const value = address.trim();
+        const saved = Array.isArray(properties.proxies) ? properties.proxies.filter((entry) => typeof entry?.address === 'string') : [];
+        if (saved.some((entry) => entry.address.trim() === value)) return value;
+        const rental = rentalKey(value);
+        const match = saved.find((entry) => (rental ? rentalKey(entry.address) === rental : entry.planId && sameEndpoint(entry.address, value)));
+        return match ? match.address.trim() : value;
+    };
+
+    const chosenId = (settings, accounts) => {
+        const saved = settings[CHARACTER_KEY];
+        if (typeof saved === 'string') return saved;
+        return (saved === undefined && fileCharacter(accounts)) || NO_CHARACTER;
+    };
+
+    const readLinks = (settings, accounts) => {
+        const saved = settings[LINKS_KEY];
+        const links = new Map(Object.entries(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}).filter(([, address]) => typeof address === 'string'));
+        const old = settings[PROXY_KEY];
+        const id = chosenId(settings, accounts);
+        if (typeof old === 'string' && !links.has(id)) links.set(id, old.trim());
+        return links;
+    };
+
+    const saveLinks = (links) => {
+        if (!writeSetting(LINKS_KEY, Object.fromEntries(links))) return false;
+        return typeof (readSettings() || {})[PROXY_KEY] !== 'string' || Boolean(writeSetting(PROXY_KEY, null));
+    };
+
+    // An account without a link keeps the proxy it was added through.
+    const linkedAddress = (account, links, properties) => {
+        const own = account && typeof account.proxyIp === 'string' ? account.proxyIp : '';
+        return currentAddress(links.get(account ? String(account.accountId) : NO_CHARACTER) ?? own, properties);
+    };
+
+    const throughLink = (account) => ({ ...account, proxyIp: linkedAddress(account, readLinks(readSettings() || {}, readAccounts()), readProperties()) });
+
+    const savedProxies = (linked = []) => proxyChoices.savedProxies(readProperties(), [...rawAccounts(), ...linked.map((proxyIp) => ({ proxyIp }))]);
+
     const proxyAddress = () => {
-        const address = chosenAddress(readSettings() || {}, readAccounts());
+        const settings = readSettings() || {};
+        const accounts = readAccounts();
+        const account = find(accounts, chosenId(settings, accounts));
+        const address = linkedAddress(account, readLinks(settings, accounts), readProperties());
         return address && parseProxyEndpoint(address) ? address : '';
     };
 
@@ -154,34 +197,40 @@ module.exports = function setupRuneliteCharacters(deps) {
         const saved = settings[CHARACTER_KEY];
         const picked = saved === null || typeof saved === 'string';
         const known = typeof saved === 'string' && find(accounts, saved);
+        const links = readLinks(settings, accounts);
+        const properties = readProperties();
+        const addresses = new Map([null, ...accounts].map((account) => [account, linkedAddress(account, links, properties)]));
+        const proxies = savedProxies([...addresses.values()]);
+        const idOf = (account) => proxies.find((proxy) => proxy.address === addresses.get(account))?.id || '';
         return {
             characters: [...accounts].sort(byName).map((account) => ({
                 accountId: String(account.accountId),
                 displayName: String(account.displayName),
-                proxy: proxyHost(account.proxyIp)
+                proxy: proxyHost(addresses.get(account)),
+                proxyId: idOf(account)
             })),
             chosen: picked ? (known ? saved : null) : fileCharacter(accounts),
             picked,
             missing: typeof saved === 'string' && !known ? saved : null,
             proxiesSaved: proxiesSaved(),
-            ...proxyList(settings, accounts)
+            proxies: proxies.map(({ id, label, name, location }) => ({ id, label, name, location })),
+            noCharacterProxyId: idOf(null)
         };
     };
 
-    const proxyList = (settings, accounts) => {
-        const proxies = savedProxies();
-        const address = chosenAddress(settings, accounts);
-        const match = proxies.find((proxy) => proxy.address === address);
-        return { proxies: proxies.map((proxy) => ({ id: proxy.id, label: proxy.label })), proxy: match ? match.id : '' };
-    };
-
-    const chooseProxy = (id) => {
-        const proxy = typeof id === 'string' && id ? savedProxies().find((entry) => entry.id === id) : null;
-        if (id && !proxy) return { ...list(), error: MESSAGES.unknownProxy };
+    const linkProxy = (accountId, proxyId) => {
+        const id = typeof accountId === 'string' ? accountId : NO_CHARACTER;
+        const accounts = readAccounts();
+        if (id !== NO_CHARACTER && !find(accounts, id)) return { ...list(), error: MESSAGES.unknown };
+        const links = readLinks(readSettings() || {}, accounts);
+        const properties = readProperties();
+        const known = savedProxies([null, ...accounts].map((account) => linkedAddress(account, links, properties)));
+        const proxy = typeof proxyId === 'string' && proxyId ? known.find((entry) => entry.id === proxyId) : null;
+        if (proxyId && !proxy) return { ...list(), error: MESSAGES.unknownProxy };
         try {
-            if (!writeSetting(PROXY_KEY, proxy ? proxy.address : '')) return { ...list(), error: MESSAGES.proxyNotSaved };
+            if (!saveLinks(links.set(id, proxy ? proxy.address : ''))) return { ...list(), error: MESSAGES.proxyNotSaved };
         } catch (error) {
-            log.warn(`Could not save the RuneLite proxy: ${error?.message || error}`);
+            log.warn(`Could not save a RuneLite proxy link: ${error?.message || error}`);
             return { ...list(), error: MESSAGES.proxyNotSaved };
         }
         return list();
@@ -189,10 +238,13 @@ module.exports = function setupRuneliteCharacters(deps) {
 
     const choose = (accountId) => {
         const id = typeof accountId === 'string' && accountId ? accountId : null;
-        if (id && !find(readAccounts(), id)) return { ...list(), error: MESSAGES.unknown };
+        const accounts = readAccounts();
+        if (id && !find(accounts, id)) return { ...list(), error: MESSAGES.unknown };
         try {
+            const settings = readSettings() || {};
+            // The old single choice belongs to the character it was made for, so it moves before that changes.
+            if (typeof settings[PROXY_KEY] === 'string' && !saveLinks(readLinks(settings, accounts))) return { ...list(), error: MESSAGES.notChosen };
             if (!writeSetting(CHARACTER_KEY, id)) return { ...list(), error: MESSAGES.notChosen };
-            if ((readSettings() || {})[PROXY_KEY] !== undefined) writeSetting(PROXY_KEY, null);
         } catch (error) {
             log.warn(`Could not save the RuneLite character: ${error?.message || error}`);
             return { ...list(), error: MESSAGES.notChosen };
@@ -227,7 +279,7 @@ module.exports = function setupRuneliteCharacters(deps) {
         if (!account) return { ok: true };
         const name = String(account.displayName);
         onChecking(name);
-        const result = await check({ ...account, sessionId: login.sessionId }, checkSavedLogin);
+        const result = await check({ ...throughLink(account), sessionId: login.sessionId }, checkSavedLogin);
         if (!result?.ok && sessionExpired(result)) {
             log.warn('The Jagex login in credentials.properties has expired; RuneLite starts on its login screen.');
             return { ok: true, notice: MESSAGES.savedExpired(name), relogin: true, accountId: String(account.accountId) };
@@ -253,10 +305,11 @@ module.exports = function setupRuneliteCharacters(deps) {
         const account = typeof saved === 'string' ? find(readAccounts(), saved) : null;
         if (!account) return { ok: false, error: MESSAGES.unknown };
         const name = String(account.displayName);
-        const proxy = proxyHost(account.proxyIp);
+        const linked = throughLink(account);
+        const proxy = proxyHost(linked.proxyIp);
         if (!account.sessionId) return { ok: false, error: MESSAGES.expired(name), relogin: true, accountId: saved };
         onChecking(name);
-        const result = await check(account);
+        const result = await check(linked);
         if (!result?.ok) {
             const expired = sessionExpired(result);
             log.warn(`The chosen character's Jagex login ${expired ? 'has expired' : 'could not be checked'}; RuneLite was not started.`);
@@ -280,7 +333,7 @@ module.exports = function setupRuneliteCharacters(deps) {
         const before = readAccounts();
         const target = typeof accountId === 'string' && accountId ? find(before, accountId) : null;
         if (accountId && !target) return { ...list(), error: MESSAGES.unknown };
-        const proxyIp = target && typeof target.proxyIp === 'string' ? target.proxyIp.trim() : '';
+        const proxyIp = target ? throughLink(target).proxyIp : '';
         loginRunning = true;
         try {
             await startAuthFlow({ proxy: { proxyIp }, keepProxies: true });
@@ -305,7 +358,9 @@ module.exports = function setupRuneliteCharacters(deps) {
     const removeAll = () => {
         if (loginRunning || auth().authFlowRunning?.()) return { ...list(), error: MESSAGES.loginOpenRemove };
         if (preparing > 0) return { ...list(), error: MESSAGES.startingRemove };
-        const count = readAccounts().length;
+        const accounts = readAccounts();
+        const count = accounts.length;
+        const kept = readLinks(readSettings() || {}, accounts).get(NO_CHARACTER);
         try {
             fs.rmSync(accountsFile, { force: true });
         } catch (error) {
@@ -314,11 +369,10 @@ module.exports = function setupRuneliteCharacters(deps) {
         }
         const settings = readSettings() || {};
         clearLauncherLogin(settings);
-        const proxy = settings[PROXY_KEY];
-        const proxyGone = typeof proxy === 'string' && proxy.trim() && !savedProxies().some((entry) => entry.address === proxy.trim());
+        const keep = kept && savedProxies().some((entry) => entry.address === currentAddress(kept, readProperties()));
         try {
             if (typeof settings[CHARACTER_KEY] === 'string') writeSetting(CHARACTER_KEY, null);
-            if (proxyGone) writeSetting(PROXY_KEY, null);
+            if (settings[LINKS_KEY] || typeof settings[PROXY_KEY] === 'string') saveLinks(new Map(keep ? [[NO_CHARACTER, kept]] : []));
         } catch (error) {
             log.warn(`Could not reset the RuneLite character: ${error?.message || error}`);
         }
@@ -326,10 +380,11 @@ module.exports = function setupRuneliteCharacters(deps) {
         return { ...list(), removed: count };
     };
 
-    return { list, accounts: readAccounts, choose, chooseProxy, proxyAddress, prepare, login, removeAll };
+    return { list, accounts: readAccounts, choose, linkProxy, proxyAddress, prepare, login, removeAll };
 };
 
 module.exports.CHARACTER_KEY = CHARACTER_KEY;
 module.exports.PROXY_KEY = PROXY_KEY;
+module.exports.LINKS_KEY = LINKS_KEY;
 module.exports.MESSAGES = MESSAGES;
 module.exports.proxyHost = proxyHost;
