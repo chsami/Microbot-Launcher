@@ -51,6 +51,11 @@ contextBridge.exposeInMainWorld('electron', {
     removeAccounts: () => ipcRenderer.invoke('remove-accounts'),
     setProfileJagexAccount: (account, profile) =>
         ipcRenderer.invoke('set-profile-jagex', account, profile),
+    setLaunchSettingJagexAccount: (account, key, value) =>
+        ipcRenderer.invoke('set-launch-setting-jagex', account, key, value),
+    setHwidSpoofJagexAccount: (account, enabled) =>
+        ipcRenderer.invoke('set-hwid-spoof-jagex', account, enabled),
+    completeAccountSetups: (defaults) => ipcRenderer.invoke('complete-account-setups', defaults),
     clientExists: (version) => ipcRenderer.invoke('client-exists', version),
     launcherExists: () => ipcRenderer.invoke('launcher-exists'),
     overwriteCredentialProperties: (character) =>
@@ -137,8 +142,9 @@ contextBridge.exposeInMainWorld('electron', {
         find: () => ipcRenderer.invoke('runelite-loader:find'),
         characters: () => ipcRenderer.invoke('runelite-loader:characters'),
         setCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:set-character', accountId),
-        setProxy: (proxyId) => ipcRenderer.invoke('runelite-loader:set-proxy', proxyId),
+        linkProxy: (accountId, proxyId) => ipcRenderer.invoke('runelite-loader:link-proxy', accountId, proxyId),
         login: (accountId) => ipcRenderer.invoke('runelite-loader:login', accountId),
+        removeCharacter: (accountId) => ipcRenderer.invoke('runelite-loader:remove-character', accountId),
         removeCharacters: () => ipcRenderer.invoke('runelite-loader:remove-characters'),
         accountType: (accountId) => ipcRenderer.invoke('runelite-loader:account-type', accountId),
         setAccountType: (accountId, choice) => ipcRenderer.invoke('runelite-loader:set-account-type', accountId, choice),

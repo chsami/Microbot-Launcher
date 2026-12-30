@@ -19,6 +19,16 @@ describe('setup guide steps', () => {
         expect(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer.js'), 'utf8')).toContain("openSetupGuide?.('Old login')");
         expect(html).toMatch(/class="[^"]*\bguide-step\b[^"]*"[^>]*data-title="Old login"|data-title="Old login"[^>]*class="[^"]*\bguide-step\b/);
     });
+
+    test('the Before you play guide puts proxy setup under Proxy, not Client RAM', () => {
+        const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+        const section = html.match(/<section class="guide-step" data-title="Before you play"[\s\S]*?<\/section>/)?.[0] || '';
+        const ramItem = section.match(/<li data-target="client-ram">([\s\S]*?)<\/li>/)?.[1] || '';
+        const proxyItem = section.match(/<li data-target="proxy-ip">([\s\S]*?)<\/li>/)?.[1] || '';
+        expect(ramItem).not.toMatch(/proxy/i);
+        expect(proxyItem).toMatch(/each account/i);
+        expect(proxyItem).not.toMatch(/start with it\b/i);
+    });
 });
 
 describe('setup guide targets', () => {

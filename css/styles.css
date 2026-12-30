@@ -1489,6 +1489,50 @@ webview#website {
     color: var(--on-gold);
 }
 
+.account-card--quiet {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0 2px;
+    background: none;
+    border: none;
+}
+
+:root[data-theme-image="on"] .account-card--quiet {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+.account-card--quiet .account-avatar,
+.account-card--quiet .account-hint {
+    display: none;
+}
+
+.account-card--quiet .account-name {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.account-card.account-card--quiet .account-action {
+    padding: 4px 2px;
+    background: none;
+    border: none;
+    border-radius: 0;
+    color: var(--muted);
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+
+.account-card.account-card--quiet .account-action:hover,
+.account-card.account-card--quiet .account-action:focus-visible {
+    background: none;
+    color: var(--text-strong);
+}
+
 .account-text {
     flex: 1;
     min-width: 0;
@@ -1708,6 +1752,36 @@ webview#website {
     margin: 0 0 12px;
 }
 
+.runelite-view .runelite-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 50px;
+    margin-bottom: 16px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.runelite-view .runelite-play[hidden],
+.runelite-play [hidden] {
+    display: none;
+}
+
+/* The stage and the character select screen show the error themselves; the other screens cover it. */
+.runelite-play-error {
+    display: none;
+    margin: -6px 0 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--red-text);
+    overflow-wrap: anywhere;
+}
+
+body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite-play-error:not(:empty) {
+    display: block;
+}
+
 .loader-card-later {
     margin: 0;
     font-size: 13px;
@@ -1740,74 +1814,6 @@ webview#website {
 
 .loader-card-links .loader-card-link {
     margin-left: 0;
-}
-
-.loader-card-proxy {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    margin-top: 8px;
-}
-
-.loader-card-select {
-    width: 100%;
-    height: 40px;
-    padding: 0 34px 0 14px;
-    background: var(--surface-2) var(--select-arrow) no-repeat right 14px center;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    color: var(--text-strong);
-    font-family: var(--body);
-    font-size: 13px;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    appearance: none;
-}
-
-/* A <select size> list: every character is one click away, and long lists scroll. */
-.character-list {
-    box-sizing: content-box;
-    width: calc(100% - 2px);
-    padding: 0;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    color: var(--text-strong);
-    font-family: var(--body);
-    font-size: 13px;
-    font-weight: 600;
-    overflow-x: hidden;
-}
-
-.character-list option {
-    box-sizing: border-box;
-    height: 34px;
-    padding: 8px 14px;
-    line-height: 18px;
-    cursor: pointer;
-}
-
-.character-list option:hover {
-    background-color: var(--surface-3);
-}
-
-/* the gradient covers Chromium's own selection blue */
-.character-list option:checked {
-    background: linear-gradient(color-mix(in srgb, var(--tint) 18%, var(--surface)) 0 100%);
-    box-shadow: inset 3px 0 0 var(--gold);
-    color: var(--text-strong);
-}
-
-.character-list:focus-visible,
-.loader-card-select:focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 2px;
-}
-
-.character-list:disabled,
-.loader-card-select:disabled {
-    opacity: .5;
 }
 
 .runelite-view #session-recorder-row {
@@ -2590,26 +2596,6 @@ webview#website {
 .recorder-save-form[hidden],
 #recorder-name-row[hidden] {
     display: none;
-}
-
-.recorder-privacy {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 7px 18px;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.recorder-privacy dt {
-    font-weight: 700;
-    color: #ffe2a6;
-}
-
-.recorder-privacy dd {
-    margin: 0;
-    color: #cdbda8;
-    overflow-wrap: anywhere;
 }
 
 .recorder-overlay-link {
@@ -3424,6 +3410,50 @@ h2 {
 
 .account-option-delete:focus-visible {
     outline: 2px solid var(--red-text);
+    outline-offset: 2px;
+}
+
+.account-option-star {
+    align-items: center;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 16px;
+    height: 28px;
+    justify-content: center;
+    padding: 4px;
+    width: 28px;
+}
+
+.account-option-star[aria-pressed="true"] {
+    color: var(--gold);
+}
+
+.account-option-star svg {
+    display: block;
+}
+
+.account-option-meta {
+    color: var(--muted);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-setup-note {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 8px 0 0;
+    min-height: 1em;
+}
+
+.account-option-star:focus-visible {
+    outline: 2px solid var(--gold);
     outline-offset: 2px;
 }
 
@@ -4628,6 +4658,7 @@ button.hamburger {
 .profile-name-line {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
 }
@@ -4646,11 +4677,18 @@ button.hamburger {
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
+    white-space: nowrap;
 }
 
 .profile-badge.in-use {
     background: var(--gold);
     color: var(--on-gold);
+}
+
+.profile-badge.starting {
+    background: var(--surface-3);
+    border: 1px solid var(--line-strong);
+    color: var(--text-strong);
 }
 
 .profile-meta {
@@ -4724,6 +4762,12 @@ button.hamburger {
 .profile-icon-button:hover {
     color: var(--gold);
     border-color: var(--line);
+}
+
+.profile-icon-button.profile-default-button[aria-pressed="true"] {
+    color: var(--text-strong);
+    background: var(--surface-3);
+    border-color: var(--line-strong);
 }
 
 .profile-icon-button.profile-delete-button:hover {

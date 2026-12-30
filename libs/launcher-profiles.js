@@ -6,6 +6,7 @@ const PLAYED_ONLY = 'This profile is already set up in the client. Rename or del
 module.exports = function setupLauncherProfiles({ fs, path, microbotDir, homeDir, log }) {
     const storeFile = path.join(microbotDir, 'launcher-profiles.json');
     const accountsFile = path.join(microbotDir, 'accounts.json');
+    const propertiesFile = path.join(microbotDir, 'resource_versions.json');
     const clientFile = path.join(homeDir, '.runelite', 'microbot-profiles', 'profiles.json');
 
     const isValidName = (name) => typeof name === 'string' && name.length <= NAME_MAX && NAME_PATTERN.test(name);
@@ -94,6 +95,20 @@ module.exports = function setupLauncherProfiles({ fs, path, microbotDir, homeDir
         }
     };
 
+    // the starred default profile (resource_versions.json) follows a rename (pinTo) and is cleared on delete (pinTo null)
+    const moveDefault = (from, pinTo) => {
+        try {
+            if (!fs.existsSync(propertiesFile)) return;
+            const properties = JSON.parse(fs.readFileSync(propertiesFile, 'utf8'));
+            if (!properties || properties.default_profile !== from) return;
+            if (pinTo) properties.default_profile = pinTo;
+            else delete properties.default_profile;
+            fs.writeFileSync(propertiesFile, JSON.stringify(properties, null, 2));
+        } catch (error) {
+            log.warn(`Could not move the default profile from ${from}: ${error?.message || error}`);
+        }
+    };
+
     const save = (next, failure) => {
         try {
             writePending(next);
@@ -125,6 +140,7 @@ module.exports = function setupLauncherProfiles({ fs, path, microbotDir, homeDir
         const failed = save(next, 'Could not rename the profile. Try again.');
         if (failed) return failed;
         moveAccounts(original, result.name);
+        moveDefault(original, result.name);
         log.info(`Renamed profile ${original} to ${result.name}`);
         return { success: true, name: result.name };
     };
@@ -136,6 +152,7 @@ module.exports = function setupLauncherProfiles({ fs, path, microbotDir, homeDir
         const failed = save(readPending().filter((existing) => existing !== name), 'Could not delete the profile. Try again.');
         if (failed) return failed;
         moveAccounts(name, DEFAULT_PROFILE);
+        moveDefault(name, null);
         log.info(`Deleted profile ${name}`);
         return { success: true };
     };

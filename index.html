@@ -9,6 +9,8 @@
     <title>Microbot Launcher</title>
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/mouse-style-progress.css">
+    <link rel="stylesheet" href="css/proxy-links.css">
+    <link rel="stylesheet" href="css/character-select.css">
 </head>
 
 <body>
@@ -294,12 +296,13 @@
                             <li data-target="profile"><strong>Profile.</strong> Holds your plugin settings. Each Jagex
                                 character remembers its own profile, so you can keep a separate setup per account.</li>
                             <li data-target="client-ram"><strong>Client RAM.</strong> 1 or 2 GB is enough for one
-                                client. Raise it if the client lags or closes with an out of memory error.</li>
+                                client. Raise it if the client lags or closes with an out of memory error. Each account
+                                remembers its own RAM setting.</li>
                             <li data-target="hwid-spoof-row"><strong>Spoof hardware IDs.</strong> Off by default for new installs.
-                                If you used Microbot before this update, your setting is kept. When on, each account sends its own random.dat ID instead of this PC's. Pick one setting per
-                                account and keep it: switching sends both IDs for the same account.</li>
-                            <li data-target="proxy-ip"><strong>Proxy.</strong> Optional, SOCKS5 only. Characters you
-                                added through a proxy switch back to it when you select them.</li>
+                                If you used Microbot before this update, your setting is kept. When on, each account sends its own random.dat ID instead of this PC's. The launcher remembers
+                                the setting for each account. Changing it later for an account sends both IDs for that account.</li>
+                            <li data-target="proxy-ip"><strong>Proxy.</strong> Optional, SOCKS5 only. Each account keeps
+                                its own proxy; an account you log in through a proxy starts with that proxy.</li>
                         </ol>
                     </section>
 
@@ -727,6 +730,7 @@
                             <div class="molten-status" aria-live="polite">
                                 <p id="runelite-stage-intro" class="molten-text">Microbot++ runs inside the RuneLite you already use. You don't need this launcher open to play.</p>
                                 <p id="runelite-loader-hint" class="molten-text"></p>
+                                <p id="runelite-loader-route" class="molten-text"></p>
                                 <p id="runelite-loader-note" class="molten-note"></p>
                             </div>
                             <p id="runelite-loader-error" class="molten-error" role="alert"></p>
@@ -737,6 +741,23 @@
                             <div id="runelite-loader-starts" class="molten-starts" hidden>
                                 <span id="runelite-loader-starts-label" class="molten-starts-label"></span>
                                 <button id="runelite-loader-change" class="loader-card-link" type="button" hidden>Change…</button>
+                            </div>
+                        </div>
+                        <div id="character-select" class="memory-panel select-panel" role="region" aria-labelledby="character-select-title" hidden>
+                            <div class="memory-slab select-slab">
+                                <div class="select-head">
+                                    <div>
+                                        <h2 id="character-select-title" class="memory-title"></h2>
+                                        <p id="character-select-about" class="memory-about"></p>
+                                    </div>
+                                    <button id="character-select-edit" class="char-button" type="button" hidden></button>
+                                </div>
+                                <div id="character-select-cards" class="select-cards" role="group" aria-labelledby="character-select-title"></div>
+                                <div class="select-foot">
+                                    <p id="character-select-status" class="select-status" role="status"></p>
+                                    <div id="character-select-all" hidden></div>
+                                    <button id="character-select-start" class="molten-button select-start" type="button" hidden></button>
+                                </div>
                             </div>
                         </div>
                         <div id="account-memory" class="memory-panel" role="dialog" aria-labelledby="account-memory-title" hidden>
@@ -762,16 +783,6 @@
                                 <div class="recorder-body">
                                     <div id="recorder-intro" class="recorder-intro">
                                         <p class="memory-about">Record how you move, click and type. Then pick the recording as the style of a game account in RuneLite, and Microbot++ plays it with your hand.</p>
-                                        <dl class="recorder-privacy">
-                                            <dt>Reads</dt>
-                                            <dd>Your mouse and keyboard in every program, only while you record.</dd>
-                                            <dt>Keeps</dt>
-                                            <dd>The path of moves that end in a click, how long buttons and keys stay down, and the time between keys.</dd>
-                                            <dt>Never keeps</dt>
-                                            <dd>Which keys you press, what you type, or where on your screen you click.</dd>
-                                            <dt>Uploads</dt>
-                                            <dd>Only when you press Save. <span id="recorder-account"></span> Microbot's admins can see it too. Deleting a style deletes its recordings.</dd>
-                                        </dl>
                                         <label id="recorder-into-row" class="recorder-into" hidden>Record for
                                             <select id="recorder-into" class="recorder-input"></select>
                                         </label>
@@ -810,6 +821,24 @@
                                     <button id="recorder-start" class="molten-button" type="button">Record</button>
                                     <button id="recorder-stop" class="molten-button" type="button" hidden>Stop</button>
                                     <button id="recorder-save" class="molten-button" type="submit" form="recorder-save-form" hidden>Save</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="proxy-links" class="memory-panel" role="dialog" aria-labelledby="proxy-links-title" hidden>
+                            <div class="memory-slab links-slab">
+                                <h2 id="proxy-links-title" class="memory-title">Proxy links</h2>
+                                <p class="memory-about">Drag from an account to a proxy, or click one and then the other. Click a wire to cut it. RuneLite, the game included, connects through the linked proxy.</p>
+                                <div id="proxy-links-board" class="links-board">
+                                    <svg id="proxy-links-wires" class="links-wires"></svg>
+                                    <div id="proxy-links-accounts" class="links-column" role="group" aria-label="Accounts"></div>
+                                    <div id="proxy-links-proxies" class="links-column links-proxies" role="group" aria-label="Proxies"></div>
+                                    <p id="proxy-links-none" class="links-none" hidden>No proxies saved yet. Add one to link it.</p>
+                                </div>
+                                <div class="memory-actions links-actions">
+                                    <p id="proxy-links-message" class="links-message" role="status"></p>
+                                    <button id="proxy-links-add" class="molten-button molten-button-secondary" type="button">Add a proxy…</button>
+                                    <button id="proxy-links-undo" class="molten-button molten-button-secondary" type="button" disabled>Undo</button>
+                                    <button id="proxy-links-close" class="molten-button" type="button">Done</button>
                                 </div>
                             </div>
                         </div>
@@ -871,31 +900,23 @@
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>
                 </div>
                 <div id="runelite-view" class="runelite-view" hidden>
-                    <button id="mouse-recorder-open" class="style-button" type="button" hidden>
-                        <span class="style-button-icon" aria-hidden="true">
-                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 22C3 12 5 5 11 4" stroke-dasharray="0.1 4.2"></path>
-                                <rect x="12" y="8" width="15" height="21" rx="7.5"></rect>
-                                <path d="M19.5 8v8M12 16h15"></path>
-                            </svg>
-                        </span>
-                        <span class="style-button-text">
-                            <span class="style-button-title">Your mouse style</span>
-                            <span id="mouse-recorder-hint" class="style-button-hint"></span>
-                        </span>
-                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    <button id="runelite-play" class="play-button runelite-play" type="button" hidden>
+                        <svg id="runelite-play-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"></path></svg>
+                        <span id="runelite-play-label"></span>
                     </button>
+                    <p id="runelite-play-error" class="runelite-play-error"></p>
                     <section id="runelite-loader" class="loader-card" hidden>
-                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick the character and proxy here.</p>
+                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick your account here.</p>
                         <div id="runelite-loader-character" class="loader-card-character" hidden>
-                            <label class="loader-card-heading" for="runelite-loader-character-select">Log in as</label>
-                            <select id="runelite-loader-character-select" class="character-list" size="4"></select>
-                            <div class="loader-card-links">
-                                <button id="runelite-loader-add-account" class="loader-card-link" type="button">Add Jagex account</button>
-                                <button id="runelite-loader-remove-accounts" class="loader-card-link" type="button" hidden
-                                    title="Remove every character from this launcher and their saved logins. Your Jagex accounts and game progress aren't affected.">Remove all accounts</button>
-                            </div>
-                            <span id="runelite-loader-add-note" class="loader-card-note-plain"></span>
+                            <button id="character-select-open" class="style-button select-tile" type="button" aria-controls="character-select">
+                                <span id="character-select-crest"></span>
+                                <span class="style-button-text">
+                                    <span id="character-select-caption" class="style-button-hint"></span>
+                                    <span id="character-select-name" class="style-button-title"></span>
+                                </span>
+                                <span class="select-tile-action change">Change</span>
+                                <span class="select-tile-action close">Close</span>
+                            </button>
                             <span id="runelite-loader-character-warning" class="loader-card-warning"></span>
                             <span id="runelite-loader-character-message" class="loader-card-character-message" aria-live="polite"></span>
                             <div id="account-type" class="account-type" hidden>
@@ -917,13 +938,37 @@
                                 </div>
                                 <span id="account-type-error" class="loader-card-warning" role="alert"></span>
                             </div>
-                            <div id="runelite-loader-proxy" class="loader-card-proxy" hidden>
-                                <label class="loader-card-heading" for="runelite-loader-proxy-select">Proxy</label>
-                                <select id="runelite-loader-proxy-select" class="loader-card-select"></select>
-                                <span class="loader-card-note-plain">RuneLite connects through this proxy, the game included. SOCKS5 only.</span>
-                            </div>
                         </div>
                     </section>
+                    <button id="mouse-recorder-open" class="style-button" type="button" hidden>
+                        <span class="style-button-icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 22C3 12 5 5 11 4" stroke-dasharray="0.1 4.2"></path>
+                                <rect x="12" y="8" width="15" height="21" rx="7.5"></rect>
+                                <path d="M19.5 8v8M12 16h15"></path>
+                            </svg>
+                        </span>
+                        <span class="style-button-text">
+                            <span class="style-button-title">Your mouse style</span>
+                            <span id="mouse-recorder-hint" class="style-button-hint"></span>
+                        </span>
+                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
+                    <button id="proxy-links-open" class="style-button" type="button" hidden>
+                        <span class="style-button-icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                <circle cx="7" cy="8" r="3.5"></circle>
+                                <circle cx="7" cy="24" r="3.5"></circle>
+                                <circle cx="25" cy="16" r="3.5"></circle>
+                                <path d="M10.5 8c6 0 5 8 11 8M10.5 24c6 0 5-8 11-8"></path>
+                            </svg>
+                        </span>
+                        <span class="style-button-text">
+                            <span class="style-button-title">Proxy links</span>
+                            <span id="proxy-links-hint" class="style-button-hint"></span>
+                        </span>
+                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
                     <label id="session-recorder-row" class="account-remote hidden" for="session-recorder-switch"
                         title="While it is on, every action you take in game (clicks, menu options, walking, items you use) is written down step by step. Open the list under Your recordings and use it as a guide when you write a script for that task.">
                         <span class="account-remote-text">
@@ -1042,7 +1087,7 @@
                     <div id="hwid-spoof-row">
                         <label for="hwid-spoof">Spoof hardware IDs</label>
                         <label class="hwid-spoof-toggle" for="hwid-spoof"
-                            title="When on, each account sends its own random.dat ID instead of this PC's. Keep one setting per account: switching sends both IDs. Applies on next launch.">
+                            title="When on, this account sends its own random.dat ID instead of this PC's. Each account keeps its own setting, and new accounts start with the setting of the account used last. Changing it later for an account sends both IDs for it. Applies on next launch.">
                             <span class="hwid-spoof-state" aria-hidden="true"></span>
                             <input id="hwid-spoof" class="hwid-spoof-input" type="checkbox" role="switch" />
                             <span class="hwid-spoof-switch" aria-hidden="true"></span>
@@ -1065,6 +1110,7 @@
                         </button>
                     </div>
                 </div>
+                <p id="account-setup-note" class="account-setup-note" aria-live="polite"></p>
             </aside>
         </div>
         <!-- Custom popup menu -->
@@ -1101,6 +1147,8 @@
     <script src="profiles-screen.js"></script>
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
+    <script src="proxy-links-card.js"></script>
+    <script src="character-select-card.js"></script>
     <script src="runelite-loader-card.js"></script>
     <script src="mouse-style-progress.js"></script>
     <script src="mouse-recorder-card.js"></script>
