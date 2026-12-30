@@ -41,3 +41,12 @@ test('a hidden overlay can be asked back while it records', () => {
     expect(recorderView({ phase: 'recording', overlayHidden: false }).showOverlay).toBe(false);
     expect(recorderView({ phase: 'review', overlayHidden: true }).showOverlay).toBe(false);
 });
+
+test('a style shows how far it is, and a recording counts on top of the style it is for', () => {
+    const counts = (moves) => ({ moves, left: moves, right: 0, keys: 0, gaps: 0 });
+    const known = { ...desk, counts: counts(300) };
+    expect(styleNote(known)).toBe('Basic, 30%, 42 min, 3 recordings');
+    const state = { phase: 'recording', styles: [known], into: desk.id, counts: counts(350) };
+    expect(recorderView(state).progress).toMatchObject({ percent: 65, level: 'Good' });
+    expect(recorderView({ ...state, phase: 'review' }, NEW_STYLE).progress).toMatchObject({ percent: 35, level: 'Basic' });
+});

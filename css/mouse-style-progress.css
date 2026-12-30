@@ -1,0 +1,84 @@
+/* How far a mouse style is, on the recording overlay and in its dialog (mouse-style-progress.js draws it). */
+.progress-track {
+    position: relative;
+    display: block;
+    height: 26px;
+}
+
+.progress-channel {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 9px;
+    overflow: hidden;
+    background: #1b0e07;
+    border-radius: 5px;
+    box-shadow: inset 0 1px 3px #000, 0 0 0 1px #6b3a17;
+}
+
+.progress-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #a63c06, #f28a16 55%, #ffe08a);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .6s ease;
+}
+
+.progress-step {
+    position: absolute;
+    top: 13px;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 13px;
+    color: #b79d80;
+}
+
+.progress-step::before {
+    content: '';
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    width: 2px;
+    height: 9px;
+    margin-left: -1px;
+    background: #8a5a32;
+}
+
+.progress-step:last-child { transform: translateX(-100%); }
+
+.progress-step:last-child::before { display: none; }
+
+.progress-step.done { font-weight: 800; color: #ffd27a; text-shadow: 0 0 9px rgba(255, 130, 30, .9); }
+
+.progress-step.done::before { background: #7c3b0c; }
+
+.progress-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 13px;
+    position: relative;
+}
+
+.progress-part {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    color: #b79d80;
+}
+
+.progress-plus {
+    width: 11px;
+    height: 11px;
+    background: linear-gradient(0deg, #f28a16 var(--filled, 0%), #553018 var(--filled, 0%));
+    clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%);
+}
+
+.progress-part.done { color: #ffe2a6; }
+
+.progress-part.done .progress-plus { background: linear-gradient(#ffe89a, #ff9a2e); }
+
+@media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }

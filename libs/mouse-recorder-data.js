@@ -113,7 +113,7 @@ function createCollector() {
             buttons.clear();
             keys.clear();
         },
-        counts: () => ({ moves: moves.length, left: holds[LEFT].length, right: holds[RIGHT].length, keys: keyHolds.length }),
+        counts: () => ({ moves: moves.length, left: holds[LEFT].length, right: holds[RIGHT].length, keys: keyHolds.length, gaps: keyGaps.length }),
         result: () => ({
             activeMs: Math.round(activeMs),
             moves,
@@ -159,6 +159,21 @@ function onset(samples) {
         if (Math.hypot(samples[i + 1][1] - samples[start][1], samples[i + 1][2] - samples[start][2]) > REST_PX) return i;
     }
     return start;
+}
+
+/** How much of everything an uploaded recording holds. Lines of the Emulator are not counted. */
+function countLines(text) {
+    const counts = { moves: 0, left: 0, right: 0, keys: 0, gaps: 0 };
+    for (const line of text.split('\n')) {
+        if (!/^\{"type":"(move|clicks|typing)"/.test(line)) continue;
+        const record = JSON.parse(line);
+        if (record.type === 'move') counts.moves++;
+        counts.left += record.left?.length || 0;
+        counts.right += record.right?.length || 0;
+        counts.keys += record.holds?.length || 0;
+        counts.gaps += record.gaps?.length || 0;
+    }
+    return counts;
 }
 
 /** The recording as the lines the Loader reads, without the session line. */
@@ -224,4 +239,4 @@ function range(from, to) {
     return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-module.exports = { LEFT, RIGHT, keyKind, createCollector, toLines, toParts, sessionLine };
+module.exports = { LEFT, RIGHT, keyKind, createCollector, toLines, toParts, sessionLine, countLines };

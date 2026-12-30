@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const path = require('path');
+const createStyleCounts = require('./mouse-recorder-counts');
 const createInputSource = require('./mouse-recorder-input');
+const { addCounts } = require('../mouse-style-progress');
 const { createCollector, toLines, toParts, sessionLine } = require('./mouse-recorder-data');
 
 const PROFILES_PATH = '/api/mousedata/me/profiles';
@@ -8,6 +10,7 @@ const RECORDINGS_PATH = '/api/mousedata/me/recordings';
 const SESSIONS_PATH = '/api/mousedata/sessions';
 const CONSENT_VERSION = 'recorder-1';
 const UNSAVED_FILE = 'unsaved.json';
+const COUNTS_FILE = 'counts.json';
 const TIMEOUT_MS = 15000;
 const PART_TIMEOUT_MS = 2 * 60 * 1000;
 const TICK_MS = 1000;
@@ -35,6 +38,7 @@ module.exports = function setupMouseRecorder(deps) {
     const now = deps.now || Date.now;
     const overlay = deps.overlay || null;
     const file = path.join(directory, UNSAVED_FILE);
+    const styleCounts = createStyleCounts({ fs, log, auth, file: path.join(directory, COUNTS_FILE), profilesPath: PROFILES_PATH, sessionsPath: '/api/mousedata/me/sessions' });
 
     let phase = 'idle';
     let error = '';
@@ -45,18 +49,27 @@ module.exports = function setupMouseRecorder(deps) {
     let timer = null;
     let unsaved = null;
     let progress = 0;
+    let keysOn = true;
+    let into = null;
 
-    const view = () => ({
-        phase,
-        error,
-        styles: styles || [],
-        account: auth.email() || null,
-        needsPassword: source.needsPassword === true,
-        seconds: phase === 'recording' ? Math.round((now() - startedAt) / 1000) : unsaved?.seconds || 0,
-        counts: phase === 'recording' ? collector.counts() : unsaved?.counts || null,
-        progress,
-        overlayHidden: phase === 'recording' && overlay?.isHidden() === true
-    });
+    const view = () => {
+        const counts = phase === 'recording' ? collector.counts() : unsaved?.counts || null;
+        const target = phase === 'recording' ? into : unsaved?.into || null;
+        return {
+            phase,
+            error,
+            styles: styles || [],
+            account: auth.email() || null,
+            needsPassword: source.needsPassword === true,
+            seconds: phase === 'recording' ? Math.round((now() - startedAt) / 1000) : unsaved?.seconds || 0,
+            counts,
+            total: addCounts((styles || []).find(({ id }) => id === target)?.counts, counts),
+            into: target,
+            keys: phase === 'recording' ? keysOn : unsaved?.keys !== false,
+            progress,
+            overlayHidden: phase === 'recording' && overlay?.isHidden() === true
+        };
+    };
 
     const push = () => {
         overlay?.update(view());
@@ -72,7 +85,9 @@ module.exports = function setupMouseRecorder(deps) {
         }
         try {
             const { data } = await auth.request({ method: 'get', path: PROFILES_PATH, timeout: TIMEOUT_MS });
-            styles = parseStyles(data);
+            const counted = new Map((styles || []).map(({ id, counts }) => [id, counts]));
+            styles = parseStyles(data).map((style) => ({ ...style, counts: counted.get(style.id) || null }));
+            styleCounts.fill(styles).then((changed) => changed && push());
             if ([MESSAGES.signedOut, MESSAGES.list].includes(error)) error = '';
         } catch (e) {
             error = e?.response?.status === 401 ? MESSAGES.signedOut : MESSAGES.list;
@@ -85,7 +100,7 @@ module.exports = function setupMouseRecorder(deps) {
         return view();
     };
 
-    const start = async ({ keys } = {}) => {
+    const start = async ({ keys, id } = {}) => {
         if (phase !== 'idle') return view();
         if (!auth.email()) {
             error = MESSAGES.signedOut;
@@ -103,6 +118,8 @@ module.exports = function setupMouseRecorder(deps) {
             return view();
         }
         collector = fresh;
+        keysOn = keys !== false;
+        into = (styles || []).find((style) => style.id === id && style.recorded)?.id || null;
         startedAt = now();
         phase = 'recording';
         timer = setInterval(() => {
@@ -133,7 +150,7 @@ module.exports = function setupMouseRecorder(deps) {
             phase = 'idle';
             error = message || MESSAGES.empty;
         } else {
-            unsaved = { day: new Date(startedAt).toISOString().slice(0, 10), seconds, counts, result, upload: null };
+            unsaved = { day: new Date(startedAt).toISOString().slice(0, 10), seconds, counts, keys: keysOn, into, result, upload: null };
             phase = 'review';
             keep();
         }

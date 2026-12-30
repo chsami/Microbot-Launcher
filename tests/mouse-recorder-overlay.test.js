@@ -5,7 +5,7 @@ const path = require('path');
 const createRecorderOverlay = require('../libs/mouse-recorder-overlay');
 const { overlayView } = require('../mouse-recorder-overlay');
 
-const recording = (seconds = 5) => ({ phase: 'recording', seconds, counts: { moves: 1, left: 2, right: 1, keys: 0 } });
+const recording = (seconds = 5) => ({ phase: 'recording', seconds, total: { moves: 1, left: 2, right: 1, keys: 0, gaps: 0 }, keys: true, into: null, styles: [] });
 
 describe('the recording overlay', () => {
     let dir;
@@ -101,20 +101,21 @@ describe('the recording overlay', () => {
     test('can be dragged, stays on the screen and comes back in the same place', () => {
         overlay.update(recording());
         say('drag', 10, 10);
-        expect(windows[0].position).toEqual([290, 24]);
+        expect(windows[0].position).toEqual([240, 24]);
         say('grab');
         say('drag', -100, 200);
-        expect(windows[0].position).toEqual([190, 224]);
+        expect(windows[0].position).toEqual([140, 224]);
         say('drag', 5000, 5000);
         say('drop');
-        expect(windows[0].position).toEqual([580, 512]);
+        expect(windows[0].position).toEqual([480, 476]);
         setup();
         overlay.update(recording());
-        expect(windows[1].position).toEqual([580, 512]);
+        expect(windows[1].position).toEqual([480, 476]);
     });
 });
 
-test('the overlay says how long and how much', () => {
-    expect(overlayView({ seconds: 65, counts: { moves: 1, left: 1200, right: 34 } })).toEqual({ time: '1:05', detail: '1 move, 1,234 clicks', filled: 0.001 });
-    expect(overlayView({ seconds: 3725, counts: { moves: 0, left: 1, right: 0 } })).toEqual({ time: '1:02:05', detail: '0 moves, 1 click', filled: 0 });
+test('the overlay says how long it records, for which style and how far that style is', () => {
+    const total = { moves: 420, left: 430, right: 9, keys: 0, gaps: 0 };
+    expect(overlayView({ seconds: 65, total, keys: false, into: '' })).toMatchObject({ title: '1:05, recording', percent: 42, hint: '180 moves to Good' });
+    expect(overlayView({ seconds: 3725, total, keys: true, into: 'Desk' }).title).toBe('1:02:05, Desk');
 });

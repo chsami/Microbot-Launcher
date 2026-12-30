@@ -1,19 +1,18 @@
 (() => {
     'use strict';
 
+    // Where the pluses start and end in the height of the overlay, in percent.
+    const LAVA_TOP = 24;
+    const LAVA_BOTTOM = 32;
+
     const pad = (value) => String(value).padStart(2, '0');
-    const plural = (count, word) => `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
+    const { styleProgress, drawProgress } = typeof document === 'undefined' ? require('./mouse-style-progress') : window.mouseStyleProgress;
 
-    const FULL_MOVES = 1000;
-
-    const overlayView = ({ seconds, counts }) => {
+    const overlayView = ({ seconds, total, keys, into }) => {
         const hours = Math.floor(seconds / 3600);
         const minutes = Math.floor(seconds / 60) % 60;
-        return {
-            time: `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`,
-            detail: `${plural(counts.moves, 'move')}, ${plural(counts.left + counts.right, 'click')}`,
-            filled: Math.min(1, counts.moves / FULL_MOVES)
-        };
+        const time = `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
+        return { ...styleProgress(total, { keys }), title: `${time}, ${into || 'recording'}` };
     };
 
     if (typeof document === 'undefined') {
@@ -24,12 +23,22 @@
     const $ = (id) => document.getElementById(id);
     const bar = $('bar');
     let from = null;
+    let reached = null;
 
     window.overlay.onStatus((status) => {
         const view = overlayView(status);
-        $('time').textContent = view.time;
-        $('detail').textContent = view.detail;
-        $('fill').style.transform = `scaleX(${view.filled})`;
+        $('time').textContent = view.title;
+        $('percent').textContent = view.percent;
+        $('hint').textContent = view.hint;
+        const level = view.percent === 100 ? 110 : LAVA_BOTTOM + (view.percent / 100) * (100 - LAVA_BOTTOM - LAVA_TOP);
+        $('lava').style.setProperty('--level', `${level}%`);
+        drawProgress($('track'), $('parts'), view);
+        if (reached !== null && view.reached > reached) {
+            bar.classList.remove('reached');
+            void bar.offsetWidth;
+            bar.classList.add('reached');
+        }
+        reached = view.reached;
     });
     $('stop').addEventListener('click', () => window.overlay.stop());
     $('hide').addEventListener('click', () => window.overlay.hide());

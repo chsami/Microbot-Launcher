@@ -2567,6 +2567,8 @@ webview#website {
 }
 
 .recorder-body {
+    scrollbar-color: #7c3b0c transparent;
+    scrollbar-width: thin;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -2693,20 +2695,40 @@ webview#website {
     color: #f3e3cf;
 }
 
-.recorder-track {
-    height: 6px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #3a2213;
+.recorder-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.recorder-track span {
-    display: block;
-    height: 100%;
-    background: linear-gradient(90deg, #d9650c, #ffcf6b);
-    transform-origin: left;
-    transition: transform .4s ease;
+.recorder-progress .progress-step,
+.recorder-progress .progress-part { font-size: 12.5px; }
+
+.recorder-goal {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0;
+    font-size: 14px;
+    color: #ffd9a0;
 }
+
+.recorder-goal strong {
+    font-size: 26px;
+    font-variant-numeric: tabular-nums;
+    color: #ffe2a6;
+}
+
+.recorder-into {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 320px;
+    font-size: 13px;
+    color: #cdbda8;
+}
+
+.recorder-into[hidden] { display: none; }
 
 .recorder-save-form {
     display: flex;
