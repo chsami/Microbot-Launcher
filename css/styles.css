@@ -3413,6 +3413,50 @@ h2 {
     outline-offset: 2px;
 }
 
+.account-option-star {
+    align-items: center;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 16px;
+    height: 28px;
+    justify-content: center;
+    padding: 4px;
+    width: 28px;
+}
+
+.account-option-star[aria-pressed="true"] {
+    color: var(--gold);
+}
+
+.account-option-star svg {
+    display: block;
+}
+
+.account-option-meta {
+    color: var(--muted);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-setup-note {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 8px 0 0;
+    min-height: 1em;
+}
+
+.account-option-star:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
 .accounts-options-empty {
     color: var(--muted);
     font-size: 13px;
@@ -4614,6 +4658,7 @@ button.hamburger {
 .profile-name-line {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
 }
@@ -4632,11 +4677,18 @@ button.hamburger {
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
+    white-space: nowrap;
 }
 
 .profile-badge.in-use {
     background: var(--gold);
     color: var(--on-gold);
+}
+
+.profile-badge.starting {
+    background: var(--surface-3);
+    border: 1px solid var(--line-strong);
+    color: var(--text-strong);
 }
 
 .profile-meta {
@@ -4710,6 +4762,12 @@ button.hamburger {
 .profile-icon-button:hover {
     color: var(--gold);
     border-color: var(--line);
+}
+
+.profile-icon-button.profile-default-button[aria-pressed="true"] {
+    color: var(--text-strong);
+    background: var(--surface-3);
+    border-color: var(--line-strong);
 }
 
 .profile-icon-button.profile-delete-button:hover {
