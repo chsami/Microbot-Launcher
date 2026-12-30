@@ -59,7 +59,6 @@ module.exports = function setupMouseRecorder(deps) {
             phase,
             error,
             styles: styles || [],
-            account: auth.email() || null,
             needsPassword: source.needsPassword === true,
             seconds: phase === 'recording' ? Math.round((now() - startedAt) / 1000) : unsaved?.seconds || 0,
             counts,

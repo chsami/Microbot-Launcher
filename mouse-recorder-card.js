@@ -25,7 +25,6 @@
         confirmDiscard: 'Discard this recording?',
         confirmDiscardDetail: 'It was not uploaded, so it is gone for good.',
         saved: (name) => `Saved. In RuneLite, open Microbot++, then Account, and pick ${name} under Mouse profile.`,
-        account: (email) => (email ? `Saved to your Microbot account ${email}.` : ''),
         failed: 'Something went wrong. Try again in a minute.'
     };
 
@@ -88,7 +87,6 @@
             styles: styles.map((style) => ({ id: style.id, name: style.name, note: styleNote(style), editable: style.recorded })),
             canContinue: recorded.length > 0,
             password: state?.needsPassword ? TEXT.password : '',
-            account: TEXT.account(state?.account),
             error: state?.error || ''
         };
     };
@@ -190,7 +188,6 @@
         $('mouse-recorder-hint').textContent = view.row;
         $('recorder-intro').hidden = !view.showIntro;
         $('recorder-password').textContent = view.password;
-        $('recorder-account').textContent = view.account;
         $('recorder-meter').hidden = !view.showMeter;
         $('recorder-meter').classList.toggle('live', view.live);
         $('recorder-clock').textContent = view.time;
