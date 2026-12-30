@@ -18,24 +18,13 @@
         recordings: 'Your recordings',
         back: 'Back to Microbot++',
         failed: 'Something went wrong. Try again in a minute.',
-        none: "None (I'll log in inside RuneLite)",
-        addAccount: 'Add Jagex account',
-        relogin: 'Log in again',
-        cancelLogin: 'Cancel login',
-        reloginTitle: (name) => `Log in to the Jagex account that has ${name}.`,
-        ownIp: 'Logs in from your own IP.',
-        throughProxy: (host) => `Logs in through ${host}.`,
-        missing: 'Character no longer in the launcher',
-        missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
-        addedMany: (count) => `Added ${count} characters. Pick one under Log in as.`,
+        ownIp: 'Through your own IP',
+        missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.',
+        addedMany: (count) => `Added ${count} characters. Pick the one to play.`,
         addedAs: (type, count) => `The new ${count === 1 ? 'account is' : 'accounts are'} set to ${type}.`,
-        confirmRemoveAll: (count) => `Remove ${count === 1 ? 'your Jagex character' : `all ${count} Jagex characters`} from this launcher?`,
-        confirmRemoveAllDetail:
-            "Their saved logins are deleted from this computer, so RuneLite won't log in as them. Your game accounts are not affected, and you can add them again with Add Jagex account.",
-        removeLater: 'Nothing was removed because RuneLite is starting or a Jagex login is open. Try again in a moment.',
-        removedAll: (count) => (count === 1 ? 'Removed 1 character.' : `Removed ${count} characters.`),
+        removedOne: (name) => `Removed ${name}.`,
+        removedAll: (count) => (count === 1 ? 'Removed 1 account.' : `Removed ${count} accounts.`),
         noneAdded: "No new characters. Your existing characters' logins were renewed.",
-        lastUsed: (name) => `${name} (last used)`,
         proxy: (name, host) =>
             `${name} ${host ? `uses the proxy ${host}` : 'uses a proxy'} in the Microbot client. RuneLite doesn't use proxies, so ${name} will connect from your own IP. To keep the proxy, play ${name} in the Microbot client.`
     };
@@ -60,9 +49,6 @@
         hidden: layout(view, mode).mode !== 'runelite' || Boolean(websiteShown),
         heat: heat(view)
     });
-
-    // Rows of the character list: 2 keeps it a list instead of a dropdown, longer lists scroll.
-    const listRows = (count) => Math.min(Math.max(count, 2), 5);
 
     const cardView = (view) => {
         if (!view?.visible) return { hidden: true };
@@ -121,41 +107,33 @@
     };
 
     const OPENERS = ['open', 'find'];
-    const AUTO = 'auto:';
 
-    const characterView = (data, { expired = [], proxies = false } = {}) => {
+    const characterView = (data, { proxies = false } = {}) => {
         const characters = Array.isArray(data?.characters) ? data.characters : [];
         const chosen = characters.find((character) => character.accountId === data?.chosen) || null;
-        const missing = !chosen && typeof data?.missing === 'string' && data.missing ? data.missing : null;
-        const relogin = Boolean(chosen && expired.includes(chosen.accountId));
-        const automatic = chosen && data?.picked === false ? `${AUTO}${chosen.accountId}` : null;
-        const options = [{ value: '', label: TEXT.none }];
-        if (automatic) options.push({ value: automatic, label: TEXT.lastUsed(chosen.displayName) });
-        options.push(...characters.map((character) => ({ value: character.accountId, label: character.displayName })));
-        if (missing) options.push({ value: missing, label: TEXT.missing });
+        const missing = !chosen && typeof data?.missing === 'string' && data.missing !== '';
         let warning = '';
         if (missing) warning = TEXT.missingHint;
         else if (chosen?.proxy && !proxies) warning = TEXT.proxy(chosen.displayName, chosen.proxy.host);
         return {
-            options,
-            value: automatic || (chosen ? chosen.accountId : missing || ''),
-            name: chosen ? chosen.displayName : null,
             accountId: chosen ? chosen.accountId : null,
-            missing: Boolean(missing),
+            name: chosen ? chosen.displayName : null,
+            missing,
             warning,
-            relogin,
-            loginFor: relogin ? chosen.accountId : null,
-            addLabel: relogin ? TEXT.relogin : TEXT.addAccount,
-            addTitle: relogin ? TEXT.reloginTitle(chosen.displayName) : '',
-            addNote: relogin && chosen.proxy ? TEXT.throughProxy(chosen.proxy.host || 'its proxy') : data?.proxiesSaved ? TEXT.ownIp : '',
-            removable: characters.length > 0
+            addNote: data?.proxiesSaved ? TEXT.ownIp : ''
         };
     };
 
-    const offersCharacters = (shown) => !shown.hidden && (OPENERS.includes(shown.action) || OPENERS.includes(shown.secondaryAction));
+    /** The button that opens RuneLite, wherever the card shows it. */
+    const openerOf = (shown) => {
+        if (OPENERS.includes(shown.action)) return { text: shown.button, action: shown.action };
+        return OPENERS.includes(shown.secondaryAction) ? { text: shown.secondary, action: shown.secondaryAction } : null;
+    };
+
+    const offersCharacters = (shown) => !shown.hidden && openerOf(shown) !== null;
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, MODES, cardView, layout, stageView, listRows, characterView, offersCharacters };
+        module.exports = { TEXT, MODES, cardView, layout, stageView, characterView, openerOf, offersCharacters };
         return;
     }
 
@@ -166,51 +144,20 @@
     let requests = 0;
     let characterData = null;
     let expired = [];
-    let adding = false;
+    let adding = false; // true for a new account, or the id of the account that logs in again
     let removing = false;
     let choosing = null;
     let characterMessage = '';
     let websiteShown = false;
     let startProblem = '';
 
-    const currentView = () => characterView(characterData, { expired, proxies: latest.proxies === true });
+    const currentView = () => characterView(characterData, { proxies: latest.proxies === true });
 
     const renderCharacters = () => {
         const box = $('runelite-loader-character');
         if (!box) return;
         box.hidden = !offersCharacters(cardView(latest));
         const view = currentView();
-        const select = $('runelite-loader-character-select');
-        if (select) {
-            const key = JSON.stringify(view.options);
-            if (select.dataset.options !== key) {
-                select.replaceChildren(
-                    ...view.options.map((entry) => {
-                        const option = document.createElement('option');
-                        option.value = entry.value;
-                        option.textContent = entry.label;
-                        return option;
-                    })
-                );
-                select.size = listRows(view.options.length);
-                select.dataset.options = key;
-            }
-            select.value = view.value;
-            select.disabled = busy || adding;
-        }
-        const add = $('runelite-loader-add-account');
-        if (add) {
-            add.textContent = adding ? TEXT.cancelLogin : view.addLabel;
-            add.title = adding ? '' : view.addTitle;
-            add.disabled = busy && !adding;
-        }
-        const note = $('runelite-loader-add-note');
-        if (note) note.textContent = adding ? '' : view.addNote;
-        const removeAll = $('runelite-loader-remove-accounts');
-        if (removeAll) {
-            removeAll.hidden = !view.removable;
-            removeAll.disabled = busy || adding || removing;
-        }
         const warning = $('runelite-loader-character-warning');
         if (warning) warning.textContent = view.warning && view.warning === latest.error ? '' : view.warning;
         const message = $('runelite-loader-character-message');
@@ -219,9 +166,37 @@
             shown: Boolean(box && !box.hidden && characterData && !view.missing),
             accountId: view.accountId,
             name: view.name,
-            disabled: busy || adding
+            disabled: Boolean(busy || adding)
         });
-        renderProxies(Boolean(box && !box.hidden));
+        const links = renderProxies(!box.hidden);
+        renderSelect(!box.hidden, view, links);
+    };
+
+    const renderSelect = (shown, view, links) => {
+        const shownCard = cardView(latest);
+        const opener = openerOf(shownCard);
+        window.microbotCharacterSelect?.show({
+            shown: shown && Boolean(characterData),
+            welcome: OPENERS.includes(shownCard.action),
+            data: characterData,
+            expired,
+            links: links && links.view,
+            sentence: links ? links.sentence : '',
+            addNote: view.addNote,
+            adding,
+            disabled: Boolean(busy || adding || removing),
+            starting: Boolean(latest.flash),
+            opener,
+            status: { error: shownCard.error || startProblem, message: latest.flash || characterMessage || view.warning || shownCard.note },
+            actions: {
+                pick: chooseCharacter,
+                add: addAccount,
+                cancel: () => window.electron?.cancelAuthFlow?.(),
+                remove: (accountId) => removeCharacters(accountId),
+                removeAll: () => removeCharacters(),
+                open: () => opener && launchRuneLite(opener.action)
+            }
+        });
     };
 
     const linkProxy = (accountId, proxyId) => {
@@ -241,21 +216,18 @@
         return pending;
     };
 
+    /** Shows the linked proxies, and returns them for the cards when RuneLite can use them. */
     const renderProxies = (shown) => {
         const links = window.microbotProxyLinks;
-        if (!links) return;
+        if (!links) return null;
         const supported = shown && latest.proxies === true;
-        links.show({ shown: supported, data: characterData, disabled: busy || adding || removing, link: linkProxy });
+        links.show({ shown: supported, data: characterData, disabled: Boolean(busy || adding || removing), link: linkProxy });
         const hint = $('runelite-loader-hint');
-        const sentence = supported && hint.textContent === TEXT.added ? links.startSentence(characterData) : '';
-        $('runelite-loader-hint').hidden = Boolean(sentence);
-        $('runelite-loader-route').textContent = sentence;
-        const view = links.linksView(supported ? characterData : null);
-        for (const option of $('runelite-loader-character-select').options) {
-            const proxy = option.value && links.proxyOf(view, option.value.replace(AUTO, ''));
-            option.dataset.proxy = proxy ? proxy.name : '';
-            option.style.setProperty('--gem', proxy ? proxy.gem : 'transparent');
-        }
+        const sentence = supported ? links.startSentence(characterData) : '';
+        const onStage = hint.textContent === TEXT.added ? sentence : '';
+        hint.hidden = Boolean(onStage);
+        $('runelite-loader-route').textContent = onStage;
+        return supported ? { view: links.linksView(characterData), sentence } : null;
     };
 
     const applyLayout = () => {
@@ -384,9 +356,9 @@
     };
 
     const chooseCharacter = (accountId) => {
-        if (!api()?.setCharacter || String(accountId).startsWith(AUTO)) return;
+        if (!api()?.setCharacter || (characterData?.picked === true && !characterData.missing && (characterData.chosen || '') === accountId)) return;
         characterMessage = '';
-        characterData = { ...(characterData || {}), chosen: accountId || null, missing: null };
+        characterData = { ...(characterData || {}), chosen: accountId || null, picked: true, missing: null };
         renderCharacters();
         const pending = (async () => {
             try {
@@ -402,14 +374,10 @@
         choosing = pending;
     };
 
-    const addAccount = async () => {
-        if (!api()?.login) return;
-        if (adding) {
-            await window.electron?.cancelAuthFlow?.();
-            return;
-        }
-        const target = currentView().loginFor;
-        adding = true;
+    /** Logs in to add the characters of a Jagex account, or again for the account `target`. */
+    const addAccount = async (target = null) => {
+        if (!api()?.login || busy || adding || removing) return;
+        adding = target || true;
         characterMessage = '';
         render({ ...latest, error: '' });
         let result;
@@ -428,40 +396,27 @@
         else render(latest);
     };
 
-    const confirmRemoveAll = async (count) => {
-        const ask = window.electron?.showConfirmationDialog;
-        if (!ask) return window.confirm(`${TEXT.confirmRemoveAll(count)} ${TEXT.confirmRemoveAllDetail}`);
-        const answer = await ask(TEXT.confirmRemoveAll(count), TEXT.confirmRemoveAllDetail, 'Remove all accounts?', 'Cancel', 'Remove all', {
-            defaultId: 0,
-            cancelId: 0,
-            confirmIndex: 1
-        });
-        return answer === true;
-    };
-
-    const removeAllCharacters = async () => {
-        if (!api()?.removeCharacters || busy || adding || removing) return;
-        const count = Array.isArray(characterData?.characters) ? characterData.characters.length : 0;
-        if (!count || !(await confirmRemoveAll(count))) return;
-        if (busy || adding || removing) {
-            if (!removing) render({ ...latest, error: TEXT.removeLater });
-            return;
-        }
+    /** Removes one account, or all of them. The member has already confirmed it on the character select screen. */
+    const removeCharacters = async (accountId = null) => {
+        if (busy || adding || removing) return;
+        const characters = Array.isArray(characterData?.characters) ? characterData.characters : [];
+        const name = characters.find((character) => character.accountId === accountId)?.displayName;
         removing = true;
         characterMessage = '';
         renderCharacters();
         let result;
         try {
-            result = await api().removeCharacters();
+            result = accountId ? await api().removeCharacter(accountId) : await api().removeCharacters();
         } catch (error) {
             result = { error: TEXT.failed };
         }
         removing = false;
-        if (result && Array.isArray(result.characters)) characterData = result;
-        expired = [];
-        if (!result?.error) characterMessage = TEXT.removedAll(result?.removed ?? count);
-        if (result?.error) render({ ...latest, error: result.error });
-        else render({ ...latest, error: '' });
+        if (Array.isArray(result?.characters)) characterData = result;
+        if (!result?.error) {
+            expired = accountId ? expired.filter((id) => id !== accountId) : [];
+            characterMessage = accountId ? TEXT.removedOne(name) : TEXT.removedAll(result?.removed ?? characters.length);
+        }
+        render({ ...latest, error: result?.error || '' });
     };
 
     const refresh = async () => {
@@ -519,7 +474,7 @@
         busy = true;
         if (choosing) await choosing;
         render({ ...latest, error: '' });
-        const chosen = currentView().value;
+        const chosen = currentView().accountId;
         let result;
         try {
             result = action === 'open' && recorder.on && (recorder.running || recorder.updating) ? await recorderApi().open() : await api()[action]();
@@ -555,9 +510,6 @@
         });
         $('runelite-loader-change')?.addEventListener('click', () => launchRuneLite('find'));
         $('runelite-loader-remove')?.addEventListener('click', () => act('remove'));
-        $('runelite-loader-character-select')?.addEventListener('change', (event) => chooseCharacter(event.target.value));
-        $('runelite-loader-add-account')?.addEventListener('click', () => addAccount());
-        $('runelite-loader-remove-accounts')?.addEventListener('click', () => removeAllCharacters());
         document.querySelectorAll('.mode-option').forEach((option) => {
             option.addEventListener('click', () => choose(option.dataset.mode));
         });

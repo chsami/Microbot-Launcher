@@ -272,6 +272,7 @@
         if (request !== requests) return;
         plan = next;
         render();
+        window.refreshRuneliteCharacters?.();
         if (memory?.accountId === accountId && !dirty()) loadMemory();
     };
 
@@ -367,7 +368,10 @@
         save.disabled = false;
         if (memory?.accountId !== accountId) return;
         showMemory(result, before);
-        if (result.saved) refresh();
+        if (result.saved) {
+            refresh();
+            window.refreshRuneliteCharacters?.();
+        }
     };
 
     const showFolder = async () => {
@@ -400,6 +404,7 @@
     // the member may have edited the file in another program
     window.addEventListener('focus', () => {
         refresh();
+        if (target.shown) window.refreshRuneliteCharacters?.();
         if (memory && !dirty()) loadMemory();
     });
 

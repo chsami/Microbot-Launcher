@@ -147,7 +147,8 @@ module.exports = function setupRuneliteLoader(deps) {
         auth: deps.jagexAuth,
         onChecking: (name) => sendLaunchStatus(MESSAGES.checking(name)),
         focusWindow,
-        onAdded: (accountIds) => accountMemory.added(accountIds)
+        onAdded: (accountIds) => accountMemory.added(accountIds),
+        typeOf: (accountId) => accountMemory.typeOf(accountId)
     });
 
     const accountMemory = setupAccountMemory({
@@ -776,6 +777,7 @@ module.exports = function setupRuneliteLoader(deps) {
     ipcMain.handle('runelite-loader:set-character', (_event, accountId) => characters.choose(accountId));
     ipcMain.handle('runelite-loader:link-proxy', (_event, accountId, proxyId) => characters.linkProxy(accountId, proxyId));
     ipcMain.handle('runelite-loader:login', (_event, accountId) => characters.login(accountId));
+    ipcMain.handle('runelite-loader:remove-character', (_event, accountId) => characters.removeOne(accountId));
     ipcMain.handle('runelite-loader:remove-characters', () => characters.removeAll());
     ipcMain.handle('runelite-loader:account-type', (_event, accountId) => accountMemory.plan(accountId));
     ipcMain.handle('runelite-loader:set-account-type', (_event, accountId, choice) => accountMemory.choose(accountId, choice));
