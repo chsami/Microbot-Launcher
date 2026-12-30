@@ -2524,26 +2524,6 @@ webview#website {
     display: none;
 }
 
-.recorder-privacy {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 7px 18px;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.recorder-privacy dt {
-    font-weight: 700;
-    color: #ffe2a6;
-}
-
-.recorder-privacy dd {
-    margin: 0;
-    color: #cdbda8;
-    overflow-wrap: anywhere;
-}
-
 .recorder-overlay-link {
     align-self: flex-start;
     margin-left: 0;
