@@ -1752,6 +1752,36 @@ webview#website {
     margin: 0 0 12px;
 }
 
+.runelite-view .runelite-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 50px;
+    margin-bottom: 16px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.runelite-view .runelite-play[hidden],
+.runelite-play [hidden] {
+    display: none;
+}
+
+/* The stage and the character select screen show the error themselves; the other screens cover it. */
+.runelite-play-error {
+    display: none;
+    margin: -6px 0 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--red-text);
+    overflow-wrap: anywhere;
+}
+
+body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite-play-error:not(:empty) {
+    display: block;
+}
+
 .loader-card-later {
     margin: 0;
     font-size: 13px;

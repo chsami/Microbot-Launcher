@@ -899,6 +899,11 @@
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>
                 </div>
                 <div id="runelite-view" class="runelite-view" hidden>
+                    <button id="runelite-play" class="play-button runelite-play" type="button" hidden>
+                        <svg id="runelite-play-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"></path></svg>
+                        <span id="runelite-play-label"></span>
+                    </button>
+                    <p id="runelite-play-error" class="runelite-play-error"></p>
                     <section id="runelite-loader" class="loader-card" hidden>
                         <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick your account here.</p>
                         <div id="runelite-loader-character" class="loader-card-character" hidden>
