@@ -755,6 +755,57 @@
                                 </div>
                             </div>
                         </div>
+                        <div id="mouse-recorder" class="memory-panel" role="dialog" aria-labelledby="mouse-recorder-title" hidden>
+                            <div class="memory-slab recorder-slab">
+                                <h2 id="mouse-recorder-title" class="memory-title">Your mouse and keyboard style</h2>
+                                <div class="recorder-body">
+                                    <div id="recorder-intro" class="recorder-intro">
+                                        <p class="memory-about">Record how you move, click and type. Then pick the recording as the style of a game account in RuneLite, and Microbot++ plays it with your hand.</p>
+                                        <dl class="recorder-privacy">
+                                            <dt>Reads</dt>
+                                            <dd>Your mouse and keyboard in every program, only while you record.</dd>
+                                            <dt>Keeps</dt>
+                                            <dd>The path of moves that end in a click, how long buttons and keys stay down, and the time between keys.</dd>
+                                            <dt>Never keeps</dt>
+                                            <dd>Which keys you press, what you type, or where on your screen you click.</dd>
+                                            <dt>Uploads</dt>
+                                            <dd>Only when you press Save. <span id="recorder-account"></span> Microbot's admins can see it too. Deleting a style deletes its recordings.</dd>
+                                        </dl>
+                                        <label class="recorder-check" for="recorder-keys">
+                                            <input id="recorder-keys" type="checkbox" checked />
+                                            <span>Record my typing rhythm too</span>
+                                        </label>
+                                        <p id="recorder-password" class="recorder-small"></p>
+                                    </div>
+                                    <div id="recorder-meter" class="recorder-meter" hidden>
+                                        <p class="recorder-clock"><span class="recorder-dot" aria-hidden="true"></span><span id="recorder-clock"></span></p>
+                                        <p id="recorder-lead" class="memory-about"></p>
+                                        <div id="recorder-tallies" class="recorder-tallies"></div>
+                                        <div class="recorder-track" aria-hidden="true"><span id="recorder-fill"></span></div>
+                                        <p id="recorder-goal" class="recorder-small"></p>
+                                        <button id="recorder-overlay" class="loader-card-link recorder-overlay-link" type="button" hidden>Show the recording overlay again</button>
+                                    </div>
+                                    <form id="recorder-save-form" class="recorder-save-form" hidden>
+                                        <label>Save it as
+                                            <select id="recorder-target" class="recorder-input"></select>
+                                        </label>
+                                        <label id="recorder-name-row">Name
+                                            <input id="recorder-name" class="recorder-input" type="text" maxlength="24" placeholder="Desk mouse" autocomplete="off" />
+                                        </label>
+                                    </form>
+                                    <h3 class="recorder-heading">Your styles</h3>
+                                    <ul id="recorder-styles" class="recorder-styles"></ul>
+                                </div>
+                                <p id="recorder-message" class="memory-message" role="status"></p>
+                                <div class="memory-actions">
+                                    <button id="recorder-close" class="molten-button molten-button-secondary" type="button">Close</button>
+                                    <button id="recorder-discard" class="molten-button molten-button-secondary" type="button" hidden>Discard</button>
+                                    <button id="recorder-start" class="molten-button" type="button">Record</button>
+                                    <button id="recorder-stop" class="molten-button" type="button" hidden>Stop</button>
+                                    <button id="recorder-save" class="molten-button" type="submit" form="recorder-save-form" hidden>Save</button>
+                                </div>
+                            </div>
+                        </div>
                     </section>
                 </div>
             </div>
@@ -813,6 +864,20 @@
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>
                 </div>
                 <div id="runelite-view" class="runelite-view" hidden>
+                    <button id="mouse-recorder-open" class="style-button" type="button" hidden>
+                        <span class="style-button-icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 22C3 12 5 5 11 4" stroke-dasharray="0.1 4.2"></path>
+                                <rect x="12" y="8" width="15" height="21" rx="7.5"></rect>
+                                <path d="M19.5 8v8M12 16h15"></path>
+                            </svg>
+                        </span>
+                        <span class="style-button-text">
+                            <span class="style-button-title">Your mouse style</span>
+                            <span id="mouse-recorder-hint" class="style-button-hint"></span>
+                        </span>
+                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
                     <section id="runelite-loader" class="loader-card" hidden>
                         <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick the character and proxy here.</p>
                         <div id="runelite-loader-character" class="loader-card-character" hidden>
@@ -1030,6 +1095,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="runelite-loader-card.js"></script>
+    <script src="mouse-recorder-card.js"></script>
     <script src="libs/custom-theme.js"></script>
     <script src="libs/theme-apply.js"></script>
     <script src="libs/theme-picker.js"></script>

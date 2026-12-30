@@ -41,10 +41,12 @@
     "https-proxy-agent": "^7.0.6",
     "patchright": "^1.52.5",
     "proxy-chain": "^2.7.1",
+    "uiohook-napi": "^1.5.5",
     "update-electron-app": "^3.0.0"
   },
   "build": {
     "asar": "true",
+    "npmRebuild": false,
     "appId": "com.microbot.launcher",
     "productName": "Microbot Launcher",
     "files": [
@@ -54,6 +56,9 @@
       "setup-guide.js",
       "runelite-loader-card.js",
       "account-type-card.js",
+      "mouse-recorder-card.js",
+      "mouse-recorder-overlay.js",
+      "mouse-recorder-overlay.html",
       "halloween.js",
       "preload.js",
       "package.json",

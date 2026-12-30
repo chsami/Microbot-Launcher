@@ -2486,6 +2486,323 @@ webview#website {
     box-shadow: none;
 }
 
+.style-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    margin-bottom: 18px;
+    padding: 10px 14px 10px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    text-align: left;
+    cursor: pointer;
+}
+
+.style-button[hidden] {
+    display: none;
+}
+
+.style-button:hover {
+    background: var(--surface-3);
+}
+
+.style-button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.style-button-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 6px;
+    background: var(--gold);
+    color: var(--on-gold);
+}
+
+.style-button-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.style-button-title {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.style-button-hint {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.style-button-arrow {
+    flex: none;
+    color: var(--gold);
+}
+
+.style-button.recording {
+    border-color: var(--red-text);
+}
+
+.style-button.recording .style-button-icon {
+    background: var(--red);
+    color: #fff4e6;
+}
+
+.style-button.recording .style-button-hint {
+    color: var(--red-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.recorder-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.recorder-intro,
+.recorder-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.recorder-intro[hidden],
+.recorder-meter[hidden],
+.recorder-save-form[hidden],
+#recorder-name-row[hidden] {
+    display: none;
+}
+
+.recorder-privacy {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 7px 18px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.recorder-privacy dt {
+    font-weight: 700;
+    color: #ffe2a6;
+}
+
+.recorder-privacy dd {
+    margin: 0;
+    color: #cdbda8;
+    overflow-wrap: anywhere;
+}
+
+.recorder-overlay-link {
+    align-self: flex-start;
+    margin-left: 0;
+    color: #ffd9a0;
+}
+
+.recorder-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #f3e3cf;
+    cursor: pointer;
+}
+
+.recorder-check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #f28a16;
+}
+
+.recorder-small {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #cdbda8;
+}
+
+.recorder-small:empty {
+    display: none;
+}
+
+.recorder-clock {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #ffe2a6;
+}
+
+.recorder-dot {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ff4b2b;
+    animation: molten-breathe 1.6s ease-in-out infinite;
+}
+
+.recorder-meter.live .recorder-dot {
+    display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .recorder-dot {
+        animation: none;
+    }
+}
+
+.recorder-tallies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 30px;
+}
+
+.recorder-tally {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    color: #cdbda8;
+}
+
+.recorder-tally strong {
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    color: #f3e3cf;
+}
+
+.recorder-track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #3a2213;
+}
+
+.recorder-track span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #d9650c, #ffcf6b);
+    transform-origin: left;
+    transition: transform .4s ease;
+}
+
+.recorder-save-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.recorder-save-form label {
+    flex: 1 1 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: #cdbda8;
+}
+
+.recorder-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    background: #0b0705;
+    border: 1px solid #5a3216;
+    border-radius: 6px;
+    color: #f3e3cf;
+    font-family: var(--body);
+    font-size: 14px;
+}
+
+.recorder-input:focus-visible {
+    outline: 2px solid #ff9a2e;
+    outline-offset: 1px;
+}
+
+.recorder-heading {
+    margin: 4px 0 -6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffe2a6;
+}
+
+.recorder-styles {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recorder-style {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid #3a2213;
+}
+
+.recorder-style:first-child {
+    border-top: none;
+}
+
+.recorder-style-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.recorder-style-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f3e3cf;
+    overflow-wrap: anywhere;
+}
+
+.recorder-style-note {
+    font-size: 12px;
+    color: #cdbda8;
+}
+
+.recorder-styles .loader-card-link {
+    flex: none;
+    margin-left: 0;
+    color: #ffd9a0;
+}
+
+.recorder-rename {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.recorder-rename .recorder-input {
+    flex: 1;
+}
+
 @keyframes memory-in {
     from { opacity: 0; }
 }
