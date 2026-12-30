@@ -8,6 +8,7 @@
     <meta name="keywords" content="Microbot, Launcher, Download, Update, Jagex, Account, Game, Proxy">
     <title>Microbot Launcher</title>
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/mouse-style-progress.css">
 </head>
 
 <body>
@@ -771,6 +772,9 @@
                                             <dt>Uploads</dt>
                                             <dd>Only when you press Save. <span id="recorder-account"></span> Microbot's admins can see it too. Deleting a style deletes its recordings.</dd>
                                         </dl>
+                                        <label id="recorder-into-row" class="recorder-into" hidden>Record for
+                                            <select id="recorder-into" class="recorder-input"></select>
+                                        </label>
                                         <label class="recorder-check" for="recorder-keys">
                                             <input id="recorder-keys" type="checkbox" checked />
                                             <span>Record my typing rhythm too</span>
@@ -781,8 +785,11 @@
                                         <p class="recorder-clock"><span class="recorder-dot" aria-hidden="true"></span><span id="recorder-clock"></span></p>
                                         <p id="recorder-lead" class="memory-about"></p>
                                         <div id="recorder-tallies" class="recorder-tallies"></div>
-                                        <div class="recorder-track" aria-hidden="true"><span id="recorder-fill"></span></div>
-                                        <p id="recorder-goal" class="recorder-small"></p>
+                                        <div class="recorder-progress">
+                                            <p class="recorder-goal"><strong id="recorder-percent"></strong><span id="recorder-goal"></span></p>
+                                            <span id="recorder-track" class="progress-track"></span>
+                                            <span id="recorder-parts" class="progress-parts"></span>
+                                        </div>
                                         <button id="recorder-overlay" class="loader-card-link recorder-overlay-link" type="button" hidden>Show the recording overlay again</button>
                                     </div>
                                     <form id="recorder-save-form" class="recorder-save-form" hidden>
@@ -1095,6 +1102,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="runelite-loader-card.js"></script>
+    <script src="mouse-style-progress.js"></script>
     <script src="mouse-recorder-card.js"></script>
     <script src="libs/custom-theme.js"></script>
     <script src="libs/theme-apply.js"></script>

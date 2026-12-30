@@ -16,6 +16,7 @@ describe('mouse recorder', () => {
     let hook;
     let clock;
     let items;
+    let sessions;
     let requests;
     let answer;
     let email;
@@ -41,6 +42,8 @@ describe('mouse recorder', () => {
                     requests.push(config);
                     const failed = answer(config);
                     if (failed) throw failed;
+                    if (config.path.includes('/sessions?')) return { data: { value: { items: sessions } } };
+                    if (config.path.endsWith('/file')) return { data: zlib.gzipSync('{"type":"move"}\n'.repeat(260)) };
                     if (config.method === 'get') return { data: { value: { items } } };
                     if (config.path.endsWith('/recordings')) {
                         return { data: { id: `session-${requests.length}`, uploadToken: 'token', expiresAt: new Date(clock + 3600000).toISOString() } };
@@ -82,6 +85,7 @@ describe('mouse recorder', () => {
         hook = Object.assign(new EventEmitter(), { start: jest.fn(), stop: jest.fn() });
         clock = 1000000;
         items = [];
+        sessions = [];
         requests = [];
         views = [];
         answer = () => null;
@@ -118,6 +122,24 @@ describe('mouse recorder', () => {
         await record();
         await calls('save', { id: DESK, name: 'ignored' });
         expect(posted('/recordings')[0].data.profile).toEqual({ id: DESK, name: 'Desk' });
+    });
+
+    test('recording for a style counts on from what it holds, which is read from the API once', async () => {
+        const files = () => requests.filter((config) => config.path.endsWith('/file')).length;
+        items = [{ id: DESK, name: 'Desk', sessions: 1, recorded: true }];
+        sessions = [{ id: '11111111-2222-3333-4444-555555555555', parts: 1 }];
+        const counted = async () => {
+            await calls('state');
+            for (let i = 0; i < 100 && !views.at(-1)?.styles[0]?.counts; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+        };
+        await counted();
+        expect(await record({ id: DESK })).toMatchObject({ into: DESK, counts: { moves: 1 }, total: { moves: 261 } });
+        views = [];
+        setup();
+        await counted();
+        expect(views.at(-1).total.moves).toBe(261);
+        expect(files()).toBe(1);
+        expect((await record({ id: 'ffffffff' })).phase).toBe('review');
     });
 
     test('without a name nothing is uploaded', async () => {

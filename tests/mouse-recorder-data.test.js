@@ -1,5 +1,5 @@
 const zlib = require('zlib');
-const { LEFT, RIGHT, keyKind, createCollector, toLines, toParts } = require('../libs/mouse-recorder-data');
+const { LEFT, RIGHT, keyKind, createCollector, toLines, toParts, countLines } = require('../libs/mouse-recorder-data');
 
 const click = (into, t, x, y, button = LEFT, hold = 90) => {
     into.down(t, button, x, y);
@@ -142,4 +142,10 @@ test('parts stay under the limits of the API and give the same bytes again', () 
     expect(parts).toHaveLength(3);
     expect(parts.map((part) => zlib.gunzipSync(part).toString()).join('')).toBe(`${lines.join('\n')}\n`);
     expect(toParts(lines).every((part, i) => part.equals(parts[i]))).toBe(true);
+});
+
+test('an uploaded recording is counted the way it was while recording', () => {
+    const lines = toLines({ moves: [{ pt: 1, hold: 1, px: 1, py: 1, s: [] }, { pt: 1, hold: 1, px: 1, py: 1, s: [] }], left: [80, 90, 70], right: [60], keyHolds: [50, 60], keyGaps: [[120, 0]] });
+    const text = ['{"type":"session","source":"launcher"}', ...lines, '{"type":"trial","left":[1]}', ''].join('\n');
+    expect(countLines(text)).toEqual({ moves: 2, left: 3, right: 1, keys: 2, gaps: 1 });
 });

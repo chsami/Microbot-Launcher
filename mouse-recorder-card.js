@@ -29,8 +29,7 @@
         failed: 'Something went wrong. Try again in a minute.'
     };
 
-    const ENOUGH_MOVES = 300;
-    const FULL_MOVES = 1000;
+    const { addCounts, styleProgress, drawProgress } = typeof document === 'undefined' ? require('./mouse-style-progress') : window.mouseStyleProgress;
 
     const clock = (seconds) => {
         const pad = (value) => String(value).padStart(2, '0');
@@ -43,6 +42,10 @@
 
     const styleNote = (style) => {
         const parts = [];
+        if (style.counts) {
+            const { percent, level } = styleProgress(style.counts);
+            parts.push(level ? `${level}, ${percent}%` : `${percent}%`);
+        }
         if (style.minutes > 0) parts.push(`${style.minutes} min`);
         if (style.recordings > 0) parts.push(plural(style.recordings, 'recording'));
         if (!parts.length) parts.push('nothing recorded yet');
@@ -50,19 +53,15 @@
         return parts.join(', ');
     };
 
-    const goal = (moves) => {
-        if (moves >= FULL_MOVES) return 'That is plenty for a full style.';
-        if (moves >= ENOUGH_MOVES) return `Enough for a first version. The best match needs ${FULL_MOVES.toLocaleString('en-US')} moves.`;
-        return `A style needs at least ${ENOUGH_MOVES} moves. You can record in several goes and add them to one style.`;
-    };
-
     /** Everything the dialog and the sidebar row show for the state the launcher sent. */
-    const recorderView = (state) => {
+    const recorderView = (state, chosen = state?.into) => {
         const phase = state?.phase || 'idle';
         const counts = state?.counts || { moves: 0, left: 0, right: 0, keys: 0 };
         const time = clock(state?.seconds || 0);
         const styles = state?.styles || [];
+        const recorded = styles.filter((style) => style.recorded);
         const live = phase === 'recording';
+        const before = live ? state.into : chosen;
         const kept = phase === 'review' || phase === 'saving';
         let row = styles.length ? TEXT.rowStyles(styles.map((style) => style.name)) : TEXT.rowIdle;
         if (live) row = TEXT.rowRecording(time);
@@ -84,10 +83,10 @@
                 { label: 'right clicks', value: counts.right },
                 { label: 'typed keys', value: counts.keys }
             ],
-            filled: Math.min(1, counts.moves / FULL_MOVES),
-            goal: goal(counts.moves),
-            targets: [{ value: NEW_STYLE, label: TEXT.newStyle }, ...styles.filter((style) => style.recorded).map((style) => ({ value: style.id, label: TEXT.addTo(style.name) }))],
+            progress: styleProgress(addCounts(styles.find((style) => style.id === before)?.counts, counts), { keys: state?.keys !== false }),
+            targets: [{ value: NEW_STYLE, label: TEXT.newStyle }, ...recorded.map((style) => ({ value: style.id, label: TEXT.addTo(style.name) }))],
             styles: styles.map((style) => ({ id: style.id, name: style.name, note: styleNote(style), editable: style.recorded })),
+            canContinue: recorded.length > 0,
             password: state?.needsPassword ? TEXT.password : '',
             account: TEXT.account(state?.account),
             error: state?.error || ''
@@ -112,6 +111,7 @@
     let saved = '';
     let renaming = null;
     let drawnStyles = '';
+    let offered = null;
 
     const link = (text, onClick) => {
         const button = element('button', 'loader-card-link', text);
@@ -155,8 +155,7 @@
         list.querySelector('input')?.select();
     };
 
-    const drawTargets = (targets) => {
-        const select = $('recorder-target');
+    const drawTargets = (select, targets) => {
         const key = JSON.stringify(targets);
         if (select.dataset.options !== key) {
             const before = select.value;
@@ -170,12 +169,23 @@
             select.value = targets.some(({ value }) => value === before) ? before : NEW_STYLE;
             select.dataset.options = key;
         }
-        $('recorder-name-row').hidden = select.value !== NEW_STYLE;
     };
 
     const render = (state) => {
         latest = state;
-        const view = recorderView(state);
+        const targets = recorderView(state).targets;
+        drawTargets($('recorder-into'), targets);
+        drawTargets($('recorder-target'), targets);
+        // The recording was started for a style, so saving offers that one until the member picks another.
+        const kept = state.phase === 'review' || state.phase === 'saving';
+        if (!kept) offered = null;
+        else if (offered !== state.into) {
+            offered = state.into;
+            if (state.into && targets.some(({ value }) => value === state.into)) $('recorder-target').value = state.into;
+        }
+        const view = recorderView(state, $('recorder-target').value);
+        $('recorder-name-row').hidden = $('recorder-target').value !== NEW_STYLE;
+        $('recorder-into-row').hidden = !view.canContinue;
         $('mouse-recorder-open').classList.toggle('recording', view.live);
         $('mouse-recorder-hint').textContent = view.row;
         $('recorder-intro').hidden = !view.showIntro;
@@ -192,18 +202,18 @@
                 return tally;
             })
         );
-        $('recorder-fill').style.transform = `scaleX(${view.filled})`;
-        $('recorder-goal').textContent = view.goal;
+        $('recorder-percent').textContent = `${view.progress.percent}%`;
+        $('recorder-goal').textContent = view.progress.hint;
+        drawProgress($('recorder-track'), $('recorder-parts'), view.progress);
         $('recorder-save-form').hidden = !view.showSave;
         $('recorder-overlay').hidden = !view.showOverlay;
-        drawTargets(view.targets);
         drawStyles(view.styles);
         $('recorder-start').hidden = !view.showIntro;
         $('recorder-start').textContent = view.phase === 'starting' ? TEXT.starting : TEXT.record;
         $('recorder-stop').hidden = !view.live;
         $('recorder-save').hidden = !view.showSave;
         $('recorder-discard').hidden = !view.showSave;
-        for (const id of ['recorder-start', 'recorder-save', 'recorder-discard', 'recorder-target', 'recorder-name']) $(id).disabled = view.busy;
+        for (const id of ['recorder-start', 'recorder-save', 'recorder-discard', 'recorder-target', 'recorder-name', 'recorder-into']) $(id).disabled = view.busy;
         const message = $('recorder-message');
         message.textContent = view.error || saved;
         message.classList.toggle('bad', Boolean(view.error));
@@ -268,7 +278,7 @@
         $('recorder-close').addEventListener('click', close);
         $('recorder-start').addEventListener('click', () => {
             saved = '';
-            run(() => api().start({ keys: $('recorder-keys').checked }));
+            run(() => api().start({ keys: $('recorder-keys').checked, id: $('recorder-into').value }));
         });
         $('recorder-stop').addEventListener('click', () => run(() => api().stop()));
         $('recorder-save-form').addEventListener('submit', (event) => {

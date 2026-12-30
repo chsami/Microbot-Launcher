@@ -2,8 +2,8 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { guardWindow } = require('./window-guard');
 
-const WIDTH = 420;
-const HEIGHT = 88;
+const WIDTH = 520;
+const HEIGHT = 124;
 const TOP = 24;
 const PAGE = path.join(__dirname, '..', 'mouse-recorder-overlay.html');
 const PRELOAD = path.join(__dirname, 'mouse-recorder-overlay-preload.js');
@@ -104,7 +104,7 @@ module.exports = function createRecorderOverlay(deps) {
             close();
             return;
         }
-        last = { seconds: view.seconds, counts: view.counts };
+        last = { seconds: view.seconds, total: view.total, keys: view.keys, into: view.styles.find(({ id }) => id === view.into)?.name || '' };
         if (hidden) return;
         if (!alive()) open();
         else send();
