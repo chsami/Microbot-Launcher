@@ -2,8 +2,8 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { guardWindow } = require('./window-guard');
 
-const WIDTH = 330;
-const HEIGHT = 72;
+const WIDTH = 420;
+const HEIGHT = 88;
 const TOP = 24;
 const PAGE = path.join(__dirname, '..', 'mouse-recorder-overlay.html');
 const PRELOAD = path.join(__dirname, 'mouse-recorder-overlay-preload.js');

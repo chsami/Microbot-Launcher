@@ -101,20 +101,20 @@ describe('the recording overlay', () => {
     test('can be dragged, stays on the screen and comes back in the same place', () => {
         overlay.update(recording());
         say('drag', 10, 10);
-        expect(windows[0].position).toEqual([335, 24]);
+        expect(windows[0].position).toEqual([290, 24]);
         say('grab');
         say('drag', -100, 200);
-        expect(windows[0].position).toEqual([235, 224]);
+        expect(windows[0].position).toEqual([190, 224]);
         say('drag', 5000, 5000);
         say('drop');
-        expect(windows[0].position).toEqual([670, 528]);
+        expect(windows[0].position).toEqual([580, 512]);
         setup();
         overlay.update(recording());
-        expect(windows[1].position).toEqual([670, 528]);
+        expect(windows[1].position).toEqual([580, 512]);
     });
 });
 
 test('the overlay says how long and how much', () => {
-    expect(overlayView({ seconds: 65, counts: { moves: 1, left: 1200, right: 34 } })).toEqual({ title: 'Recording 1:05', detail: '1 move, 1,234 clicks' });
-    expect(overlayView({ seconds: 3725, counts: { moves: 0, left: 1, right: 0 } })).toEqual({ title: 'Recording 1:02:05', detail: '0 moves, 1 click' });
+    expect(overlayView({ seconds: 65, counts: { moves: 1, left: 1200, right: 34 } })).toEqual({ time: '1:05', detail: '1 move, 1,234 clicks', filled: 0.001 });
+    expect(overlayView({ seconds: 3725, counts: { moves: 0, left: 1, right: 0 } })).toEqual({ time: '1:02:05', detail: '0 moves, 1 click', filled: 0 });
 });
