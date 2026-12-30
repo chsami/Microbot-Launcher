@@ -853,7 +853,7 @@ describe('runelite-loader', () => {
             expect(fs.existsSync(file)).toBe(false);
         });
 
-        test('only admins see the proxy choice, and a saved choice is not handed over for anyone else', async () => {
+        test('everyone with Microbot++ can link a proxy, not only admins', async () => {
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
             fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
@@ -863,9 +863,9 @@ describe('runelite-loader', () => {
             const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
             const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
 
-            expect((await loader.state()).proxies).toBeUndefined();
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
-            expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(false);
+            expect((await loader.state()).proxies).toBe(true);
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
+            expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(true);
         });
 
         test('double clicks start RuneLite once', async () => {

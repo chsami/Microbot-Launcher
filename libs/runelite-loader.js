@@ -503,7 +503,7 @@ module.exports = function setupRuneliteLoader(deps) {
 
     const cardFor = (access, status) => {
         const card = cardState(access, status);
-        proxyReady = (card.state === 'added' || card.state === 'switched-off') && agentSupportsProxy(access.agent.version) && Boolean(auth?.isAdmin?.());
+        proxyReady = (card.state === 'added' || card.state === 'switched-off') && agentSupportsProxy(access.agent.version);
         return proxyReady ? { ...card, proxies: true } : card;
     };
 
