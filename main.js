@@ -148,6 +148,27 @@ async function loadLibraries() {
                 log.error('Error setting up ordered accounts:', orderedAccountsError);
             }
         }
+        if (apiAuth) {
+            try {
+                const { powerMonitor, screen, systemPreferences } = require('electron');
+                const mouseRecorder = require(path.join(__dirname, 'libs', 'mouse-recorder.js'))({
+                    ipcMain,
+                    log,
+                    fs,
+                    spawn,
+                    auth: apiAuth,
+                    powerMonitor,
+                    directory: path.join(microbotDir, 'mouse-recorder'),
+                    version: packageJson.version,
+                    scale: () => screen.getPrimaryDisplay().scaleFactor,
+                    trusted: () => systemPreferences.isTrustedAccessibilityClient(true),
+                    getWindow: () => mainWindow
+                });
+                app.on('will-quit', () => mouseRecorder.stop());
+            } catch (mouseRecorderError) {
+                log.error('Error setting up the mouse recorder:', mouseRecorderError);
+            }
+        }
         try {
             deps.alerts = require(path.join(__dirname, 'libs', 'client-alerts.js'))({
                 ipcMain,

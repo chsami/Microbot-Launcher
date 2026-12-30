@@ -149,6 +149,16 @@ contextBridge.exposeInMainWorld('electron', {
         onStartProblem: (func) => ipcRenderer.on('runelite-loader:start-problem', (event, data) => func(data)),
         onProgress: (func) => ipcRenderer.on('runelite-loader:progress', (event, data) => func(data))
     },
+    mouseRecorder: {
+        state: () => ipcRenderer.invoke('mouse-recorder:state'),
+        start: (options) => ipcRenderer.invoke('mouse-recorder:start', options),
+        stop: () => ipcRenderer.invoke('mouse-recorder:stop'),
+        save: (choice) => ipcRenderer.invoke('mouse-recorder:save', choice),
+        discard: () => ipcRenderer.invoke('mouse-recorder:discard'),
+        rename: (choice) => ipcRenderer.invoke('mouse-recorder:rename', choice),
+        remove: (choice) => ipcRenderer.invoke('mouse-recorder:remove', choice),
+        onStatus: (func) => ipcRenderer.on('mouse-recorder:status', (event, data) => func(data))
+    },
     sessionRecorder: {
         state: () => ipcRenderer.invoke('session-recorder:state'),
         setOn: (on) => ipcRenderer.invoke('session-recorder:set-on', on),

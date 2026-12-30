@@ -755,6 +755,56 @@
                                 </div>
                             </div>
                         </div>
+                        <div id="mouse-recorder" class="memory-panel" role="dialog" aria-labelledby="mouse-recorder-title" hidden>
+                            <div class="memory-slab recorder-slab">
+                                <h2 id="mouse-recorder-title" class="memory-title">Your mouse and keyboard style</h2>
+                                <div class="recorder-body">
+                                    <div id="recorder-intro" class="recorder-intro">
+                                        <p class="memory-about">Record how you move, click and type. Then pick the recording as the style of a game account in RuneLite, and Microbot++ plays it with your hand.</p>
+                                        <dl class="recorder-privacy">
+                                            <dt>Reads</dt>
+                                            <dd>Your mouse and keyboard in every program, only while you record.</dd>
+                                            <dt>Keeps</dt>
+                                            <dd>The path of moves that end in a click, how long buttons and keys stay down, and the time between keys.</dd>
+                                            <dt>Never keeps</dt>
+                                            <dd>Which keys you press, what you type, or where on your screen you click.</dd>
+                                            <dt>Uploads</dt>
+                                            <dd>Only when you press Save. <span id="recorder-account"></span> Microbot's admins can see it too. Deleting a style deletes its recordings.</dd>
+                                        </dl>
+                                        <label class="recorder-check" for="recorder-keys">
+                                            <input id="recorder-keys" type="checkbox" checked />
+                                            <span>Record my typing rhythm too</span>
+                                        </label>
+                                        <p id="recorder-password" class="recorder-small"></p>
+                                    </div>
+                                    <div id="recorder-meter" class="recorder-meter" hidden>
+                                        <p class="recorder-clock"><span class="recorder-dot" aria-hidden="true"></span><span id="recorder-clock"></span></p>
+                                        <p id="recorder-lead" class="memory-about"></p>
+                                        <div id="recorder-tallies" class="recorder-tallies"></div>
+                                        <div class="recorder-track" aria-hidden="true"><span id="recorder-fill"></span></div>
+                                        <p id="recorder-goal" class="recorder-small"></p>
+                                    </div>
+                                    <form id="recorder-save-form" class="recorder-save-form" hidden>
+                                        <label>Save it as
+                                            <select id="recorder-target" class="recorder-input"></select>
+                                        </label>
+                                        <label id="recorder-name-row">Name
+                                            <input id="recorder-name" class="recorder-input" type="text" maxlength="24" placeholder="Desk mouse" autocomplete="off" />
+                                        </label>
+                                    </form>
+                                    <h3 class="recorder-heading">Your styles</h3>
+                                    <ul id="recorder-styles" class="recorder-styles"></ul>
+                                </div>
+                                <p id="recorder-message" class="memory-message" role="status"></p>
+                                <div class="memory-actions">
+                                    <button id="recorder-close" class="molten-button molten-button-secondary" type="button">Close</button>
+                                    <button id="recorder-discard" class="molten-button molten-button-secondary" type="button" hidden>Discard</button>
+                                    <button id="recorder-start" class="molten-button" type="button">Record</button>
+                                    <button id="recorder-stop" class="molten-button" type="button" hidden>Stop</button>
+                                    <button id="recorder-save" class="molten-button" type="submit" form="recorder-save-form" hidden>Save</button>
+                                </div>
+                            </div>
+                        </div>
                     </section>
                 </div>
             </div>
@@ -863,6 +913,13 @@
                         <input id="session-recorder-switch" class="hwid-spoof-input" type="checkbox" role="switch" />
                         <span class="hwid-spoof-switch" aria-hidden="true"></span>
                     </label>
+                    <div id="mouse-recorder-row" class="account-remote mouse-recorder-row hidden">
+                        <span class="account-remote-text">
+                            <span class="account-remote-title">Your mouse and keyboard style</span>
+                            <span id="mouse-recorder-hint" class="account-hint" aria-live="off"></span>
+                            <button id="mouse-recorder-open" class="loader-card-link" type="button">Record or manage your styles</button>
+                        </span>
+                    </div>
                     <button id="runelite-loader-remove" class="loader-card-link runelite-view-remove" type="button" hidden>Remove from RuneLite</button>
                 </div>
                 <div class="play-buttons">
@@ -1030,6 +1087,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="runelite-loader-card.js"></script>
+    <script src="mouse-recorder-card.js"></script>
     <script src="libs/custom-theme.js"></script>
     <script src="libs/theme-apply.js"></script>
     <script src="libs/theme-picker.js"></script>
