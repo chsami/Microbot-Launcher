@@ -840,15 +840,15 @@ describe('runelite-loader', () => {
             expect(await loader.state()).toMatchObject({ state: 'added', proxies: true });
             const list = await ipcMain.invoke('runelite-loader:characters');
             expect(JSON.stringify(list)).not.toContain('s3cret');
-            expect(list.proxies).toEqual([{ id: expect.any(String), label: 'Home (203.0.113.7:1080)' }]);
-            expect((await ipcMain.invoke('runelite-loader:set-proxy', list.proxies[0].id)).proxy).toBe(list.proxies[0].id);
+            expect(list.proxies).toEqual([{ id: expect.any(String), label: 'Home (203.0.113.7:1080)', name: 'Home', location: '203.0.113.7:1080' }]);
+            expect((await ipcMain.invoke('runelite-loader:link-proxy', '', list.proxies[0].id)).noCharacterProxyId).toBe(list.proxies[0].id);
 
             expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
             const file = path.join(dir, 'loader', 'launch-proxy.json');
             expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ host: '203.0.113.7', port: 1080, username: 'ana', password: 's3cret' });
             expect(JSON.stringify(launchSpawn.mock.calls)).not.toContain('s3cret');
 
-            expect((await ipcMain.invoke('runelite-loader:set-proxy', '')).proxy).toBe('');
+            expect((await ipcMain.invoke('runelite-loader:link-proxy', '', '')).noCharacterProxyId).toBe('');
             expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
             expect(fs.existsSync(file)).toBe(false);
         });

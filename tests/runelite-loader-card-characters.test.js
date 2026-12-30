@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cheerio = require('cheerio');
-const { TEXT, characterView, proxyView, offersCharacters, cardView } = require('../runelite-loader-card.js');
+const { TEXT, characterView, offersCharacters, cardView } = require('../runelite-loader-card.js');
 
 const CHARACTERS = {
     characters: [
@@ -566,7 +566,7 @@ describe('character picker markup and wiring', () => {
     test('the sidebar refreshes the picker wherever it changes accounts', () => {
         const renderer = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
         const calls = renderer.split('window.refreshRuneliteCharacters?.()').length - 1;
-        expect(calls).toBe(5);
+        expect(calls).toBe(6);
         expect(renderer).toMatch(/startAuthFlow\(getProxyValues\(\)\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
         expect(renderer).toMatch(/deleteAccount\(accountId\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
         expect(renderer).toMatch(/removeAccounts\(\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
@@ -582,16 +582,7 @@ describe('character picker markup and wiring', () => {
         expect(handlers).toContain("const launchQueue = deps.launchQueue || require(path.join(projectDir, 'libs', 'launch-queue.js'))();");
     });
 
-    describe('the proxy list', () => {
-        const data = { ...CHARACTERS, proxies: [{ id: 'p1', label: 'Home (203.0.113.7:1080)' }], proxy: 'p1' };
-
-        test('shows only when the agent supports it and proxies are saved', () => {
-            expect(proxyView(data, true)).toEqual({ shown: true, options: [{ value: '', label: TEXT.noProxy }, { value: 'p1', label: 'Home (203.0.113.7:1080)' }], value: 'p1' });
-            expect(proxyView(data, false).shown).toBe(false);
-            expect(proxyView({ ...data, proxies: [] }, true).shown).toBe(false);
-            expect(proxyView({ ...data, proxy: 'gone' }, true).value).toBe('');
-        });
-
+    describe('the linked proxies', () => {
         test('the old own-IP warning goes away once RuneLite can use the proxy', () => {
             expect(characterView({ ...CHARACTERS, chosen: 'char-new' }).warning).toBe(PROXY_WARNING);
             expect(characterView({ ...CHARACTERS, chosen: 'char-new' }, { proxies: true }).warning).toBe('');

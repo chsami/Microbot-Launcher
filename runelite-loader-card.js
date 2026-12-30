@@ -36,8 +36,6 @@
         removedAll: (count) => (count === 1 ? 'Removed 1 character.' : `Removed ${count} characters.`),
         noneAdded: "No new characters. Your existing characters' logins were renewed.",
         lastUsed: (name) => `${name} (last used)`,
-        noProxy: 'No proxy',
-        proxyHint: 'RuneLite connects through this proxy, the game included. SOCKS5 only. Add proxies under Manage proxies in the Microbot client view.',
         proxy: (name, host) =>
             `${name} ${host ? `uses the proxy ${host}` : 'uses a proxy'} in the Microbot client. RuneLite doesn't use proxies, so ${name} will connect from your own IP. To keep the proxy, play ${name} in the Microbot client.`
     };
@@ -125,13 +123,6 @@
     const OPENERS = ['open', 'find'];
     const AUTO = 'auto:';
 
-    const proxyView = (data, supported) => {
-        const proxies = Array.isArray(data?.proxies) ? data.proxies : [];
-        const options = [{ value: '', label: TEXT.noProxy }, ...proxies.map((proxy) => ({ value: proxy.id, label: proxy.label }))];
-        const value = proxies.some((proxy) => proxy.id === data?.proxy) ? data.proxy : '';
-        return { shown: Boolean(supported) && proxies.length > 0, options, value };
-    };
-
     const characterView = (data, { expired = [], proxies = false } = {}) => {
         const characters = Array.isArray(data?.characters) ? data.characters : [];
         const chosen = characters.find((character) => character.accountId === data?.chosen) || null;
@@ -164,7 +155,7 @@
     const offersCharacters = (shown) => !shown.hidden && (OPENERS.includes(shown.action) || OPENERS.includes(shown.secondaryAction));
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, MODES, cardView, layout, stageView, listRows, characterView, proxyView, offersCharacters };
+        module.exports = { TEXT, MODES, cardView, layout, stageView, listRows, characterView, offersCharacters };
         return;
     }
 
@@ -230,43 +221,41 @@
             name: view.name,
             disabled: busy || adding
         });
-        renderProxy();
+        renderProxies(Boolean(box && !box.hidden));
     };
 
-    const renderProxy = () => {
-        const row = $('runelite-loader-proxy');
-        const select = $('runelite-loader-proxy-select');
-        if (!row || !select) return;
-        const view = proxyView(characterData, latest.proxies === true);
-        row.hidden = !view.shown;
-        if (!view.shown) return;
-        const key = JSON.stringify(view.options);
-        if (select.dataset.options !== key) {
-            select.replaceChildren(
-                ...view.options.map((entry) => {
-                    const option = document.createElement('option');
-                    option.value = entry.value;
-                    option.textContent = entry.label;
-                    return option;
-                })
-            );
-            select.dataset.options = key;
-        }
-        select.value = view.value;
-        select.disabled = busy || adding;
-        select.title = TEXT.proxyHint;
+    const linkProxy = (accountId, proxyId) => {
+        const pending = (async () => {
+            let data;
+            try {
+                data = await api().linkProxy(accountId, proxyId);
+            } catch (error) {
+                data = { error: TEXT.failed };
+            }
+            if (Array.isArray(data?.characters)) characterData = data;
+            if (choosing === pending) choosing = null;
+            renderCharacters();
+            return data?.error || '';
+        })();
+        choosing = pending;
+        return pending;
     };
 
-    const chooseProxy = async (proxyId) => {
-        if (!api()?.setProxy) return;
-        try {
-            const data = await api().setProxy(proxyId || null);
-            if (data && Array.isArray(data.characters)) characterData = data;
-            if (data?.error) render({ ...latest, error: data.error });
-        } catch (error) {
-            render({ ...latest, error: TEXT.failed });
+    const renderProxies = (shown) => {
+        const links = window.microbotProxyLinks;
+        if (!links) return;
+        const supported = shown && latest.proxies === true;
+        links.show({ shown: supported, data: characterData, disabled: busy || adding || removing, link: linkProxy });
+        const hint = $('runelite-loader-hint');
+        const sentence = supported && hint.textContent === TEXT.added ? links.startSentence(characterData) : '';
+        $('runelite-loader-hint').hidden = Boolean(sentence);
+        $('runelite-loader-route').textContent = sentence;
+        const view = links.linksView(supported ? characterData : null);
+        for (const option of $('runelite-loader-character-select').options) {
+            const proxy = option.value && links.proxyOf(view, option.value.replace(AUTO, ''));
+            option.dataset.proxy = proxy ? proxy.name : '';
+            option.style.setProperty('--gem', proxy ? proxy.gem : 'transparent');
         }
-        renderCharacters();
     };
 
     const applyLayout = () => {
@@ -567,7 +556,6 @@
         $('runelite-loader-change')?.addEventListener('click', () => launchRuneLite('find'));
         $('runelite-loader-remove')?.addEventListener('click', () => act('remove'));
         $('runelite-loader-character-select')?.addEventListener('change', (event) => chooseCharacter(event.target.value));
-        $('runelite-loader-proxy-select')?.addEventListener('change', (event) => chooseProxy(event.target.value));
         $('runelite-loader-add-account')?.addEventListener('click', () => addAccount());
         $('runelite-loader-remove-accounts')?.addEventListener('click', () => removeAllCharacters());
         document.querySelectorAll('.mode-option').forEach((option) => {

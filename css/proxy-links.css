@@ -1,0 +1,277 @@
+/* Proxy links: accounts and proxies on the molten wall, joined by lava. The colours belong to the picture, as in .molten-stage. */
+.links-slab {
+    width: min(960px, 100%);
+    height: min(720px, calc(100cqh - 56px));
+}
+
+.links-board {
+    position: relative;
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 270px) minmax(90px, 1fr) minmax(0, 290px);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+.links-wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* the padding keeps the wire ends inside the scrolling column */
+.links-column {
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 0;
+    padding: 2px 12px 2px 2px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+}
+
+.links-proxies {
+    grid-column: 3;
+    padding: 2px 2px 2px 12px;
+}
+
+.link-node {
+    position: relative;
+    flex: 0 0 62px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 18px;
+    background: #150d09;
+    border: 1px solid #5a3216;
+    border-radius: 8px;
+    color: #f3e3cf;
+    font-family: var(--body);
+    text-align: left;
+    cursor: grab;
+    touch-action: none;
+}
+
+.dense .link-node {
+    flex-basis: 48px;
+}
+
+.link-node:hover:not(:disabled) {
+    border-color: #d98a2b;
+}
+
+.link-node.picked {
+    background: #35200f;
+    border-color: #ffd97a;
+}
+
+.link-node:focus-visible {
+    outline: 2px solid #ff9a2e;
+    outline-offset: -3px;
+}
+
+.link-node:disabled {
+    cursor: default;
+}
+
+.link-node::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -8px;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    margin-top: -8px;
+    background: #0b0705;
+    border: 2px solid #8a4c1c;
+    border-radius: 50%;
+}
+
+.links-proxies .link-node::after {
+    right: auto;
+    left: -8px;
+}
+
+.link-node.live::after {
+    background: #ffd97a;
+    border-color: #ff9a2e;
+    box-shadow: 0 0 10px #ff8a1e;
+}
+
+.link-gem {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--gem), #fff 55%) 0 38%, var(--gem) 38% 66%, color-mix(in srgb, var(--gem), #000 35%) 66%);
+    clip-path: polygon(28% 0, 72% 0, 100% 34%, 50% 100%, 0 34%);
+}
+
+.link-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.link-name,
+.link-hint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.link-name {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.link-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: #b9a896;
+}
+
+.link-wire,
+.link-hit,
+.link-loose {
+    fill: none;
+    stroke-linecap: round;
+}
+
+.link-glow {
+    stroke: #ff7a18;
+    stroke-width: 16;
+    opacity: .16;
+}
+
+.link-edge {
+    stroke: #a83a06;
+    stroke-width: 7;
+}
+
+.link-lava {
+    stroke: #ff9a2e;
+    stroke-width: 4;
+}
+
+.link-flow {
+    stroke: #fff0b8;
+    stroke-width: 2.5;
+    stroke-dasharray: 3 26;
+    animation: link-flow 1.5s linear infinite;
+}
+
+.link-loose {
+    stroke: #ffd97a;
+    stroke-width: 4;
+    stroke-dasharray: 8 8;
+}
+
+.link-hit {
+    stroke: transparent;
+    stroke-width: 18;
+    pointer-events: stroke;
+    cursor: pointer;
+    outline: none;
+}
+
+.dragging .link-hit {
+    pointer-events: none;
+}
+
+.link-cut {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.link-hit:hover + .link-cut,
+.link-hit:focus-visible + .link-cut {
+    opacity: 1;
+}
+
+.link-cut circle {
+    fill: #1b0d06;
+    stroke: #ffd97a;
+    stroke-width: 2;
+}
+
+.link-cut path {
+    stroke: #ffd97a;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+}
+
+.links-none {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cdbda8;
+}
+
+.links-none[hidden] {
+    display: none;
+}
+
+.links-actions {
+    align-items: center;
+}
+
+.links-message {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #cdbda8;
+}
+
+/* The linked proxy at the end of each row of the character list. */
+.character-list option[data-proxy]:not([data-proxy='']) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.character-list option[data-proxy]:not([data-proxy=''])::after {
+    content: attr(data-proxy);
+    order: 1;
+    flex: 0 1 auto;
+    max-width: 45%;
+    margin-left: auto;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    color: var(--muted);
+}
+
+.character-list option[data-proxy]:not([data-proxy=''])::before {
+    content: '';
+    order: 2;
+    flex: none;
+    width: 13px;
+    height: 13px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--gem), #fff 55%) 0 38%, var(--gem) 38% 66%, color-mix(in srgb, var(--gem), #000 35%) 66%);
+    clip-path: polygon(28% 0, 72% 0, 100% 34%, 50% 100%, 0 34%);
+}
+
+@keyframes link-flow {
+    to {
+        stroke-dashoffset: -29;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .link-flow {
+        animation: none;
+    }
+}

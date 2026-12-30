@@ -9,6 +9,7 @@
     <title>Microbot Launcher</title>
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/mouse-style-progress.css">
+    <link rel="stylesheet" href="css/proxy-links.css">
 </head>
 
 <body>
@@ -727,6 +728,7 @@
                             <div class="molten-status" aria-live="polite">
                                 <p id="runelite-stage-intro" class="molten-text">Microbot++ runs inside the RuneLite you already use. You don't need this launcher open to play.</p>
                                 <p id="runelite-loader-hint" class="molten-text"></p>
+                                <p id="runelite-loader-route" class="molten-text"></p>
                                 <p id="runelite-loader-note" class="molten-note"></p>
                             </div>
                             <p id="runelite-loader-error" class="molten-error" role="alert"></p>
@@ -813,6 +815,24 @@
                                 </div>
                             </div>
                         </div>
+                        <div id="proxy-links" class="memory-panel" role="dialog" aria-labelledby="proxy-links-title" hidden>
+                            <div class="memory-slab links-slab">
+                                <h2 id="proxy-links-title" class="memory-title">Proxy links</h2>
+                                <p class="memory-about">Drag from an account to a proxy, or click one and then the other. Click a wire to cut it. RuneLite, the game included, connects through the linked proxy.</p>
+                                <div id="proxy-links-board" class="links-board">
+                                    <svg id="proxy-links-wires" class="links-wires"></svg>
+                                    <div id="proxy-links-accounts" class="links-column" role="group" aria-label="Accounts"></div>
+                                    <div id="proxy-links-proxies" class="links-column links-proxies" role="group" aria-label="Proxies"></div>
+                                    <p id="proxy-links-none" class="links-none" hidden>No proxies saved yet. Add one to link it.</p>
+                                </div>
+                                <div class="memory-actions links-actions">
+                                    <p id="proxy-links-message" class="links-message" role="status"></p>
+                                    <button id="proxy-links-add" class="molten-button molten-button-secondary" type="button">Add a proxy…</button>
+                                    <button id="proxy-links-undo" class="molten-button molten-button-secondary" type="button" disabled>Undo</button>
+                                    <button id="proxy-links-close" class="molten-button" type="button">Done</button>
+                                </div>
+                            </div>
+                        </div>
                     </section>
                 </div>
             </div>
@@ -885,8 +905,23 @@
                         </span>
                         <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
                     </button>
+                    <button id="proxy-links-open" class="style-button" type="button" hidden>
+                        <span class="style-button-icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                <circle cx="7" cy="8" r="3.5"></circle>
+                                <circle cx="7" cy="24" r="3.5"></circle>
+                                <circle cx="25" cy="16" r="3.5"></circle>
+                                <path d="M10.5 8c6 0 5 8 11 8M10.5 24c6 0 5-8 11-8"></path>
+                            </svg>
+                        </span>
+                        <span class="style-button-text">
+                            <span class="style-button-title">Proxy links</span>
+                            <span id="proxy-links-hint" class="style-button-hint"></span>
+                        </span>
+                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
                     <section id="runelite-loader" class="loader-card" hidden>
-                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick the character and proxy here.</p>
+                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick the character here.</p>
                         <div id="runelite-loader-character" class="loader-card-character" hidden>
                             <label class="loader-card-heading" for="runelite-loader-character-select">Log in as</label>
                             <select id="runelite-loader-character-select" class="character-list" size="4"></select>
@@ -916,11 +951,6 @@
                                     <button id="account-memory-open" class="loader-card-link" type="button">Memory file</button>
                                 </div>
                                 <span id="account-type-error" class="loader-card-warning" role="alert"></span>
-                            </div>
-                            <div id="runelite-loader-proxy" class="loader-card-proxy" hidden>
-                                <label class="loader-card-heading" for="runelite-loader-proxy-select">Proxy</label>
-                                <select id="runelite-loader-proxy-select" class="loader-card-select"></select>
-                                <span class="loader-card-note-plain">RuneLite connects through this proxy, the game included. SOCKS5 only.</span>
                             </div>
                         </div>
                     </section>
@@ -1101,6 +1131,7 @@
     <script src="profiles-screen.js"></script>
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
+    <script src="proxy-links-card.js"></script>
     <script src="runelite-loader-card.js"></script>
     <script src="mouse-style-progress.js"></script>
     <script src="mouse-recorder-card.js"></script>
