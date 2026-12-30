@@ -20,10 +20,10 @@ const MESSAGES = {
     expired: (name) => `${name}'s Jagex login has expired. Press Log in again, then press Open RuneLite.`,
     unchecked: (name, host) =>
         host
-            ? `Couldn't check ${name}'s Jagex login through ${host}. Check that the proxy works, or choose None to log in inside RuneLite.`
-            : `Couldn't check ${name}'s Jagex login. Check your connection, or choose None to log in inside RuneLite.`,
+            ? `Couldn't check ${name}'s Jagex login through ${host}. Check that the proxy works, or choose No account to log in inside RuneLite.`
+            : `Couldn't check ${name}'s Jagex login. Check your connection, or choose No account to log in inside RuneLite.`,
     notSaved: (name) => `${name}'s login could not be saved for RuneLite. Check that the .runelite folder in your home folder is writable, then try again.`,
-    unknown: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.',
+    unknown: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.',
     notChosen: "Couldn't save which character to log in as. Pick it again.",
     proxyNotSaved: "Couldn't save the proxy link. Try it again.",
     unknownProxy: 'That proxy is no longer saved in the launcher. Pick another one.',
@@ -33,7 +33,7 @@ const MESSAGES = {
     startingRemove: 'RuneLite is starting. Try again in a moment.',
     notIncluded: (name) => `That login didn't include ${name}. Log in to the Jagex account that has ${name}.`,
     loginFailed: 'The Jagex login did not finish. Try again.',
-    notRemoved: "Couldn't remove the characters. Check that the .microbot folder in your home folder is writable, then try again."
+    notRemoved: "Couldn't remove the login. Check that the .microbot folder in your home folder is writable, then try again."
 };
 
 function withinTime(promise, ms) {
@@ -67,6 +67,7 @@ module.exports = function setupRuneliteCharacters(deps) {
     const onChecking = deps.onChecking || (() => {});
     const focusWindow = deps.focusWindow || (() => {});
     const onAdded = deps.onAdded || (() => '');
+    const typeOf = deps.typeOf || (() => null);
     let loginRunning = false;
     let preparing = 0;
 
@@ -206,6 +207,7 @@ module.exports = function setupRuneliteCharacters(deps) {
             characters: [...accounts].sort(byName).map((account) => ({
                 accountId: String(account.accountId),
                 displayName: String(account.displayName),
+                type: typeOf(String(account.accountId)),
                 proxy: proxyHost(addresses.get(account)),
                 proxyId: idOf(account)
             })),
@@ -355,9 +357,42 @@ module.exports = function setupRuneliteCharacters(deps) {
         return target && !renewed ? { ...result, error: MESSAGES.notIncluded(String(target.displayName)) } : result;
     };
 
+    // A login or a start in progress could write the removed accounts back.
+    const cannotRemove = () => {
+        if (loginRunning || auth().authFlowRunning?.()) return MESSAGES.loginOpenRemove;
+        return preparing > 0 ? MESSAGES.startingRemove : '';
+    };
+
+    const removeOne = (accountId) => {
+        const busy = cannotRemove();
+        if (busy) return { ...list(), error: busy };
+        const accounts = readAccounts();
+        const id = typeof accountId === 'string' ? accountId : '';
+        if (!id || !find(accounts, id)) return { ...list(), error: MESSAGES.unknown };
+        if (accounts.length === 1) return removeAll();
+        const settings = readSettings() || {};
+        const links = readLinks(settings, accounts);
+        const loggedIn = fileLogin()?.characterId === id;
+        try {
+            fs.writeFileSync(accountsFile, JSON.stringify(rawAccounts().filter((account) => String(account?.accountId) !== id), null, 2));
+        } catch (error) {
+            log.warn(`Could not remove a Jagex account: ${error?.code || 'unknown error'}`);
+            return { ...list(), error: MESSAGES.notRemoved };
+        }
+        if (loggedIn) clearLauncherLogin(settings);
+        try {
+            if (links.delete(id)) saveLinks(links);
+            if (settings[CHARACTER_KEY] === id) writeSetting(CHARACTER_KEY, null);
+        } catch (error) {
+            log.warn(`Could not reset the RuneLite character: ${error?.message || error}`);
+        }
+        log.info('Removed 1 Jagex character from the launcher.');
+        return { ...list(), removed: 1 };
+    };
+
     const removeAll = () => {
-        if (loginRunning || auth().authFlowRunning?.()) return { ...list(), error: MESSAGES.loginOpenRemove };
-        if (preparing > 0) return { ...list(), error: MESSAGES.startingRemove };
+        const busy = cannotRemove();
+        if (busy) return { ...list(), error: busy };
         const accounts = readAccounts();
         const count = accounts.length;
         const kept = readLinks(readSettings() || {}, accounts).get(NO_CHARACTER);
@@ -380,7 +415,7 @@ module.exports = function setupRuneliteCharacters(deps) {
         return { ...list(), removed: count };
     };
 
-    return { list, accounts: readAccounts, choose, linkProxy, proxyAddress, prepare, login, removeAll };
+    return { list, accounts: readAccounts, choose, linkProxy, proxyAddress, prepare, login, removeOne, removeAll };
 };
 
 module.exports.CHARACTER_KEY = CHARACTER_KEY;

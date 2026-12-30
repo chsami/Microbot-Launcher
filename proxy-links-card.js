@@ -5,7 +5,7 @@
         linked: (count, total) => `${count} of ${total} ${total === 1 ? 'account' : 'accounts'} linked`,
         noAccounts: 'Add a Jagex account to link it',
         ownIp: 'Your own IP',
-        noCharacter: 'None',
+        noCharacter: 'No account',
         noCharacterHint: 'Log in inside RuneLite',
         saved: 'Saved as you go. Used the next time RuneLite starts.',
         pickProxy: (name) => `Now click the proxy for ${name}.`,

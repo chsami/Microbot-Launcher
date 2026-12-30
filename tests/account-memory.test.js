@@ -132,6 +132,17 @@ describe('the memory file of an account', () => {
         expect(memory.plan('111')).toMatchObject({ build: '', ownBuild: 'Karambwan pure', levels: expect.objectContaining({ Attack: 20, Defence: 99 }) });
     });
 
+    test('the card of an account gets the names of its type, also of a build the member wrote', () => {
+        const memory = setup();
+        memory.choose('111', { mode: 'ironman', build: 'skiller' });
+        expect(memory.typeOf('111')).toEqual({ mode: 'ironman', modeName: 'Ironman', build: 'skiller', buildName: 'Skiller' });
+        expect(memory.typeOf('222')).toEqual({ mode: '', modeName: '', build: '', buildName: '' });
+
+        const file = memory.openFile('222');
+        memory.saveFile('222', '- account-build (2026-12-28): Karambwan pure, Attack 20', file.version);
+        expect(memory.typeOf('222')).toMatchObject({ build: '', buildName: 'Karambwan pure' });
+    });
+
     test('an edit never overwrites what Microbot++ wrote in the meantime', () => {
         const memory = setup();
         const file = memory.openFile('111');

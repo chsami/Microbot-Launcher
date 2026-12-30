@@ -214,6 +214,52 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
     });
 
+    describe('removing one character', () => {
+        const remove = (ipcMain, id) => ipcMain.invoke('runelite-loader:remove-character', id);
+
+        test('deletes only that account, its login for RuneLite, its proxy link and the choice', async () => {
+            writeSettings({ runeliteProxies: { 'char-new': '198.51.100.2:1080', 'char-old': '198.51.100.3:1080' } });
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            launcherWrite(ACCOUNTS[1]);
+            const kept = readAccountsFile().filter((account) => account.accountId !== 'char-new');
+
+            const result = await remove(ipcMain, 'char-new');
+
+            expect(result).toMatchObject({ removed: 1, chosen: null, missing: null });
+            expect(result.error).toBeUndefined();
+            expect(result.characters.map(({ accountId }) => accountId)).not.toContain('char-new');
+            expect(result.characters).toHaveLength(3);
+            expect(readAccountsFile()).toEqual(kept);
+            expect(fs.existsSync(credentialsFile())).toBe(false);
+            expect(readSettings()).toMatchObject({ runeliteCharacter: null, runeliteProxies: { 'char-old': '198.51.100.3:1080' } });
+        });
+
+        test('leaves the choice and the RuneLite login of another character alone', async () => {
+            writeSettings({});
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:set-character', 'char-new');
+            launcherWrite(ACCOUNTS[1]);
+
+            const result = await remove(ipcMain, 'char-old');
+
+            expect(result.chosen).toBe('char-new');
+            expect(fs.existsSync(credentialsFile())).toBe(true);
+        });
+
+        test('an unknown character removes nothing', async () => {
+            const { ipcMain } = setupLoader();
+            for (const id of ['char-gone', '', undefined]) expect((await remove(ipcMain, id)).error).toBe(MESSAGES.unknown);
+            expect(readAccountsFile()).toHaveLength(5);
+        });
+
+        test('waits for an open Jagex login', async () => {
+            const { ipcMain } = setupLoader({ jagexAuth: { authFlowRunning: () => true, startAuthFlow: jest.fn() } });
+            expect((await remove(ipcMain, 'char-old')).error).toBe(MESSAGES.loginOpenRemove);
+            expect(readAccountsFile()).toHaveLength(5);
+        });
+    });
+
     describe('the picker list', () => {
         test('is deduplicated by the shared read-accounts code and sorted A-Z like the sidebar', async () => {
             const ipcMain = new FakeIpcMain();
@@ -354,7 +400,7 @@ describe('characters on the Microbot in RuneLite card', () => {
         test('an unknown character is refused and not saved', async () => {
             const result = await setupLoader().ipcMain.invoke('runelite-loader:set-character', 'char-gone');
 
-            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or choose None.' });
+            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.' });
             expect(readSettings().runeliteCharacter).toBeUndefined();
         });
 
@@ -529,11 +575,11 @@ describe('characters on the Microbot in RuneLite card', () => {
 
             writeSettings({ runeliteCharacter: 'char-old' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check zezima's Jagex login. Check your connection, or choose None to log in inside RuneLite."
+                "Couldn't check zezima's Jagex login. Check your connection, or choose No account to log in inside RuneLite."
             );
             writeSettings({ runeliteCharacter: 'char-new' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, or choose None to log in inside RuneLite."
+                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, or choose No account to log in inside RuneLite."
             );
             checkSession.mockRejectedValue(new Error('boom'));
             expect((await setupLoader({ spawn }).loader.openRuneLite()).ok).toBe(false);

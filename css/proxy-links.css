@@ -235,35 +235,6 @@
     color: #cdbda8;
 }
 
-/* The linked proxy at the end of each row of the character list. */
-.character-list option[data-proxy]:not([data-proxy='']) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.character-list option[data-proxy]:not([data-proxy=''])::after {
-    content: attr(data-proxy);
-    order: 1;
-    flex: 0 1 auto;
-    max-width: 45%;
-    margin-left: auto;
-    overflow: hidden;
-    font-size: 12px;
-    text-overflow: ellipsis;
-    color: var(--muted);
-}
-
-.character-list option[data-proxy]:not([data-proxy=''])::before {
-    content: '';
-    order: 2;
-    flex: none;
-    width: 13px;
-    height: 13px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--gem), #fff 55%) 0 38%, var(--gem) 38% 66%, color-mix(in srgb, var(--gem), #000 35%) 66%);
-    clip-path: polygon(28% 0, 72% 0, 100% 34%, 50% 100%, 0 34%);
-}
-
 @keyframes link-flow {
     to {
         stroke-dashoffset: -29;

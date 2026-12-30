@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/mouse-style-progress.css">
     <link rel="stylesheet" href="css/proxy-links.css">
+    <link rel="stylesheet" href="css/character-select.css">
 </head>
 
 <body>
@@ -741,6 +742,23 @@
                                 <button id="runelite-loader-change" class="loader-card-link" type="button" hidden>Change…</button>
                             </div>
                         </div>
+                        <div id="character-select" class="memory-panel select-panel" role="region" aria-labelledby="character-select-title" hidden>
+                            <div class="memory-slab select-slab">
+                                <div class="select-head">
+                                    <div>
+                                        <h2 id="character-select-title" class="memory-title"></h2>
+                                        <p id="character-select-about" class="memory-about"></p>
+                                    </div>
+                                    <button id="character-select-edit" class="char-button" type="button" hidden></button>
+                                </div>
+                                <div id="character-select-cards" class="select-cards" role="group" aria-labelledby="character-select-title"></div>
+                                <div class="select-foot">
+                                    <p id="character-select-status" class="select-status" role="status"></p>
+                                    <div id="character-select-all" hidden></div>
+                                    <button id="character-select-start" class="molten-button select-start" type="button" hidden></button>
+                                </div>
+                            </div>
+                        </div>
                         <div id="account-memory" class="memory-panel" role="dialog" aria-labelledby="account-memory-title" hidden>
                             <div class="memory-slab">
                                 <h2 id="account-memory-title" class="memory-title"></h2>
@@ -891,6 +909,41 @@
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>
                 </div>
                 <div id="runelite-view" class="runelite-view" hidden>
+                    <section id="runelite-loader" class="loader-card" hidden>
+                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick your account here.</p>
+                        <div id="runelite-loader-character" class="loader-card-character" hidden>
+                            <button id="character-select-open" class="style-button select-tile" type="button" aria-controls="character-select">
+                                <span id="character-select-crest"></span>
+                                <span class="style-button-text">
+                                    <span id="character-select-caption" class="style-button-hint"></span>
+                                    <span id="character-select-name" class="style-button-title"></span>
+                                </span>
+                                <span class="select-tile-action change">Change</span>
+                                <span class="select-tile-action close">Close</span>
+                            </button>
+                            <span id="runelite-loader-character-warning" class="loader-card-warning"></span>
+                            <span id="runelite-loader-character-message" class="loader-card-character-message" aria-live="polite"></span>
+                            <div id="account-type" class="account-type" hidden>
+                                <span id="account-type-heading" class="loader-card-heading">Account type</span>
+                                <div class="account-type-row" role="group" aria-labelledby="account-type-heading">
+                                    <div class="type-picker">
+                                        <button id="account-mode-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-mode-list" aria-label="Game mode"></button>
+                                    </div>
+                                    <span class="account-type-plus" aria-hidden="true"></span>
+                                    <div class="type-picker">
+                                        <button id="account-build-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-build-list" aria-label="Build"></button>
+                                    </div>
+                                    <div id="account-mode-list" class="type-list" role="listbox" aria-label="Game mode" hidden></div>
+                                    <div id="account-build-list" class="type-list" role="listbox" aria-label="Build" hidden></div>
+                                </div>
+                                <div class="loader-card-links">
+                                    <span id="account-type-note" class="loader-card-note-plain"></span>
+                                    <button id="account-memory-open" class="loader-card-link" type="button">Memory file</button>
+                                </div>
+                                <span id="account-type-error" class="loader-card-warning" role="alert"></span>
+                            </div>
+                        </div>
+                    </section>
                     <button id="mouse-recorder-open" class="style-button" type="button" hidden>
                         <span class="style-button-icon" aria-hidden="true">
                             <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -920,40 +973,6 @@
                         </span>
                         <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
                     </button>
-                    <section id="runelite-loader" class="loader-card" hidden>
-                        <p id="runelite-loader-later" class="loader-card-later" hidden>Once Microbot++ is in your RuneLite, you pick the character here.</p>
-                        <div id="runelite-loader-character" class="loader-card-character" hidden>
-                            <label class="loader-card-heading" for="runelite-loader-character-select">Log in as</label>
-                            <select id="runelite-loader-character-select" class="character-list" size="4"></select>
-                            <div class="loader-card-links">
-                                <button id="runelite-loader-add-account" class="loader-card-link" type="button">Add Jagex account</button>
-                                <button id="runelite-loader-remove-accounts" class="loader-card-link" type="button" hidden
-                                    title="Remove every character from this launcher and their saved logins. Your Jagex accounts and game progress aren't affected.">Remove all accounts</button>
-                            </div>
-                            <span id="runelite-loader-add-note" class="loader-card-note-plain"></span>
-                            <span id="runelite-loader-character-warning" class="loader-card-warning"></span>
-                            <span id="runelite-loader-character-message" class="loader-card-character-message" aria-live="polite"></span>
-                            <div id="account-type" class="account-type" hidden>
-                                <span id="account-type-heading" class="loader-card-heading">Account type</span>
-                                <div class="account-type-row" role="group" aria-labelledby="account-type-heading">
-                                    <div class="type-picker">
-                                        <button id="account-mode-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-mode-list" aria-label="Game mode"></button>
-                                    </div>
-                                    <span class="account-type-plus" aria-hidden="true"></span>
-                                    <div class="type-picker">
-                                        <button id="account-build-button" class="type-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="account-build-list" aria-label="Build"></button>
-                                    </div>
-                                    <div id="account-mode-list" class="type-list" role="listbox" aria-label="Game mode" hidden></div>
-                                    <div id="account-build-list" class="type-list" role="listbox" aria-label="Build" hidden></div>
-                                </div>
-                                <div class="loader-card-links">
-                                    <span id="account-type-note" class="loader-card-note-plain"></span>
-                                    <button id="account-memory-open" class="loader-card-link" type="button">Memory file</button>
-                                </div>
-                                <span id="account-type-error" class="loader-card-warning" role="alert"></span>
-                            </div>
-                        </div>
-                    </section>
                     <label id="session-recorder-row" class="account-remote hidden" for="session-recorder-switch"
                         title="While it is on, every action you take in game (clicks, menu options, walking, items you use) is written down step by step. Open the list under Your recordings and use it as a guide when you write a script for that task.">
                         <span class="account-remote-text">
@@ -1132,6 +1151,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="proxy-links-card.js"></script>
+    <script src="character-select-card.js"></script>
     <script src="runelite-loader-card.js"></script>
     <script src="mouse-style-progress.js"></script>
     <script src="mouse-recorder-card.js"></script>
