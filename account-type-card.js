@@ -13,7 +13,7 @@
         edited: 'with your own levels',
         memoryOf: (name) => `Memory of ${name}`,
         savedFile: 'Saved.',
-        unsaved: 'You have unsaved changes. Press Close again to drop them.',
+        unsaved: 'You have unsaved changes. Close again to drop them.',
         failed: 'Something went wrong. Try again in a minute.'
     };
 

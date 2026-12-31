@@ -2390,6 +2390,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 }
 
 .memory-slab {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2410,6 +2411,27 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     line-height: 1.2;
     color: #ffe2a6;
     overflow-wrap: anywhere;
+}
+
+/* the cross of every screen on the wall; two classes, so it wins over .auth-close further down */
+.memory-slab .memory-close {
+    top: 20px;
+    right: 20px;
+    color: #cdbda8;
+}
+
+.memory-slab .memory-close:hover {
+    background: #35200f;
+    color: #ffe2a6;
+}
+
+.memory-slab .memory-close:focus-visible {
+    outline: 2px solid #ff9a2e;
+    outline-offset: 1px;
+}
+
+.memory-close + .memory-title {
+    padding-right: 36px;
 }
 
 .memory-about {
@@ -2906,6 +2928,26 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 .auth-close:hover {
     background: color-mix(in srgb, var(--ink) 6%, transparent);
     color: var(--text-strong);
+}
+
+/* these cards scroll, so their cross stays in the corner; the offsets undo the 32px padding */
+.custom-clients-card > .auth-close,
+.proxy-manager-card > .auth-close,
+.profiles-card > .auth-close {
+    position: sticky;
+    top: -20px;
+    right: auto;
+    z-index: 2;
+    flex: none;
+    align-self: flex-end;
+    margin: -20px -20px -28px 0;
+    background: var(--surface);
+}
+
+.custom-clients-card > .auth-close:hover,
+.proxy-manager-card > .auth-close:hover,
+.profiles-card > .auth-close:hover {
+    background: var(--surface-3);
 }
 
 .auth-close.auth-hidden {
@@ -4424,6 +4466,7 @@ button.hamburger {
 }
 
 .profiles-header {
+    padding-right: 24px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
