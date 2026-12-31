@@ -604,7 +604,7 @@
                 </svg>
             </button>
             <h1 id="account-creation-title" class="auth-title">Create new accounts</h1>
-            <p class="auth-subtitle">We make new Jagex accounts for you. Each one shows up in your account list with its proxy when it is ready.</p>
+            <p class="auth-subtitle">Each new Jagex account shows up in your account list with its proxy when it is ready.</p>
             <p id="account-creation-closed" class="account-creation-note" hidden></p>
             <form id="account-creation-form" class="auth-form" novalidate>
                 <label for="account-creation-count">How many accounts</label>
@@ -624,7 +624,24 @@
                 <p id="account-creation-tutorial-note" class="account-creation-note"></p>
                 <p id="account-creation-sign-in-note" class="account-creation-note">Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.</p>
                 <button id="account-creation-submit" type="submit" class="auth-submit">Create</button>
+                <div class="account-creation-self">
+                    <p class="account-creation-note">Or make one account yourself. Jagex opens in your own browser through the proxy you picked, and the Launcher adds the account to your list with that proxy. You choose the email and password, so keep them safe: Microbot doesn't have them. You also do Tutorial Island yourself.</p>
+                    <button id="account-creation-self" type="button" class="account-creation-cancel">Sign up myself</button>
+                </div>
             </form>
+            <section id="account-creation-signing" class="account-creation-signing" aria-labelledby="account-creation-signing-title" hidden>
+                <h2 id="account-creation-signing-title">Sign up in the browser window</h2>
+                <ol>
+                    <li>Make your account on the Jagex page that opened. It can take a moment to load.</li>
+                    <li>When Jagex says the account is ready, come back here and click “I've signed up”.</li>
+                    <li>Sign in on the page that opens. The Launcher then adds the account to your list.</li>
+                </ol>
+                <p class="account-creation-note">Keep the browser window and the Launcher open until the account is added. The window closes by itself. If the page doesn't load, cancel and pick another proxy. If you closed the window, cancel and start again.</p>
+                <div class="account-creation-signing-buttons">
+                    <button id="account-creation-signed" type="button" class="auth-submit">I've signed up</button>
+                    <button id="account-creation-stop" type="button" class="account-creation-cancel">Cancel</button>
+                </div>
+            </section>
             <p id="account-creation-message" class="auth-error" role="alert" aria-live="polite"></p>
             <section id="account-creation-progress" class="account-creation-progress" aria-labelledby="account-creation-progress-title" hidden>
                 <h2 id="account-creation-progress-title">Your new accounts</h2>
