@@ -789,6 +789,7 @@ const signUp = createSignUp({
     newState: () => generateRandomState(32),
     signInUrl: localhostLoginUrl,
     tokenListener,
+    startProxy: startLoginProxy,
     saveAccounts: createSessionAndSaveAccounts,
     cancelledError
 });
@@ -797,16 +798,13 @@ async function startSignUpFlow({ proxyIp } = {}) {
     const proxyUri = toProxyUri(proxyIp);
     if (!proxyUri) throw new Error('Pick a proxy first.');
     activeAuthFlows += 1;
-    let loginProxy;
     try {
-        loginProxy = await startLoginProxy(proxyUri);
-        const running = signUp.start(loginProxy, { proxyIp: proxyIp.trim() });
+        const running = signUp.start(proxyUri, { proxyIp: proxyIp.trim() });
         cancelCurrentAuth = running.cancel;
         return await running.result;
     } finally {
         activeAuthFlows -= 1;
         cancelCurrentAuth = null;
-        await loginProxy?.close();
     }
 }
 

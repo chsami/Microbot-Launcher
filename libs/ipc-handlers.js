@@ -20,6 +20,8 @@ module.exports = async function (deps) {
         'libs',
         'oauth-jagex.js'
     ));
+    const { removeOldProfiles } = require(path.join(projectDir, 'libs', 'jagex-sign-up.js'));
+    void removeOldProfiles(log);
     const {
         listClientJars,
         markClientDownloaded,

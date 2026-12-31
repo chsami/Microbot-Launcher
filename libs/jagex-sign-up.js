@@ -1,12 +1,16 @@
 const { spawn } = require('child_process');
-const { rmSync, promises: fs } = require('fs');
-const http = require('http');
+const { existsSync, rmSync, promises: fs } = require('fs');
 const os = require('os');
 const path = require('path');
 
 const SIGN_UP_URL = 'https://account.runescape.com/en-GB/game/begin-your-adventure';
+const LOCAL_SIGN_IN_URL = 'http://localhost/sign-in';
+const PROFILE_PREFIX = 'microbot-sign-up-';
+const SNAP_CHROMIUM = '/snap/bin/chromium';
 const TIME_LIMIT_MS = 60 * 60 * 1000;
 const FAILED_START_MS = 3000;
+const CLOSE_MS = 5000;
+const SAVE_TIMEOUT_MS = 30000;
 
 const ADD_LATER = 'If you already made the account, add it with the normal Jagex login.';
 const MESSAGES = {
@@ -16,11 +20,46 @@ const MESSAGES = {
     noCharacter: 'Jagex has no character on this account yet. Finish the sign-up at Jagex, then add the account with the normal Jagex login.'
 };
 
-function browserArgs(profile, proxyUrl, port) {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const snapProfiles = () => path.join(os.homedir(), 'snap', 'chromium', 'common');
+
+function profileRoot(name) {
+    const snap = process.platform === 'linux' && /chromium/i.test(name) && existsSync(SNAP_CHROMIUM);
+    return snap ? snapProfiles() : os.tmpdir();
+}
+
+function isRunning(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        return error.code === 'EPERM';
+    }
+}
+
+async function removeProfile(profile, log) {
+    try {
+        await fs.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (error) {
+        log.warn(`Could not remove the sign-up browser's profile: ${error.message}`);
+    }
+}
+
+async function removeOldProfiles(log, roots = [os.tmpdir(), snapProfiles()]) {
+    for (const root of roots) {
+        const names = await fs.readdir(root).catch(() => []);
+        for (const name of names) {
+            const pid = name.startsWith(PROFILE_PREFIX) && Number(name.slice(PROFILE_PREFIX.length).split('-')[0]);
+            if (pid && !isRunning(pid)) await removeProfile(path.join(root, name), log);
+        }
+    }
+}
+
+function browserArgs(profile, proxyUrl) {
     return [
         `--user-data-dir=${profile}`,
         `--proxy-server=${proxyUrl}`,
-        `--host-resolver-rules=MAP localhost:80 127.0.0.1:${port}`,
+        '--proxy-bypass-list=<-loopback>',
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
         '--edge-skip-compat-layer-relaunch',
         '--no-first-run',
@@ -28,49 +67,71 @@ function browserArgs(profile, proxyUrl, port) {
     ];
 }
 
-function listen(handler) {
-    return new Promise((resolve, reject) => {
-        const server = http.createServer(handler);
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', () => resolve(server));
+function signal(browser, name) {
+    if (!browser?.pid) return;
+    try {
+        if (process.platform === 'win32') browser.kill(name);
+        else process.kill(-browser.pid, name);
+    } catch {
+        return;
+    }
+}
+
+function closeByProfile(profile) {
+    const script =
+        'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:MICROBOT_SIGN_UP) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }';
+    return new Promise((resolve) => {
+        const closer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+            env: { ...process.env, MICROBOT_SIGN_UP: profile },
+            stdio: 'ignore',
+            windowsHide: true
+        });
+        closer.once('exit', resolve);
+        closer.once('error', resolve);
     });
 }
 
 function createSignUp(deps) {
-    const { log, getBrowsers, launchFailedMessage, browserEnv, newState, signInUrl, tokenListener, saveAccounts, cancelledError, signUpUrl = SIGN_UP_URL } = deps;
+    const { log, getBrowsers, launchFailedMessage, browserEnv, newState, signInUrl, tokenListener, startProxy, saveAccounts, cancelledError, signUpUrl = SIGN_UP_URL } = deps;
     let openSignIn = null;
 
     function open(executable, args) {
-        return spawn(executable, args, { env: browserEnv(), stdio: 'ignore' });
+        return spawn(executable, args, { env: browserEnv(), stdio: 'ignore', detached: process.platform !== 'win32' });
     }
 
     function opened(browser) {
         return new Promise((resolve) => {
-            let up = false;
-            const timer = setTimeout(() => resolve((up = true)), FAILED_START_MS);
+            let answered = false;
+            const answer = (value) => {
+                answered = true;
+                clearTimeout(timer);
+                resolve(value);
+            };
+            const timer = setTimeout(() => answer('open'), FAILED_START_MS);
             timer.unref();
             const failed = (reason) => {
-                if (up) return;
-                clearTimeout(timer);
-                resolve(false);
+                if (answered) return;
                 log.warn(`The sign-up browser did not stay open: ${reason}`);
+                answer('failed');
             };
             browser.once('error', (error) => failed(error.message));
-            browser.once('exit', (code) => failed(`exit code ${code}`));
+            browser.once('exit', (code) => (process.platform === 'win32' && code === 0 ? answer('handed over') : failed(`exit code ${code}`)));
         });
     }
 
-    async function removeProfile(profile) {
-        try {
-            await fs.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-        } catch (error) {
-            log.warn(`Could not remove the sign-up browser's profile: ${error.message}`);
-        }
+    async function closeBrowser({ browser, profile, handedOver }) {
+        if (handedOver) return closeByProfile(profile);
+        const running = browser?.pid && browser.exitCode === null && browser.signalCode === null;
+        const gone = running ? new Promise((resolve) => browser.once('exit', resolve)) : null;
+        signal(browser, 'SIGTERM');
+        if (gone) await Promise.race([gone, wait(CLOSE_MS)]);
+        signal(browser, 'SIGKILL');
     }
 
-    function start(loginProxy, accountFields) {
+    function start(proxyUri, accountFields) {
         let finish;
         let finished = false;
+        let saving = false;
         const ended = new Promise((resolve, reject) => {
             finish = (error, value) => {
                 finished = true;
@@ -78,47 +139,67 @@ function createSignUp(deps) {
             };
         });
         ended.catch(() => {});
+        const giveUp = (error) => saving || finish(error);
 
         const run = async () => {
-            const timer = setTimeout(() => finish(new Error(MESSAGES.timedOut)), TIME_LIMIT_MS);
+            const timer = setTimeout(() => giveUp(new Error(MESSAGES.timedOut)), TIME_LIMIT_MS);
             const state = newState();
-            let server;
-            let profile;
-            let browser;
+            const current = {};
+            let proxy;
+            let signInAsked = false;
             const onQuit = () => {
-                browser?.kill();
-                if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+                if (!current.profile) return;
+                if (current.handedOver) return void closeByProfile(current.profile);
+                try {
+                    signal(current.browser, 'SIGKILL');
+                    rmSync(current.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+                } catch (error) {
+                    log.warn(`Could not remove the sign-up browser's profile: ${error.message}`);
+                }
             };
             process.once('exit', onQuit);
             try {
-                let saving = false;
                 const save = async (idToken) => {
                     saving = true;
-                    const { added, updated } = await saveAccounts(idToken, loginProxy.httpOptions, accountFields);
+                    const { added, updated } = await saveAccounts(idToken, { ...proxy.httpOptions, timeout: SAVE_TIMEOUT_MS }, accountFields);
                     if (!added && !updated) throw new Error(MESSAGES.noCharacter);
                 };
-                server = await listen(tokenListener(state, save, finish));
+                const takeToken = tokenListener(state, save, finish);
+                proxy = await startProxy(proxyUri, (req, res) => {
+                    if (req.method !== 'GET' || req.url !== '/sign-in') return takeToken(req, res);
+                    if (!signInAsked) return res.writeHead(404).end();
+                    signInAsked = false;
+                    res.writeHead(302, { Location: signInUrl(state) }).end();
+                });
                 const browsers = await getBrowsers();
                 if (browsers.length === 0) throw new Error(MESSAGES.noBrowser);
-                profile = await fs.mkdtemp(path.join(os.tmpdir(), 'microbot-sign-up-'));
-                const args = browserArgs(profile, loginProxy.url, server.address().port);
                 let used;
                 for (const { browser: name, executable } of browsers) {
                     if (finished) break;
+                    if (current.profile) await removeProfile(current.profile, log);
+                    const root = profileRoot(name);
+                    await fs.mkdir(root, { recursive: true });
+                    current.profile = await fs.mkdtemp(path.join(root, `${PROFILE_PREFIX}${process.pid}-`));
+                    if (finished) break;
                     log.info(`Opening the Jagex sign-up in ${name}.`);
-                    browser = open(executable, [...args, signUpUrl]);
-                    if (await Promise.race([opened(browser), ended.then(() => true, () => true)])) {
+                    current.browser = open(executable, [...browserArgs(current.profile, proxy.url), signUpUrl]);
+                    const answer = await Promise.race([opened(current.browser), ended.then(() => 'open', () => 'open')]);
+                    current.handedOver = answer === 'handed over';
+                    if (answer !== 'failed') {
                         used = executable;
                         break;
                     }
                 }
                 if (!finished && !used) throw new Error(launchFailedMessage(browsers));
                 if (!finished) {
-                    const closed = () => saving || finish(new Error(MESSAGES.closed));
-                    browser.once('exit', closed);
-                    if (browser.exitCode !== null) closed();
+                    if (!current.handedOver) {
+                        const closed = () => giveUp(new Error(MESSAGES.closed));
+                        current.browser.once('exit', closed);
+                        if (current.browser.exitCode !== null) closed();
+                    }
                     openSignIn = () => {
-                        open(used, [...args, signInUrl(state)]).on('error', (error) =>
+                        signInAsked = true;
+                        open(used, [...browserArgs(current.profile, proxy.url), LOCAL_SIGN_IN_URL]).on('error', (error) =>
                             log.warn(`Could not open the Jagex sign-in: ${error.message}`)
                         );
                     };
@@ -127,18 +208,13 @@ function createSignUp(deps) {
             } finally {
                 openSignIn = null;
                 clearTimeout(timer);
-                server?.close();
-                server?.closeAllConnections?.();
-                if (browser && browser.exitCode === null && browser.signalCode === null && browser.pid) {
-                    const gone = new Promise((resolve) => browser.once('exit', resolve));
-                    browser.kill();
-                    await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 5000))]);
-                }
-                if (profile) await removeProfile(profile);
+                await closeBrowser(current);
+                if (current.profile) await removeProfile(current.profile, log);
+                await proxy?.close();
                 process.removeListener('exit', onQuit);
             }
         };
-        return { result: run(), cancel: () => finish(cancelledError()) };
+        return { result: run(), cancel: () => giveUp(cancelledError()) };
     }
 
     function signIn() {
@@ -149,4 +225,4 @@ function createSignUp(deps) {
     return { start, signIn };
 }
 
-module.exports = { createSignUp, browserArgs, SIGN_UP_URL, MESSAGES };
+module.exports = { createSignUp, removeOldProfiles, browserArgs, SIGN_UP_URL, MESSAGES };
