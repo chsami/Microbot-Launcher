@@ -21,7 +21,7 @@
         back: 'Back to Microbot++',
         failed: 'Something went wrong. Try again in a minute.',
         ownIp: 'Through your own IP',
-        missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.',
+        missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or pick another one.',
         addedMany: (count) => `Added ${count} characters. Pick the one to play.`,
         addedAs: (type, count) => `The new ${count === 1 ? 'account is' : 'accounts are'} set to ${type}.`,
         removedOne: (name) => `Removed ${name}.`,
@@ -382,13 +382,13 @@
     };
 
     const chooseCharacter = (accountId) => {
-        if (!api()?.setCharacter || (characterData?.picked === true && !characterData.missing && (characterData.chosen || '') === accountId)) return;
+        if (!api()?.setCharacter || (characterData?.picked === true && !characterData.missing && characterData.chosen === accountId)) return;
         characterMessage = '';
-        characterData = { ...(characterData || {}), chosen: accountId || null, picked: true, missing: null };
-        renderCharacters();
+        characterData = { ...(characterData || {}), chosen: accountId, picked: true, missing: null };
+        render({ ...latest, error: '' });
         const pending = (async () => {
             try {
-                const data = await api().setCharacter(accountId || null);
+                const data = await api().setCharacter(accountId);
                 if (data && Array.isArray(data.characters)) characterData = data;
                 if (data?.error) render({ ...latest, error: data.error });
             } catch (error) {
@@ -510,11 +510,15 @@
         busy = false;
         if (result?.cancelled) return render({ ...latest, flash: '' });
         if (result?.relogin && result.accountId && !expired.includes(result.accountId)) expired = [...expired, result.accountId];
-        if (result?.ok && !result.relogin && chosen) expired = expired.filter((id) => id !== chosen);
-        if (result?.ok) characterMessage = result.notice || '';
+        if (result?.ok && chosen) expired = expired.filter((id) => id !== chosen);
+        if (result?.ok) characterMessage = '';
         const opener = result?.opener || latest.opener;
         const starts = result?.starts || (opener === 'find' ? undefined : latest.starts);
-        if (!result?.ok) return render({ ...latest, opener, starts, flash: '', error: result?.error || TEXT.failed });
+        if (!result?.ok) {
+            render({ ...latest, opener, starts, flash: '', error: result?.error || TEXT.failed });
+            if (characterData && !chosen) window.microbotCharacterSelect?.open?.();
+            return;
+        }
         clearTimeout(flashTimer);
         render({ ...latest, opener, starts, error: '', flash: result.message });
         flashTimer = setTimeout(() => {

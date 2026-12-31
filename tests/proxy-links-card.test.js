@@ -10,14 +10,13 @@ const DATA = {
         { id: 'p1', label: 'Frankfurt (198.51.100.7:1080)', name: 'Frankfurt', location: '198.51.100.7:1080' },
         { id: 'p2', label: '192.0.2.1:1080', name: '', location: '192.0.2.1:1080' }
     ],
-    chosen: 'a',
-    noCharacterProxyId: 'p2'
+    chosen: 'a'
 };
 
-test('accounts and proxies carry what the board shows, and None is linkable too', () => {
+test('accounts and proxies carry what the board shows', () => {
     const view = linksView(DATA);
     expect(view.summary).toBe('2 of 3 accounts linked');
-    expect(view.accounts.map(({ id, proxyId }) => [id, proxyId])).toEqual([['a', 'p1'], ['b', 'p1'], ['c', ''], ['', 'p2']]);
+    expect(view.accounts.map(({ id, proxyId }) => [id, proxyId])).toEqual([['a', 'p1'], ['b', 'p1'], ['c', '']]);
     expect(view.proxies).toEqual([
         { id: 'p1', name: 'Frankfurt', location: '198.51.100.7:1080', gem: GEMS[0] },
         { id: 'p2', name: '192.0.2.1:1080', location: '', gem: GEMS[1] }
@@ -34,8 +33,7 @@ test('a link to a proxy that is not listed shows as no link', () => {
 test('the stage says which account starts and through what', () => {
     expect(startSentence(DATA)).toBe('Starts as Ironman through Frankfurt.');
     expect(startSentence({ ...DATA, chosen: 'c' })).toBe('Starts as Pure from your own IP.');
-    expect(startSentence({ ...DATA, chosen: null })).toBe('RuneLite starts through 192.0.2.1:1080.');
-    expect(startSentence({ ...DATA, chosen: null, noCharacterProxyId: '' })).toBe('');
+    expect(startSentence({ ...DATA, chosen: null })).toBe('');
     expect(startSentence({ ...DATA, chosen: null, missing: 'gone' })).toBe('');
 });
 

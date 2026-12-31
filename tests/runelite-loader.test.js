@@ -68,6 +68,8 @@ describe('runelite-loader', () => {
             env: { PATH: '/usr/bin', HOME: dir },
             home: dir,
             platform: 'linux',
+            peekSession: async () => ({ ok: true }),
+            checkSession: async () => ({ ok: true }),
             getWindow: () => ({ isDestroyed: () => false, webContents }),
             ...overrides
         });
@@ -86,6 +88,10 @@ describe('runelite-loader', () => {
         agentJar = path.join(dir, 'loader', 'agent.jar');
         settingsFile = path.join(dir, 'launcher-settings.json');
         log = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        // the Jagex account RuneLite needs, logged in already
+        fs.writeFileSync(path.join(dir, 'accounts.json'), JSON.stringify([{ accountId: '1', displayName: 'A', sessionId: 'session' }]));
+        fs.mkdirSync(path.join(dir, '.runelite'));
+        fs.writeFileSync(path.join(dir, '.runelite', 'credentials.properties'), 'JX_CHARACTER_ID=1\nJX_SESSION_ID=session\n');
         email = 'admin@example.com';
         admin = true;
         access = { available: true, agent: { version: '1.0.0', sha256: JAR_SHA, size: JAR.length, url: '/api/loader/agent' } };
@@ -832,7 +838,7 @@ describe('runelite-loader', () => {
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
             fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
-            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: null }));
+            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: '1' }));
             const { launchSpawn } = launchable();
             const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
             const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
@@ -841,15 +847,15 @@ describe('runelite-loader', () => {
             const list = await ipcMain.invoke('runelite-loader:characters');
             expect(JSON.stringify(list)).not.toContain('s3cret');
             expect(list.proxies).toEqual([{ id: expect.any(String), label: 'Home (203.0.113.7:1080)', name: 'Home', location: '203.0.113.7:1080' }]);
-            expect((await ipcMain.invoke('runelite-loader:link-proxy', '', list.proxies[0].id)).noCharacterProxyId).toBe(list.proxies[0].id);
+            expect((await ipcMain.invoke('runelite-loader:link-proxy', '1', list.proxies[0].id)).characters[0].proxyId).toBe(list.proxies[0].id);
 
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting as A through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
             const file = path.join(dir, 'loader', 'launch-proxy.json');
             expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ host: '203.0.113.7', port: 1080, username: 'ana', password: 's3cret' });
             expect(JSON.stringify(launchSpawn.mock.calls)).not.toContain('s3cret');
 
-            expect((await ipcMain.invoke('runelite-loader:link-proxy', '', '')).noCharacterProxyId).toBe('');
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
+            expect((await ipcMain.invoke('runelite-loader:link-proxy', '1', '')).characters[0].proxyId).toBe('');
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting as A. Microbot++ will be in the sidebar.' });
             expect(fs.existsSync(file)).toBe(false);
         });
 
@@ -857,14 +863,14 @@ describe('runelite-loader', () => {
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
             fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
-            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: null, runeliteProxy: '203.0.113.7:1080:ana:s3cret' }));
+            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: '1', runeliteProxy: '203.0.113.7:1080:ana:s3cret' }));
             admin = false;
             const { launchSpawn } = launchable();
             const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
             const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
 
             expect((await loader.state()).proxies).toBe(true);
-            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
+            expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting as A through 203.0.113.7:1080. Microbot++ will be in the sidebar.' });
             expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(true);
         });
 
@@ -872,15 +878,15 @@ describe('runelite-loader', () => {
             fs.mkdirSync(path.dirname(agentJar), { recursive: true });
             fs.writeFileSync(agentJar, JAR);
             fs.writeFileSync(path.join(dir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '203.0.113.7:1080:ana:s3cret' }] }));
-            fs.writeFileSync(path.join(dir, 'accounts.json'), JSON.stringify([{ accountId: '1', displayName: 'A', launchProxy: '203.0.113.7:1080:ana:s3cret' }]));
-            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: null }));
+            fs.writeFileSync(path.join(dir, 'accounts.json'), JSON.stringify([{ accountId: '1', displayName: 'A', sessionId: 'session', launchProxy: '203.0.113.7:1080:ana:s3cret' }]));
+            fs.writeFileSync(settingsFile, JSON.stringify({ runeliteCharacter: '1' }));
             for (const role of [false, true]) {
                 admin = role;
                 const { launchSpawn } = launchable();
                 const spec = { command: '/snap/bin/runelite', args: [], source: 'snap', label: '/snap/bin/runelite' };
                 const { ipcMain, loader } = setup({ spawn: launchSpawn, finder: { find: () => spec, fromPath: () => null } });
                 await loader.state();
-                expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting. Microbot++ will be in the sidebar.' });
+                expect(await ipcMain.invoke('runelite-loader:open')).toEqual({ ok: true, message: 'RuneLite is starting as A. Microbot++ will be in the sidebar.' });
                 expect(fs.existsSync(path.join(dir, 'loader', 'launch-proxy.json'))).toBe(false);
             }
         });
