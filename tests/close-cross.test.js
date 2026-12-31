@@ -18,6 +18,7 @@ test.each([
 test.each([
     ['custom-clients-modal', 'custom-clients-close'],
     ['proxy-manager-modal', 'proxy-manager-close'],
+    ['account-creation-modal', 'account-creation-close'],
     ['profiles-modal', 'profiles-close']
 ])('the %s window closes with a cross at the top too', (modal, close) => {
     const start = html.indexOf(`<div id="${modal}"`);

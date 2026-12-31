@@ -3468,7 +3468,7 @@ function rotatedPlanAddress(proxies, address) {
 
 async function syncFromMicrobot() {
     await syncPlanProxies();
-    void syncOrderedAccounts();
+    void syncOrderedAccounts().then(() => window.microbotAccountCreation?.refresh());
 }
 
 async function syncOrderedAccounts() {
@@ -3477,7 +3477,7 @@ async function syncOrderedAccounts() {
         const { expired } = await window.electron.syncOrderedAccounts();
         if (expired > 0) {
             showErrorToast(
-                `${expired === 1 ? 'An account' : `${expired} accounts`} you ordered couldn't be added, because the saved sign-in ended. Log in here with the login on the Game accounts page of the dashboard.`,
+                `${expired === 1 ? 'An account' : `${expired} accounts`} from Microbot couldn't be added, because the saved sign-in ended. If you bought it, log in here with the login on the Game accounts page of the dashboard. If you created it, contact us on Discord.`,
                 { logs: false }
             );
         }
@@ -3532,6 +3532,7 @@ function renderProxySelect(proxies, selected) {
     if (!proxySelect) return;
     // the selected account's own choice beats the launcher-wide one on every redraw (proxy manager, plan sync)
     knownProxies = proxies;
+    window.microbotAccountCreation?.setProxies(proxies.map((proxy) => ({ address: proxy.address, label: proxyLabel(proxy), location: proxyLocation(proxy) })));
     const launch = ownLaunchSetting(selectedJagexAccount(), 'launchProxy');
     if (launch) selected = resolvedLaunchProxy(launch, proxies);
     proxySelect.innerHTML = '';

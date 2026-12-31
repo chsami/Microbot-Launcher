@@ -1,6 +1,6 @@
 {
   "name": "microbot-launcher",
-  "version": "3.2.49",
+  "version": "3.2.50",
   "description": "Launcher for the microbot client",
   "main": "main.js",
   "scripts": {
@@ -56,6 +56,7 @@
       "setup-guide.js",
       "runelite-loader-card.js",
       "proxy-links-card.js",
+      "account-creation-card.js",
       "character-select-card.js",
       "account-type-card.js",
       "mouse-recorder-card.js",
