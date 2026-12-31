@@ -108,6 +108,15 @@ describe('account-creation', () => {
         expect(keys).toEqual(['key-1', 'key-2']);
     });
 
+    test('two at the same time share a key, also when only one gets an answer', async () => {
+        request.mockResolvedValueOnce({ data: { ids: ['a'] } });
+        request.mockRejectedValueOnce(refused(502));
+        expect(await Promise.all([create(), create()])).toEqual([{ created: 1 }, { error: MESSAGES.uncertain }]);
+        request.mockResolvedValue({ data: { ids: ['a'] } });
+        await create();
+        expect(sentKeys()).toEqual(['key-1', 'key-1', 'key-1']);
+    });
+
     test('a refusal shows the reason of the API and never a proxy login', async () => {
         request.mockRejectedValueOnce(refused(429, { code: 'daily-limit', message: 'You reached the limit of 5 accounts a day.' }));
         expect(await create()).toEqual({ error: 'You reached the limit of 5 accounts a day.' });

@@ -101,7 +101,8 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         const tutorialIsland = payload?.tutorialIsland === true;
         const body = JSON.stringify([proxies, tutorialIsland]);
         if (unanswered?.body !== body) unanswered = { key: newKey(), body, count: proxies.length, listed, lost: false };
-        const { key } = unanswered;
+        const attempt = unanswered;
+        const { key } = attempt;
         try {
             const { data } = await auth.request({ method: 'post', path: CREATION_PATH, data: { key, proxies, tutorialIsland }, timeout: REQUEST_TIMEOUT_MS });
             unanswered = null;
@@ -109,7 +110,8 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         } catch (error) {
             const status = error?.response?.status;
             if (!status || (status >= 500 && !error.response.data?.code)) {
-                unanswered.lost = true;
+                attempt.lost = true;
+                unanswered = attempt;
                 log.warn(`Creating accounts got no answer: ${status ? `status ${status}` : error?.code || 'unknown error'}`);
                 return { error: MESSAGES.uncertain };
             }
