@@ -3059,8 +3059,13 @@ h2 {
     color: var(--muted);
 }
 
-/* Full-width strip flush under .game-logo, cancelling the sidebar's 20px padding like the header does. */
+/* Full-width strip flush under .game-logo, cancelling the sidebar's 20px padding like the header does.
+   It sticks to the top, so an update also shows while the sidebar is scrolled down; the solid color keeps text below from showing through. */
 .launcher-update-banner {
+    position: sticky;
+    top: -20px;
+    z-index: 20;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -3068,7 +3073,7 @@ h2 {
     box-sizing: border-box;
     margin: -20px -20px 20px;
     padding: 10px 20px;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, transparent) var(--progress, 0%), color-mix(in srgb, var(--gold) 10%, transparent) var(--progress, 0%));
+    background: var(--surface) linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, transparent) var(--progress, 0%), color-mix(in srgb, var(--gold) 10%, transparent) var(--progress, 0%));
     border-bottom: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
     color: var(--gold);
     font-size: 12px;
@@ -3112,7 +3117,7 @@ h2 {
 }
 
 .launcher-update-banner[data-state="error"] {
-    background: rgba(212, 35, 31, .12);
+    background: var(--surface) linear-gradient(rgba(212, 35, 31, .12), rgba(212, 35, 31, .12));
     border-bottom-color: var(--red);
     color: var(--red-text);
 }
