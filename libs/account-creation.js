@@ -43,8 +43,8 @@ function creationStateOf(data, deliveries = {}) {
         proxyRequired: data?.proxyRequired !== false,
         maxPerRequest: whole(data?.maxPerRequest),
         openLimit: Number.isInteger(data?.openLimit) ? data.openLimit : null,
-        dailyLimit: whole(data?.dailyLimit),
-        leftToday: whole(data?.leftToday),
+        dailyLimit: data?.dailyLimit === null ? null : whole(data?.dailyLimit),
+        leftToday: data?.leftToday === null ? null : whole(data?.leftToday),
         tutorialWithProxy: data?.tutorialWithProxy === true,
         tutorialWithoutProxy: data?.tutorialWithoutProxy === true,
         accounts

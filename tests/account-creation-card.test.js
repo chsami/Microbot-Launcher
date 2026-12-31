@@ -1,7 +1,7 @@
 const { TEXT, canCreate, limitText, choicesFor, readProxies, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
 
 const SUPPORTER = { proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 5, tutorialWithProxy: false, tutorialWithoutProxy: false, accounts: [] };
-const ADMIN = { ...SUPPORTER, proxyRequired: false, openLimit: null, dailyLimit: 25, leftToday: 25, tutorialWithoutProxy: true };
+const ADMIN = { ...SUPPORTER, proxyRequired: false, openLimit: null, dailyLimit: null, leftToday: null, tutorialWithoutProxy: true };
 const SAVED = [{ address: '198.51.100.7:1080:me:pw', label: 'Frankfurt (198.51.100.7:1080)', location: '198.51.100.7:1080' }];
 const parse = (line) => (/^[\d.]+:\d+/.test(line.trim()) ? { address: line.trim() } : null);
 const account = (status, more = {}) => ({ id: status, status, message: 'm', canCancel: false, proxy: '198.51.100.7:1080', delivery: '', ...more });
@@ -11,6 +11,8 @@ test('the number of accounts stays within every limit and says which one is reac
     expect(canCreate({ ...SUPPORTER, accounts: [account('waiting'), account('ready'), account('failed')] })).toBe(2);
     expect(canCreate({ ...SUPPORTER, leftToday: 1 })).toBe(1);
     expect(canCreate(ADMIN)).toBe(10);
+    expect(limitText(ADMIN)).toBe('');
+    expect(limitText({ ...SUPPORTER, dailyLimit: 1, leftToday: 0 })).toBe('You reached the limit of 1 account a day. Try again after midnight UTC.');
     expect(limitText({ ...SUPPORTER, leftToday: 0 })).toBe(TEXT.limitReached(5));
     expect(limitText({ ...SUPPORTER, accounts: ['waiting', 'creating', 'tutorial-waiting'].map((s) => account(s)) })).toBe(TEXT.openReached(3));
 });

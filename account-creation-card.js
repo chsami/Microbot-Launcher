@@ -23,7 +23,7 @@
         creating: 'Sending your request…',
         requested: (count) => `${plural(count)} requested. You can close this screen, but keep the Launcher open or open it again later to get ${count === 1 ? 'it' : 'them'}.`,
         limit: (left, daily) => `You can create ${left} more today (limit ${daily}).`,
-        limitReached: (daily) => `You reached the limit of ${daily} accounts a day. Try again after midnight UTC.`,
+        limitReached: (daily) => `You reached the limit of ${plural(daily)} a day. Try again after midnight UTC.`,
         openReached: (limit) => `You already have ${plural(limit)} in the making, the most at once. Wait until one is done.`,
         proxyRequired: 'Every account is made through your own SOCKS5 proxy and stays linked to it.',
         proxySaved: 'The account is made through this proxy and stays linked to it.',
@@ -56,13 +56,13 @@
 
     const canCreate = (state) => {
         const open = state.openLimit === null ? Infinity : state.openLimit - state.accounts.filter(isActive).length;
-        return Math.max(0, Math.min(state.maxPerRequest, state.leftToday, open));
+        return Math.max(0, Math.min(state.maxPerRequest, state.leftToday ?? Infinity, open));
     };
 
     const limitText = (state) => {
         if (state.leftToday === 0) return TEXT.limitReached(state.dailyLimit);
         if (canCreate(state) === 0) return TEXT.openReached(state.openLimit);
-        return TEXT.limit(state.leftToday, state.dailyLimit);
+        return state.leftToday === null ? '' : TEXT.limit(state.leftToday, state.dailyLimit);
     };
 
     const choicesFor = (state, proxies, { each = false } = {}) => [
