@@ -39,7 +39,7 @@ describe('character picker data', () => {
         const view = characterView({ ...CHARACTERS, missing: 'char-gone' });
 
         expect(view).toMatchObject({ missing: true, accountId: null });
-        expect(view.warning).toBe('That character is no longer in the launcher. Add its Jagex account again, or choose No account.');
+        expect(view.warning).toBe('That character is no longer in the launcher. Add its Jagex account again, or pick another one.');
     });
 
     test('the picker is offered only where the card can open RuneLite', () => {
@@ -149,7 +149,7 @@ describe('character picker on the card', () => {
         if (!characterApi) {
             ['characters', 'setCharacter', 'login', 'onLaunchStatus'].forEach((name) => delete runeliteLoader[name]);
         }
-        const select = { show: jest.fn() };
+        const select = { show: jest.fn(), open: jest.fn() };
         const window = { microbotCharacterSelect: select, electron: { runeliteLoader, logError: jest.fn(), cancelAuthFlow: jest.fn(async () => true), ipcRenderer: { receive: () => {} } } };
         const context = vm.createContext({
             setTimeout: (...args) => setTimeout(...args),
@@ -168,6 +168,7 @@ describe('character picker on the card', () => {
             elements,
             runeliteLoader,
             window,
+            select,
             hints,
             setData: (next) => (data = next),
             // what the character select screen was last told, and what its buttons do
@@ -251,27 +252,23 @@ describe('character picker on the card', () => {
         expect(card.runeliteLoader.setCharacter).toHaveBeenCalledTimes(1);
     });
 
-    test('never picked with an expired login file starts RuneLite, shows the note and offers Log in again', async () => {
-        const notice = "Zezima's saved login has expired; RuneLite will open on its login screen. Press Log in again to renew it.";
-        const card = loadCard({
-            characters: { ...CHARACTERS, chosen: 'char-old', picked: false },
-            openResult: { ok: true, message: 'RuneLite is starting. Microbot will be in the sidebar.', notice, relogin: true, accountId: 'char-old' }
-        });
+    test('a start refused because no account is chosen opens the character select screen', async () => {
+        const error = 'Pick the Jagex account to play first.';
+        const card = loadCard({ openResult: { ok: false, error } });
         await flush();
 
         card.elements['runelite-loader-action'].click();
         await flush();
+        expect(card.select.open).toHaveBeenCalledTimes(1);
+        expect(card.shown().status.error).toBe(error);
 
-        expect(card.elements['runelite-loader-hint'].textContent).toBe('RuneLite is starting. Microbot will be in the sidebar.');
-        expect(card.elements['runelite-loader-error'].textContent).toBe('');
-        expect(card.elements['runelite-loader-character-message'].textContent).toBe(notice);
-        expect(card.shown().expired).toEqual(['char-old']);
-        await card.press('add', 'char-old');
-        expect(card.runeliteLoader.login).toHaveBeenCalledWith('char-old');
+        card.press('pick', 'char-old');
+        await flush();
+        expect(card.shown().status.error).toBe('');
     });
 
     test('a missing character’s sentence shows once when the start fails with it', async () => {
-        const sentence = 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.';
+        const sentence = 'That character is no longer in the launcher. Add its Jagex account again, or pick another one.';
         const card = loadCard({ characters: { ...CHARACTERS, missing: 'char-gone' }, openResult: { ok: false, error: sentence } });
         await flush();
         expect(card.elements['runelite-loader-character-warning'].textContent).toBe(sentence);
@@ -329,17 +326,6 @@ describe('character picker on the card', () => {
 
         expect(card.runeliteLoader.open).toHaveBeenCalledTimes(1);
         expect(card.hints).toEqual(["Checking Lynx Titan's Jagex login..."]);
-    });
-
-    test('picking No account saves null', async () => {
-        const card = loadCard({ characters: { ...CHARACTERS, chosen: 'char-old', picked: true } });
-        await flush();
-
-        card.press('pick', '');
-        await flush();
-
-        expect(card.runeliteLoader.setCharacter).toHaveBeenCalledWith(null);
-        expect(card.shown().data.chosen).toBeNull();
     });
 
     test('Open RuneLite waits for a choice that is still being saved', async () => {

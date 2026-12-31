@@ -195,15 +195,6 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(readSettings().runeliteProxies).toEqual({});
         });
 
-        test('keeps the proxy of RuneLite without a character while it is still saved', async () => {
-            fs.writeFileSync(path.join(microbotDir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Home', address: '198.51.100.2:1080' }] }));
-            writeSettings({ runeliteProxy: '198.51.100.2:1080' });
-
-            await setupLoader().ipcMain.invoke('runelite-loader:remove-characters');
-
-            expect(readSettings()).toMatchObject({ runeliteProxy: null, runeliteProxies: { '': '198.51.100.2:1080' } });
-        });
-
         test('says so when accounts.json cannot be removed', async () => {
             const failing = { ...fs, rmSync: jest.fn(() => { const error = new Error('denied'); error.code = 'EACCES'; throw error; }) };
 
@@ -294,16 +285,26 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(await setupLoader().ipcMain.invoke('runelite-loader:characters')).toMatchObject({ chosen: null, picked: false });
         });
 
-        test('None is stored as its own value, different from never picked', async () => {
-            writeSettings({ launcherMode: 'runelite', runelitePath: '/opt/RuneLite.AppImage' });
-            foreignFile('JX_CHARACTER_ID=char-new\n');
+        test('RuneLite without an account is no longer a choice', async () => {
+            writeSettings({ launcherMode: 'runelite', runeliteCharacter: 'char-old' });
             const { ipcMain } = setupLoader();
 
-            expect(await ipcMain.invoke('runelite-loader:set-character', 'char-old')).toMatchObject({ chosen: 'char-old', picked: true });
-            expect(readSettings()).toEqual({ launcherMode: 'runelite', runelitePath: '/opt/RuneLite.AppImage', runeliteCharacter: 'char-old' });
+            for (const none of [null, '', undefined]) expect(await ipcMain.invoke('runelite-loader:set-character', none)).toMatchObject({ chosen: 'char-old', error: MESSAGES.unknown });
+            expect(readSettings()).toEqual({ launcherMode: 'runelite', runeliteCharacter: 'char-old' });
+        });
 
-            expect(await ipcMain.invoke('runelite-loader:set-character', null)).toMatchObject({ chosen: null, picked: true });
-            expect(readSettings()).toHaveProperty('runeliteCharacter', null);
+        test('the only account is the default, also for who last chose No account', async () => {
+            writeAccounts([ACCOUNTS[0]]);
+            const { ipcMain } = setupLoader();
+            for (const settings of [{}, { runeliteCharacter: null }]) {
+                writeSettings(settings);
+                expect(await ipcMain.invoke('runelite-loader:characters')).toMatchObject({ chosen: 'char-old', picked: true, missing: null });
+            }
+        });
+
+        test('with several accounts and no choice the member picks', async () => {
+            writeSettings({ runeliteCharacter: null });
+            expect(await setupLoader().ipcMain.invoke('runelite-loader:characters')).toMatchObject({ chosen: null, picked: true, missing: null });
         });
 
         describe('proxy links', () => {
@@ -343,8 +344,6 @@ describe('characters on the Microbot in RuneLite card', () => {
                 expect(loader.proxyAddress()).toBe('');
                 loader.choose('char-old');
                 expect(loader.proxyAddress()).toBe(HOME);
-                loader.choose(null);
-                expect(loader.proxyAddress()).toBe('');
                 expect(readAccountsFile().find((account) => account.accountId === 'char-new').proxyIp).toBe(OWN);
             });
 
@@ -362,11 +361,27 @@ describe('characters on the Microbot in RuneLite card', () => {
                 expect(proxyOf(loader.list(), 'char-old')).toBe('198.51.100.2:1080');
                 expect(loader.proxyAddress()).toBe(HOME);
 
-                loader.choose(null);
+                loader.choose('char-alpha');
                 expect(loader.proxyAddress()).toBe('');
                 expect(readSettings()).toMatchObject({ runeliteProxy: null, runeliteProxies: { 'char-old': HOME } });
                 loader.choose('char-old');
                 expect(loader.proxyAddress()).toBe(HOME);
+            });
+
+            test('the proxy of No account moves to the only account, unless that has its own', async () => {
+                for (const old of [{ runeliteProxies: { '': HOME } }, { runeliteProxy: HOME }]) {
+                    writeAccounts([ACCOUNTS[0]]);
+                    writeSettings({ runeliteCharacter: null, ...old });
+                    const loader = characters();
+                    expect(proxyOf(loader.list(), 'char-old')).toBe('198.51.100.2:1080');
+                    expect(await loader.prepare()).toMatchObject({ ok: true, name: 'zezima' });
+                    expect(checkSession.mock.lastCall[0].proxyIp).toBe(HOME);
+                    expect(readSettings()).toMatchObject({ runeliteCharacter: 'char-old', runeliteProxies: { 'char-old': HOME } });
+                    expect(readSettings().runeliteProxies).not.toHaveProperty(['']);
+                }
+                writeAccounts([ACCOUNTS[1]]);
+                writeSettings({ runeliteCharacter: null, runeliteProxies: { '': HOME } });
+                expect(characters().proxyAddress()).toBe(OWN);
             });
 
             test('a link follows a Microbot proxy to its new password', () => {
@@ -400,7 +415,7 @@ describe('characters on the Microbot in RuneLite card', () => {
         test('an unknown character is refused and not saved', async () => {
             const result = await setupLoader().ipcMain.invoke('runelite-loader:set-character', 'char-gone');
 
-            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or choose No account.' });
+            expect(result).toMatchObject({ error: 'That character is no longer in the launcher. Add its Jagex account again, or pick another one.' });
             expect(readSettings().runeliteCharacter).toBeUndefined();
         });
 
@@ -420,7 +435,7 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
     });
 
-    describe('never picked: exactly as before', () => {
+    describe('never picked: the login RuneLite last used', () => {
         test('the file’s login is checked read-only and credentials.properties is never written or removed', async () => {
             foreignFile('JX_CHARACTER_ID=char-new\nJX_SESSION_ID=file-session\n');
             const accountsBefore = fs.readFileSync(path.join(microbotDir, 'accounts.json'), 'utf8');
@@ -439,20 +454,19 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(spawn).toHaveBeenCalledTimes(1);
         });
 
-        test('an expired file login still starts RuneLite, with a note and Log in again', async () => {
+        test('an expired file login asks to log in again and RuneLite does not start', async () => {
             launcherWrite(ACCOUNTS[0]);
             const before = fs.readFileSync(credentialsFile(), 'utf8');
             peekSession.mockResolvedValue({ ok: false, status: 401 });
             const spawn = launchable();
 
             expect(await setupLoader({ spawn }).loader.openRuneLite()).toEqual({
-                ok: true,
-                message: STARTING,
-                notice: "zezima's saved login has expired; RuneLite will open on its login screen. Press Log in again to renew it.",
+                ok: false,
+                error: MESSAGES.expired('zezima'),
                 relogin: true,
                 accountId: 'char-old'
             });
-            expect(spawn).toHaveBeenCalledTimes(1);
+            expect(spawn).not.toHaveBeenCalled();
             expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe(before);
         });
 
@@ -463,10 +477,10 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(await setupLoader().loader.openRuneLite()).toEqual({ ok: true, message: STARTING });
         });
 
-        test('a file for a character the launcher does not know is not checked', async () => {
-            foreignFile('JX_CHARACTER_ID=someone-else\nJX_SESSION_ID=theirs\n');
+        test('a file without a session asks to log in again', async () => {
+            foreignFile('JX_CHARACTER_ID=char-old\n');
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            expect(await setupLoader().loader.openRuneLite()).toMatchObject({ ok: false, relogin: true, accountId: 'char-old' });
             expect(peekSession).not.toHaveBeenCalled();
         });
 
@@ -495,15 +509,6 @@ describe('characters on the Microbot in RuneLite card', () => {
             axios.get.mockResolvedValue({ data: [] });
             expect(await fresh.peekSession({ axios, log }, 'file-session', '')).toEqual({ ok: true });
             jest.dontMock('../libs/login-proxy.js');
-        });
-
-        test('members with no settings and no accounts see no change', async () => {
-            fs.rmSync(path.join(microbotDir, 'accounts.json'));
-            foreignFile('JX_CHARACTER_ID=char-old\n');
-
-            expect(await setupLoader().loader.openRuneLite()).toEqual({ ok: true, message: STARTING });
-            expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe('JX_CHARACTER_ID=char-old\n');
-            expect(fs.existsSync(settingsFile)).toBe(false);
         });
 
         test('unreadable launcher settings stop the start with a clear message', async () => {
@@ -575,11 +580,11 @@ describe('characters on the Microbot in RuneLite card', () => {
 
             writeSettings({ runeliteCharacter: 'char-old' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check zezima's Jagex login. Check your connection, or choose No account to log in inside RuneLite."
+                "Couldn't check zezima's Jagex login. Check your connection, then try again."
             );
             writeSettings({ runeliteCharacter: 'char-new' });
             expect((await setupLoader({ spawn }).loader.openRuneLite()).error).toBe(
-                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, or choose No account to log in inside RuneLite."
+                "Couldn't check Lynx Titan's Jagex login through 203.0.113.7. Check that the proxy works, then try again."
             );
             checkSession.mockRejectedValue(new Error('boom'));
             expect((await setupLoader({ spawn }).loader.openRuneLite()).ok).toBe(false);
@@ -619,25 +624,61 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
     });
 
-    describe('Open RuneLite with None', () => {
+    describe('Open RuneLite without an account chosen', () => {
+        const blocked = async (error) => {
+            const spawn = launchable();
+            expect(await setupLoader({ spawn }).loader.openRuneLite()).toEqual({ ok: false, error });
+            expect(spawn).not.toHaveBeenCalled();
+            expect(checkSession).not.toHaveBeenCalled();
+            expect(peekSession).not.toHaveBeenCalled();
+        };
+
+        test('no account in the launcher asks for one and leaves RuneLite’s own login alone', async () => {
+            fs.rmSync(path.join(microbotDir, 'accounts.json'));
+            foreignFile('JX_CHARACTER_ID=char-old\nJX_SESSION_ID=theirs\n');
+            await blocked(MESSAGES.addFirst);
+            writeSettings({ runeliteCharacter: null });
+            await blocked(MESSAGES.addFirst);
+            expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe('JX_CHARACTER_ID=char-old\nJX_SESSION_ID=theirs\n');
+        });
+
+        test('several accounts and none picked, or No account from before, asks to pick one', async () => {
+            await blocked(MESSAGES.pickFirst);
+            writeSettings({ runeliteCharacter: null });
+            await blocked(MESSAGES.pickFirst);
+            foreignFile('JX_CHARACTER_ID=someone-else\nJX_SESSION_ID=theirs\n');
+            writeSettings({});
+            await blocked(MESSAGES.pickFirst);
+        });
+
+        test('the only account starts by itself and stays the choice', async () => {
+            writeAccounts([ACCOUNTS[0]]);
+            writeSettings({ runeliteCharacter: null });
+
+            expect(await setupLoader().loader.openRuneLite()).toEqual({ ok: true, message: 'RuneLite is starting as zezima. Microbot++ will be in the sidebar.' });
+            expect(fs.readFileSync(credentialsFile(), 'utf8')).toContain('JX_CHARACTER_ID=char-old\n');
+            expect(readSettings().runeliteCharacter).toBe('char-old');
+        });
+    });
+
+    describe('the login in credentials.properties after removing all accounts', () => {
+        const removeAll = async () => expect((await setupLoader().ipcMain.invoke('runelite-loader:remove-characters')).error).toBeUndefined();
+
         test('removes the login the launcher itself last wrote, even for a character no longer in accounts.json', async () => {
             launcherWrite({ accountId: 'char-deleted', displayName: 'Gone', sessionId: 'live-session' });
             writeSettings({ ...readSettings(), runeliteCharacter: null });
-            const spawn = launchable();
 
-            expect(await setupLoader({ spawn }).loader.openRuneLite()).toEqual({ ok: true, message: STARTING });
+            await removeAll();
 
             expect(fs.existsSync(credentialsFile())).toBe(false);
-            expect(spawn.children[0].credentialsAtSpawn).toBeNull();
             expect(readSettings()[WRITTEN_KEY]).toBeNull();
-            expect(checkSession).not.toHaveBeenCalled();
         });
 
         test('never deletes a file the launcher did not write, even for a character the launcher knows', async () => {
             writeSettings({ runeliteCharacter: null });
             foreignFile('JX_CHARACTER_ID=char-old\nJX_SESSION_ID=theirs\n');
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe('JX_CHARACTER_ID=char-old\nJX_SESSION_ID=theirs\n');
         });
 
@@ -646,7 +687,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             writeSettings({ runeliteCharacter: null });
 
             expect(readSettings()[WRITTEN_KEY]).toBeUndefined();
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.existsSync(credentialsFile())).toBe(false);
         });
 
@@ -664,7 +705,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             ].join('\n');
             foreignFile(runeliteFile);
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe(runeliteFile);
         });
 
@@ -682,7 +723,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             ].join('\n');
             foreignFile(javaFile);
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.readFileSync(credentialsFile(), 'utf8')).toBe(javaFile);
         });
 
@@ -691,7 +732,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             writeSettings({ ...readSettings(), runeliteCharacter: null });
             fs.appendFileSync(credentialsFile(), 'JX_EXTRA=1\n');
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.existsSync(credentialsFile())).toBe(true);
         });
 
@@ -708,7 +749,7 @@ describe('characters on the Microbot in RuneLite card', () => {
             expect(typeof readSettings()[WRITTEN_KEY]).toBe('string');
             writeSettings({ ...readSettings(), runeliteCharacter: null });
 
-            expect((await setupLoader().loader.openRuneLite()).ok).toBe(true);
+            await removeAll();
             expect(fs.existsSync(credentialsFile())).toBe(false);
         });
     });
@@ -752,6 +793,7 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
 
         test('a card start that changes nothing does not hold the queue', async () => {
+            foreignFile('JX_CHARACTER_ID=char-old\nJX_SESSION_ID=file-session\n');
             const launchQueue = createLaunchQueue();
             const { loader } = setupLoader({ launchQueue, credentialsHoldMs: 60000 });
 
@@ -851,7 +893,7 @@ describe('characters on the Microbot in RuneLite card', () => {
 
             const result = await setupLoader({ jagexAuth }).ipcMain.invoke('runelite-loader:login', null);
 
-            expect(result).toMatchObject({ added: 2, picked: false });
+            expect(result).toMatchObject({ added: 2, chosen: null });
             expect(readSettings().runeliteCharacter).toBeUndefined();
         });
 

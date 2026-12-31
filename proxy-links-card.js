@@ -5,22 +5,16 @@
         linked: (count, total) => `${count} of ${total} ${total === 1 ? 'account' : 'accounts'} linked`,
         noAccounts: 'Add a Jagex account to link it',
         ownIp: 'Your own IP',
-        noCharacter: 'No account',
-        noCharacterHint: 'Log in inside RuneLite',
         saved: 'Saved as you go. Used the next time RuneLite starts.',
         pickProxy: (name) => `Now click the proxy for ${name}.`,
         pickAccount: (name) => `Now click the account that should use ${name}.`,
         done: (account, proxy) => (proxy ? `${account} now uses ${proxy}.` : `${account} now uses your own IP.`),
         unlink: (account, proxy) => `Unlink ${account} from ${proxy}`,
-        sentence: (view) => {
-            const route = view.proxy ? `through ${view.proxy}` : 'from your own IP';
-            return view.account ? `Starts as ${view.account} ${route}.` : `RuneLite starts ${route}.`;
-        }
+        sentence: (account, proxy) => `Starts as ${account} ${proxy ? `through ${proxy}` : 'from your own IP'}.`
     };
 
     // A gem per proxy, so the same proxy is recognised in the list and on the board.
     const GEMS = ['#e2483d', '#4d8df0', '#43b56a', '#a866dd', '#e8c33a', '#3cc4c9', '#ee7fb0', '#c9c4ba'];
-    const NO_CHARACTER = '';
 
     const linksView = (data) => {
         const proxies = (Array.isArray(data?.proxies) ? data.proxies : []).map((proxy, index) => ({
@@ -35,7 +29,7 @@
         const linked = accounts.filter((account) => account.proxyId).length;
         return {
             proxies,
-            accounts: [...accounts, { id: NO_CHARACTER, name: TEXT.noCharacter, hint: TEXT.noCharacterHint, proxyId: known(data?.noCharacterProxyId) }],
+            accounts,
             summary: accounts.length ? TEXT.linked(linked, accounts.length) : TEXT.noAccounts
         };
     };
@@ -47,11 +41,8 @@
 
     const startSentence = (data) => {
         const view = linksView(data);
-        const account = view.accounts.find(({ id }) => id === (data?.chosen || NO_CHARACTER));
-        if (!account || data?.missing) return '';
-        const proxy = proxyOf(view, account.id);
-        if (account.id === NO_CHARACTER && !proxy) return '';
-        return TEXT.sentence({ account: account.id && account.name, proxy: proxy?.name });
+        const account = view.accounts.find(({ id }) => id === data?.chosen);
+        return account ? TEXT.sentence(account.name, proxyOf(view, account.id)?.name) : '';
     };
 
     // Ends of a wire stay on the board while their row is scrolled out of sight.
@@ -155,7 +146,7 @@
             const held = focused && { side: focused.side, id: focused.id };
             const used = new Set(view.accounts.map(({ proxyId }) => proxyId));
             $('proxy-links-accounts').replaceChildren(
-                ...view.accounts.map((account) => row('accounts', { ...account, hint: account.hint || (account.proxyId ? '' : TEXT.ownIp), live: Boolean(account.proxyId) }))
+                ...view.accounts.map((account) => row('accounts', { ...account, hint: account.proxyId ? '' : TEXT.ownIp, live: Boolean(account.proxyId) }))
             );
             $('proxy-links-proxies').replaceChildren(...view.proxies.map((proxy) => row('proxies', { ...proxy, hint: proxy.location, live: used.has(proxy.id) })));
             $('proxy-links-board').classList.toggle('dense', Math.max(view.accounts.length, view.proxies.length) > 6);
@@ -166,7 +157,7 @@
         $('proxy-links-none').hidden = view.proxies.length > 0;
         $('proxy-links-undo').disabled = disabled || !undo;
         const name = pick && (pick.side === 'accounts' ? view.accounts : view.proxies).find(({ id }) => id === pick.id)?.name;
-        $('proxy-links-message').textContent = name ? (pick.side === 'accounts' ? TEXT.pickProxy(name) : TEXT.pickAccount(name)) : message || TEXT.saved;
+        $('proxy-links-message').textContent = name ? (pick.side === 'accounts' ? TEXT.pickProxy(name) : TEXT.pickAccount(name)) : message || (view.accounts.length ? TEXT.saved : TEXT.noAccounts);
     };
 
     const save = async (accountId, proxyId, { undoing = false } = {}) => {
