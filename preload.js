@@ -35,7 +35,9 @@ contextBridge.exposeInMainWorld('electron', {
     accountCreation: {
         state: () => ipcRenderer.invoke('account-creation:state'),
         create: (request) => ipcRenderer.invoke('account-creation:create', request),
-        cancel: (id) => ipcRenderer.invoke('account-creation:cancel', id)
+        cancel: (id) => ipcRenderer.invoke('account-creation:cancel', id),
+        signUp: (proxy) => ipcRenderer.invoke('start-sign-up', proxy),
+        signIn: () => ipcRenderer.invoke('sign-in-after-sign-up')
     },
     updateRentedProxies: (addresses) => ipcRenderer.invoke('rented-proxies:update', addresses),
     fetchLauncherVersion: () => ipcRenderer.invoke('fetch-launcher-version'), //jagex launcher

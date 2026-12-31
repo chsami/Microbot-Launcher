@@ -4,6 +4,8 @@ const os = require('os');
 
 jest.mock('../libs/oauth-jagex.js', () => ({
     startAuthFlow: jest.fn(async () => 'Authentication successful.'),
+    startSignUpFlow: jest.fn(async () => 'Authentication successful.'),
+    signInAfterSignUp: jest.fn(),
     cancelAuthFlow: jest.fn(),
     authFlowRunning: jest.fn(() => false),
     writeAccountsToFile: jest.fn()
@@ -44,6 +46,15 @@ describe('the sidebar login while another Jagex login runs', () => {
 
         expect(await handlers['start-auth-flow']({ sender: {} }, { proxyIp: '' })).toEqual({ error: 'A Jagex login is already open in your browser.' });
         expect(oauth.startAuthFlow).not.toHaveBeenCalled();
+    });
+
+    test('a sign-up is refused while another login runs and else gets its proxy', async () => {
+        oauth.authFlowRunning.mockReturnValue(true);
+        expect(await handlers['start-sign-up']({ sender: {} }, '198.51.100.7:1080')).toEqual({ error: 'A Jagex login is already open in your browser.' });
+        expect(oauth.startSignUpFlow).not.toHaveBeenCalled();
+        oauth.authFlowRunning.mockReturnValue(false);
+        await handlers['start-sign-up']({ sender: {} }, '198.51.100.7:1080');
+        expect(oauth.startSignUpFlow).toHaveBeenCalledWith({ proxyIp: '198.51.100.7:1080' });
     });
 
     test('start-auth-flow runs as before when no login is open', async () => {
