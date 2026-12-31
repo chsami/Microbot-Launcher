@@ -45,6 +45,7 @@ function creationStateOf(data, deliveries = {}) {
         openLimit: Number.isInteger(data?.openLimit) ? data.openLimit : null,
         dailyLimit: data?.dailyLimit === null ? null : whole(data?.dailyLimit),
         leftToday: data?.leftToday === null ? null : whole(data?.leftToday),
+        limitMessage: text(data?.limitMessage),
         tutorialWithProxy: data?.tutorialWithProxy === true,
         tutorialWithoutProxy: data?.tutorialWithoutProxy === true,
         accounts

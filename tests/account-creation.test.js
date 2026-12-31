@@ -65,6 +65,8 @@ describe('account-creation', () => {
 
     test('a state it can not read allows nothing', () => {
         expect(creationStateOf({ allowed: true, dailyLimit: null, leftToday: null })).toMatchObject({ dailyLimit: null, leftToday: null });
+        expect(creationStateOf({ limitMessage: 'You used all 3 tries for today.' }).limitMessage).toBe('You used all 3 tries for today.');
+        expect(creationStateOf({ limitMessage: null }).limitMessage).toBe('');
         expect(creationStateOf(null)).toMatchObject({ allowed: false, proxyRequired: true, maxPerRequest: 0, leftToday: 0, accounts: [] });
         expect(creationStateOf({ accounts: [{ id: '../x' }, null] }).accounts).toEqual([]);
     });

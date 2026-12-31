@@ -60,7 +60,7 @@
     };
 
     const limitText = (state) => {
-        if (state.leftToday === 0) return TEXT.limitReached(state.dailyLimit);
+        if (state.leftToday === 0) return state.limitMessage || TEXT.limitReached(state.dailyLimit);
         if (canCreate(state) === 0) return TEXT.openReached(state.openLimit);
         return state.leftToday === null ? '' : TEXT.limit(state.leftToday, state.dailyLimit);
     };

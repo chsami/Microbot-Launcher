@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { TEXT, canCreate, limitText, choicesFor, readProxies, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
 
 const SUPPORTER = { proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 5, tutorialWithProxy: false, tutorialWithoutProxy: false, accounts: [] };
@@ -14,7 +16,14 @@ test('the number of accounts stays within every limit and says which one is reac
     expect(limitText(ADMIN)).toBe('');
     expect(limitText({ ...SUPPORTER, dailyLimit: 1, leftToday: 0 })).toBe('You reached the limit of 1 account a day. Try again after midnight UTC.');
     expect(limitText({ ...SUPPORTER, leftToday: 0 })).toBe(TEXT.limitReached(5));
+    expect(limitText({ ...SUPPORTER, leftToday: 0, limitMessage: 'You used all 3 tries for today.' })).toBe('You used all 3 tries for today.');
     expect(limitText({ ...SUPPORTER, accounts: ['waiting', 'creating', 'tutorial-waiting'].map((s) => account(s)) })).toBe(TEXT.openReached(3));
+});
+
+test('the form says who keeps the sign-in details before the button that creates', () => {
+    const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const form = page.slice(page.indexOf('id="account-creation-form"'), page.indexOf('id="account-creation-submit"'));
+    expect(form).toContain('Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.');
 });
 
 test("only an admin can pick Microbot's proxy", () => {
