@@ -1,42 +1,7 @@
-.account-creation-open {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    width: 100%;
-    margin-bottom: 10px;
-    padding: 10px 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 6px;
-    background: var(--surface-2);
-    color: var(--text-strong);
-    font-family: var(--body);
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.account-creation-open:hover {
-    background: var(--surface-3);
-}
-
-.account-creation-open:focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 2px;
-}
-
-.account-creation-open[hidden],
 .account-creation-card [hidden] {
     display: none;
 }
 
-.account-creation-hint {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted);
-}
-
-.account-creation-hint:empty,
 .account-creation-note:empty {
     display: none;
 }
