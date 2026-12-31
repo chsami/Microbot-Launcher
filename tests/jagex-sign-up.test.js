@@ -2,7 +2,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const http = require('http');
 
-jest.mock('child_process', () => ({ spawn: jest.fn() }));
+jest.mock('child_process', () => ({ spawn: jest.fn(), spawnSync: jest.fn() }));
 
 const { spawn } = require('child_process');
 const { createSignUp, removeOldProfiles, SIGN_UP_URL, MESSAGES } = require('../libs/jagex-sign-up.js');
@@ -166,6 +166,43 @@ describe('signing up in the own browser', () => {
         await removeOldProfiles(deps.log, [root, path.join(root, 'missing')]);
         expect(fs.readdirSync(root).sort()).toEqual(['microbot-sign-up-12-b', 'other']);
         fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    describe('on Windows', () => {
+        const platform = process.platform;
+        const found = { count: 0 };
+        const powershells = () => spawn.mock.calls.filter(([executable]) => executable.endsWith('powershell.exe'));
+        beforeEach(() => {
+            Object.defineProperty(process, 'platform', { value: 'win32' });
+            spawn.mockImplementation((executable) => fakeBrowser(executable.endsWith('powershell.exe') ? { exitsWith: found.count } : {}));
+        });
+        afterEach(() => Object.defineProperty(process, 'platform', { value: platform }));
+
+        test('a browser that hands over to another process is waited for and closed at the end', async () => {
+            const { result, cancel } = signUp.start(PROXY, FIELDS);
+            await until(() => running.length === 1);
+            running[0].exit(0);
+            await until(() => signUp.signIn());
+            const profile = argOf(0, 'user-data-dir');
+            cancel();
+            await expect(result).rejects.toMatchObject({ code: 'CANCELLED' });
+            expect(spawn.mock.calls.filter(([executable]) => executable === '/edge')).toEqual([]);
+            expect(powershells()).toHaveLength(1);
+            expect(powershells()[0][1].at(-1)).toContain('Stop-Process');
+            expect(powershells()[0][2]).toMatchObject({ env: { MICROBOT_SIGN_UP: profile }, timeout: 10000 });
+        });
+
+        test.each([[2, 'CANCELLED'], [0, undefined]])('a late exit with %i processes left on the profile', async (count, code) => {
+            const { result, cancel } = signUp.start(PROXY, FIELDS);
+            const failure = result.catch((error) => error);
+            await until(() => signUp.signIn());
+            found.count = count;
+            running[0].exit(0);
+            await until(() => powershells().length > 0);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            cancel();
+            expect((await failure).code).toBe(code);
+        }, 15000);
     });
 
     test('an account without a character is not called added', async () => {

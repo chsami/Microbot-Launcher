@@ -1,4 +1,4 @@
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { existsSync, rmSync, promises: fs } = require('fs');
 const os = require('os');
 const path = require('path');
@@ -11,6 +11,8 @@ const TIME_LIMIT_MS = 60 * 60 * 1000;
 const FAILED_START_MS = 3000;
 const CLOSE_MS = 5000;
 const SAVE_TIMEOUT_MS = 30000;
+const SAVE_LIMIT_MS = 60000;
+const POWERSHELL_MS = 10000;
 
 const ADD_LATER = 'If you already made the account, add it with the normal Jagex login.';
 const MESSAGES = {
@@ -77,17 +79,26 @@ function signal(browser, name) {
     }
 }
 
-function closeByProfile(profile) {
-    const script =
-        'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:MICROBOT_SIGN_UP) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }';
+const USING_PROFILE =
+    '$found = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:MICROBOT_SIGN_UP) })';
+const STOP_FOUND = `${USING_PROFILE}; $found | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+const COUNT_FOUND = `${USING_PROFILE}; exit $found.Count`;
+
+function powershell(start, script, profile) {
+    const executable = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    return start(executable, ['-NoProfile', '-NonInteractive', '-Command', script], {
+        env: { ...process.env, MICROBOT_SIGN_UP: profile },
+        stdio: 'ignore',
+        windowsHide: true,
+        timeout: POWERSHELL_MS
+    });
+}
+
+function onProfile(script, profile) {
     return new Promise((resolve) => {
-        const closer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-            env: { ...process.env, MICROBOT_SIGN_UP: profile },
-            stdio: 'ignore',
-            windowsHide: true
-        });
-        closer.once('exit', resolve);
-        closer.once('error', resolve);
+        const running = powershell(spawn, script, profile);
+        running.once('exit', resolve);
+        running.once('error', () => resolve(null));
     });
 }
 
@@ -119,8 +130,11 @@ function createSignUp(deps) {
         });
     }
 
-    async function closeBrowser({ browser, profile, handedOver }) {
-        if (handedOver) return closeByProfile(profile);
+    async function closeBrowser({ browser, profile }) {
+        if (process.platform === 'win32' && profile) {
+            await onProfile(STOP_FOUND, profile);
+            return;
+        }
         const running = browser?.pid && browser.exitCode === null && browser.signalCode === null;
         const gone = running ? new Promise((resolve) => browser.once('exit', resolve)) : null;
         signal(browser, 'SIGTERM');
@@ -149,8 +163,8 @@ function createSignUp(deps) {
             let signInAsked = false;
             const onQuit = () => {
                 if (!current.profile) return;
-                if (current.handedOver) return void closeByProfile(current.profile);
                 try {
+                    if (process.platform === 'win32') powershell(spawnSync, STOP_FOUND, current.profile);
                     signal(current.browser, 'SIGKILL');
                     rmSync(current.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
                 } catch (error) {
@@ -161,7 +175,7 @@ function createSignUp(deps) {
             try {
                 const save = async (idToken) => {
                     saving = true;
-                    const { added, updated } = await saveAccounts(idToken, { ...proxy.httpOptions, timeout: SAVE_TIMEOUT_MS }, accountFields);
+                    const { added, updated } = await saveAccounts(idToken, { ...proxy.httpOptions, timeout: SAVE_TIMEOUT_MS, signal: AbortSignal.timeout(SAVE_LIMIT_MS) }, accountFields);
                     if (!added && !updated) throw new Error(MESSAGES.noCharacter);
                 };
                 const takeToken = tokenListener(state, save, finish);
@@ -193,9 +207,15 @@ function createSignUp(deps) {
                 if (!finished && !used) throw new Error(launchFailedMessage(browsers));
                 if (!finished) {
                     if (!current.handedOver) {
-                        const closed = () => giveUp(new Error(MESSAGES.closed));
+                        const closed = async (code) => {
+                            if (process.platform === 'win32' && code === 0) {
+                                await wait(1000);
+                                if (!finished && (await onProfile(COUNT_FOUND, current.profile))) return;
+                            }
+                            giveUp(new Error(MESSAGES.closed));
+                        };
                         current.browser.once('exit', closed);
-                        if (current.browser.exitCode !== null) closed();
+                        if (current.browser.exitCode !== null) void closed(current.browser.exitCode);
                     }
                     openSignIn = () => {
                         signInAsked = true;
@@ -225,4 +245,4 @@ function createSignUp(deps) {
     return { start, signIn };
 }
 
-module.exports = { createSignUp, removeOldProfiles, browserArgs, SIGN_UP_URL, MESSAGES };
+module.exports = { createSignUp, removeOldProfiles, onProfile, STOP_FOUND, COUNT_FOUND, browserArgs, SIGN_UP_URL, MESSAGES };
