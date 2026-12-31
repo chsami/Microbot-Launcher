@@ -52,8 +52,11 @@ async function until(ready) {
 describe('signing up in the own browser', () => {
     let deps;
     let signUp;
+    const platform = process.platform;
+    const actAs = (value) => Object.defineProperty(process, 'platform', { value });
 
     beforeEach(() => {
+        actAs('linux');
         spawn.mockReset();
         running.length = 0;
         jest.spyOn(process, 'kill').mockImplementation((pid) => {
@@ -76,7 +79,10 @@ describe('signing up in the own browser', () => {
         signUp = createSignUp(deps);
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        actAs(platform);
+        jest.restoreAllMocks();
+    });
 
     test('opens the Jagex sign-up through the proxy and saves the account that signs in with it', async () => {
         spawn.mockImplementation(() => fakeBrowser());
@@ -169,14 +175,12 @@ describe('signing up in the own browser', () => {
     });
 
     describe('on Windows', () => {
-        const platform = process.platform;
         const found = { count: 0 };
         const powershells = () => spawn.mock.calls.filter(([executable]) => executable.endsWith('powershell.exe'));
         beforeEach(() => {
-            Object.defineProperty(process, 'platform', { value: 'win32' });
+            actAs('win32');
             spawn.mockImplementation((executable) => fakeBrowser(executable.endsWith('powershell.exe') ? { exitsWith: found.count } : {}));
         });
-        afterEach(() => Object.defineProperty(process, 'platform', { value: platform }));
 
         test('a browser that hands over to another process is waited for and closed at the end', async () => {
             const { result, cancel } = signUp.start(PROXY, FIELDS);
