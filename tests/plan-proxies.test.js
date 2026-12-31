@@ -86,5 +86,8 @@ describe('plan proxy IPC', () => {
         const offline = setup({ email: () => 'me@example.com', request: jest.fn().mockRejectedValue(new Error('ECONNRESET')) });
         expect(await offline.list()).toEqual({ plan: null });
         expect(offline.log.warn).toHaveBeenCalled();
+        const refused = setup({ email: () => 'me@example.com', request: jest.fn().mockRejectedValue(Object.assign(new Error('Unauthorized'), { response: { status: 401 } })) });
+        expect(await refused.list()).toEqual({ plan: [] });
+        expect(refused.log.warn).toHaveBeenCalledWith(expect.stringContaining('sign-in was refused'));
     });
 });
