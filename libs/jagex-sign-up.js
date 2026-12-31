@@ -46,8 +46,11 @@ function createSignUp(deps) {
 
     function opened(browser) {
         return new Promise((resolve) => {
-            const timer = setTimeout(() => resolve(true), FAILED_START_MS);
+            let up = false;
+            const timer = setTimeout(() => resolve((up = true)), FAILED_START_MS);
+            timer.unref();
             const failed = (reason) => {
+                if (up) return;
                 clearTimeout(timer);
                 resolve(false);
                 log.warn(`The sign-up browser did not stay open: ${reason}`);
