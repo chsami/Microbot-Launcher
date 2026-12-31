@@ -271,8 +271,10 @@
     const ask = async () => {
         const answer = await window.electron.accountCreation.state();
         if (answer?.available === false) state = null;
-        else if (answer?.state) state = answer.state;
-        else if (answer?.error && isOpen()) say(answer.error);
+        else if (answer?.state) {
+            state = answer.state;
+            if (answer.arrived) say(TEXT.requested(answer.arrived), true);
+        } else if (answer?.error && isOpen()) say(answer.error);
         return state;
     };
 

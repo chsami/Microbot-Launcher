@@ -45,15 +45,41 @@
     width: min(520px, 100%);
     max-height: calc(100vh - 80px);
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+}
+
+.account-creation-card .auth-error {
+    margin: 0 0 16px;
 }
 
 .account-creation-select {
     width: 100%;
     margin: 0;
+    padding: 10px 36px 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-2) var(--select-arrow) no-repeat right 14px center;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    appearance: none;
+    cursor: pointer;
+}
+
+.account-creation-select:hover {
+    border-color: var(--line-strong);
+}
+
+.account-creation-select:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
 }
 
 .account-creation-note {
-    margin: -4px 0 0;
+    margin: 0;
     font-family: var(--body);
     font-size: 13px;
     line-height: 1.45;
@@ -178,7 +204,9 @@
     border-radius: 6px;
     background: var(--surface-2);
     color: var(--text-strong);
+    font-family: var(--body);
     font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
 }
 

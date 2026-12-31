@@ -16,7 +16,7 @@ const MESSAGES = {
 
 const text = (value) => (typeof value === 'string' ? value : '');
 
-const count = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
+const whole = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
 
 function deliveryOf(id, { handled = [], expired = [] }) {
     const delivery = `created-${id.replaceAll('-', '').toLowerCase()}`;
@@ -41,10 +41,10 @@ function creationStateOf(data, deliveries = {}) {
         allowed: data?.allowed === true,
         reason: text(data?.reason),
         proxyRequired: data?.proxyRequired !== false,
-        maxPerRequest: count(data?.maxPerRequest),
+        maxPerRequest: whole(data?.maxPerRequest),
         openLimit: Number.isInteger(data?.openLimit) ? data.openLimit : null,
-        dailyLimit: count(data?.dailyLimit),
-        leftToday: count(data?.leftToday),
+        dailyLimit: whole(data?.dailyLimit),
+        leftToday: whole(data?.leftToday),
         tutorialWithProxy: data?.tutorialWithProxy === true,
         tutorialWithoutProxy: data?.tutorialWithoutProxy === true,
         accounts
@@ -53,6 +53,16 @@ function creationStateOf(data, deliveries = {}) {
 
 module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFile, newKey = () => crypto.randomUUID() }) {
     let unanswered = null;
+    let listed = [];
+
+    const arrivedOf = (accounts) => {
+        const before = unanswered?.lost ? unanswered.listed : null;
+        listed = accounts.map(({ id }) => id);
+        if (!before || listed.filter((id) => !before.includes(id)).length < unanswered.count) return 0;
+        const { count } = unanswered;
+        unanswered = null;
+        return count;
+    };
 
     const describe = (error) => {
         const status = error?.response?.status;
@@ -77,7 +87,8 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         if (!auth?.email()) return { available: false };
         try {
             const { data } = await auth.request({ method: 'get', path: CREATION_PATH, timeout: REQUEST_TIMEOUT_MS });
-            return { available: true, state: creationStateOf(data, deliveries()) };
+            const state = creationStateOf(data, deliveries());
+            return { available: true, state, arrived: arrivedOf(state.accounts) };
         } catch (error) {
             if ([401, 403, 404].includes(error?.response?.status)) return { available: false };
             return { error: describe(error) };
@@ -89,7 +100,7 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         const proxies = (Array.isArray(payload?.proxies) ? payload.proxies : []).map((proxy) => text(proxy).trim() || null);
         const tutorialIsland = payload?.tutorialIsland === true;
         const body = JSON.stringify([proxies, tutorialIsland]);
-        if (unanswered?.body !== body) unanswered = { key: newKey(), body };
+        if (unanswered?.body !== body) unanswered = { key: newKey(), body, count: proxies.length, listed, lost: false };
         const { key } = unanswered;
         try {
             const { data } = await auth.request({ method: 'post', path: CREATION_PATH, data: { key, proxies, tutorialIsland }, timeout: REQUEST_TIMEOUT_MS });
@@ -98,6 +109,7 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         } catch (error) {
             const status = error?.response?.status;
             if (!status || (status >= 500 && !error.response.data?.code)) {
+                unanswered.lost = true;
                 log.warn(`Creating accounts got no answer: ${status ? `status ${status}` : error?.code || 'unknown error'}`);
                 return { error: MESSAGES.uncertain };
             }

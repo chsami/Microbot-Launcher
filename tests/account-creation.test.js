@@ -38,7 +38,7 @@ describe('account-creation', () => {
     afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
     const create = (payload = { proxies: [PROXY], tutorialIsland: false }) => handlers.create({}, payload);
-    const sentKeys = () => request.mock.calls.map(([call]) => call.data.key);
+    const sentKeys = () => request.mock.calls.map(([call]) => call.data?.key);
     const logged = () => JSON.stringify([log.warn.mock.calls, log.info.mock.calls, log.error.mock.calls]);
 
     test('is not there when signed out, refused, or when the API does not have it yet', async () => {
@@ -90,6 +90,22 @@ describe('account-creation', () => {
         await create();
         await create({ proxies: [PROXY, PROXY], tutorialIsland: false });
         expect(sentKeys().slice(-2)).toEqual(['key-3', 'key-4']);
+    });
+
+    test('a request that arrived after all is confirmed by the list, and the next one is a new request', async () => {
+        request.mockResolvedValueOnce({ data: { ...STATE, accounts: [] } });
+        await handlers.state();
+        request.mockRejectedValueOnce(refused(502));
+        await create();
+        request.mockResolvedValueOnce({ data: { ...STATE, accounts: [] } });
+        expect((await handlers.state()).arrived).toBe(0);
+        request.mockResolvedValueOnce({ data: STATE });
+        expect((await handlers.state()).arrived).toBe(1);
+        request.mockResolvedValue({ data: STATE });
+        expect((await handlers.state()).arrived).toBe(0);
+        await create();
+        const keys = sentKeys().filter(Boolean);
+        expect(keys).toEqual(['key-1', 'key-2']);
     });
 
     test('a refusal shows the reason of the API and never a proxy login', async () => {
