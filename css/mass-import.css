@@ -54,6 +54,11 @@
     display: none;
 }
 
+/* the client update bar lies over the bottom of the window, so the start button stays above it */
+body:has(#update-available[style*='flex']) .import-panel {
+    padding-bottom: 94px;
+}
+
 .import-slab {
     position: relative;
     box-sizing: border-box;

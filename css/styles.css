@@ -1450,72 +1450,32 @@ webview#website {
     text-decoration: underline;
 }
 
-.account-card {
+/* The Microbot account, inside .game-logo: it covers both text rows, with the email under the name. */
+.account-bar {
+    grid-area: 1 / 1 / 3 / 2;
+    position: relative;
+    z-index: 1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    box-sizing: border-box;
-    margin: 4px 0 20px;
-    padding: 12px 14px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    gap: 10px;
+    min-width: 0;
 }
 
-.account-card.hidden {
+.account-bar.hidden {
     display: none;
 }
 
-.account-avatar {
-    flex: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: var(--surface-3);
-    border: 1px solid var(--line-strong);
-    color: var(--muted);
-    font-family: var(--body);
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.account-card.signed-in .account-avatar {
-    background: var(--gold);
-    border-color: transparent;
-    color: var(--on-gold);
-}
-
-.account-card--quiet {
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin: 0 0 12px;
-    padding: 0 2px;
-    background: none;
-    border: none;
-}
-
-:root[data-theme-image="on"] .account-card--quiet {
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
-    padding: 4px 6px;
-    border-radius: 6px;
-}
-
-.account-card--quiet .account-avatar,
-.account-card--quiet .account-hint {
+.game-logo-text:has(.account-bar:not(.hidden)) .game-logo-tagline {
     display: none;
 }
 
-.account-card--quiet .account-name {
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--muted);
+.account-bar .account-action {
+    padding: 6px 12px;
+    white-space: nowrap;
 }
 
-.account-card.account-card--quiet .account-action {
+/* Signed out, the account is optional, so its button is only a quiet link. */
+.account-bar:not(.signed-in) .account-action {
     padding: 4px 2px;
     background: none;
     border: none;
@@ -1524,34 +1484,31 @@ webview#website {
     font-weight: 400;
     text-decoration: underline;
     text-underline-offset: 2px;
-    white-space: nowrap;
 }
 
-.account-card.account-card--quiet .account-action:hover,
-.account-card.account-card--quiet .account-action:focus-visible {
-    background: none;
+.account-bar:not(.signed-in) .account-action:hover,
+.account-bar:not(.signed-in) .account-action:focus-visible {
     color: var(--text-strong);
-}
-
-.account-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
 }
 
 .account-name {
     min-width: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text-strong);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.account-bar:not(.signed-in) .account-name {
+    font-weight: 400;
+    color: var(--muted);
+}
+
 .account-name-row {
+    flex: 1;
+    align-self: flex-end;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1645,6 +1602,22 @@ webview#website {
     color: var(--text-strong);
 }
 
+/* One slim line on its own, under the header. */
+#remote-start-row {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 20px;
+    padding: 0 2px;
+    border-top: none;
+}
+
+:root[data-theme-image="on"] #remote-start-row {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
 .account-actions {
     flex: none;
     display: flex;
@@ -1724,11 +1697,7 @@ webview#website {
     outline-offset: 2px;
 }
 
-.sidebar.mode-runelite > :not(.game-logo):not(#launcher-update-banner):not(#user-session):not(#launcher-mode):not(#runelite-view) {
-    display: none !important;
-}
-
-.sidebar.mode-runelite #remote-start-row {
+.sidebar.mode-runelite > :not(.game-logo):not(#launcher-update-banner):not(#launcher-mode):not(#runelite-view) {
     display: none !important;
 }
 
@@ -2390,6 +2359,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 }
 
 .memory-slab {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2410,6 +2380,27 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     line-height: 1.2;
     color: #ffe2a6;
     overflow-wrap: anywhere;
+}
+
+/* the cross of every screen on the wall; two classes, so it wins over .auth-close further down */
+.memory-slab .memory-close {
+    top: 20px;
+    right: 20px;
+    color: #cdbda8;
+}
+
+.memory-slab .memory-close:hover {
+    background: #35200f;
+    color: #ffe2a6;
+}
+
+.memory-slab .memory-close:focus-visible {
+    outline: 2px solid #ff9a2e;
+    outline-offset: 1px;
+}
+
+.memory-close + .memory-title {
+    padding-right: 36px;
 }
 
 .memory-about {
@@ -2908,6 +2899,28 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     color: var(--text-strong);
 }
 
+/* these cards scroll, so their cross stays in the corner; the offsets undo the 32px padding */
+.custom-clients-card > .auth-close,
+.proxy-manager-card > .auth-close,
+.account-creation-card > .auth-close,
+.profiles-card > .auth-close {
+    position: sticky;
+    top: -20px;
+    right: auto;
+    z-index: 2;
+    flex: none;
+    align-self: flex-end;
+    margin: -20px -20px -28px 0;
+    background: var(--surface);
+}
+
+.custom-clients-card > .auth-close:hover,
+.proxy-manager-card > .auth-close:hover,
+.account-creation-card > .auth-close:hover,
+.profiles-card > .auth-close:hover {
+    background: var(--surface-3);
+}
+
 .auth-close.auth-hidden {
     display: none;
 }
@@ -2990,6 +3003,8 @@ h2 {
 }
 
 .game-logo {
+    /* the seasonal overflow: hidden would let the sidebar's flex column squash the header */
+    flex: none;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3018,13 +3033,15 @@ h2 {
 }
 
 .game-logo-text {
-    display: flex;
-    flex-direction: column;
+    flex: 1;
+    display: grid;
+    grid-template: auto minmax(22px, auto) / minmax(0, 1fr);
     min-width: 0;
     line-height: 1.15;
 }
 
 .game-logo-name {
+    grid-area: 1 / 1;
     font-family: var(--logo);
     font-size: 18px;
     font-weight: 700;
@@ -3034,6 +3051,7 @@ h2 {
 }
 
 .game-logo-tagline {
+    grid-area: 2 / 1;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: .08em;
@@ -3041,8 +3059,13 @@ h2 {
     color: var(--muted);
 }
 
-/* Full-width strip flush under .game-logo, cancelling the sidebar's 20px padding like the header does. */
+/* Full-width strip flush under .game-logo, cancelling the sidebar's 20px padding like the header does.
+   It sticks to the top, so an update also shows while the sidebar is scrolled down; the solid color keeps text below from showing through. */
 .launcher-update-banner {
+    position: sticky;
+    top: -20px;
+    z-index: 20;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -3050,7 +3073,7 @@ h2 {
     box-sizing: border-box;
     margin: -20px -20px 20px;
     padding: 10px 20px;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, transparent) var(--progress, 0%), color-mix(in srgb, var(--gold) 10%, transparent) var(--progress, 0%));
+    background: var(--surface) linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, transparent) var(--progress, 0%), color-mix(in srgb, var(--gold) 10%, transparent) var(--progress, 0%));
     border-bottom: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
     color: var(--gold);
     font-size: 12px;
@@ -3094,7 +3117,7 @@ h2 {
 }
 
 .launcher-update-banner[data-state="error"] {
-    background: rgba(212, 35, 31, .12);
+    background: var(--surface) linear-gradient(rgba(212, 35, 31, .12), rgba(212, 35, 31, .12));
     border-bottom-color: var(--red);
     color: var(--red-text);
 }
@@ -4424,6 +4447,7 @@ button.hamburger {
 }
 
 .profiles-header {
+    padding-right: 24px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -5696,9 +5720,10 @@ button.hamburger {
     animation: hw-flap .32s ease-in-out infinite alternate, hw-hover 4s ease-in-out infinite alternate;
 }
 
-.hw-bat-1 { right: 24px; top: 12px; }
-.hw-bat-2 { right: 70px; top: 34px; width: 22px; animation-duration: .28s, 5s; animation-delay: -.1s, -2s; }
-.hw-bat-3 { right: 112px; top: 10px; width: 17px; animation-duration: .25s, 6s; animation-delay: -.2s, -1s; }
+/* between the name and the Sign out button */
+.hw-bat-1 { right: 108px; top: 8px; }
+.hw-bat-2 { right: 142px; top: 18px; width: 22px; animation-duration: .28s, 5s; animation-delay: -.1s, -2s; }
+.hw-bat-3 { right: 170px; top: 6px; width: 17px; animation-duration: .25s, 6s; animation-delay: -.2s, -1s; }
 
 .is-halloween #play {
     background: linear-gradient(135deg, #ffb347, #e8650f);
@@ -5768,8 +5793,6 @@ button.hamburger {
 
 /* Christmas, 1-26 December (libs/christmas.js) */
 .is-christmas .game-logo {
-    /* overflow: hidden lets the sidebar's flex column squash the banner; flex: none keeps its full height */
-    flex: none;
     position: relative;
     overflow: hidden;
     background: radial-gradient(140px 70px at 44px 50%, rgba(209, 34, 44, .18), transparent 70%),

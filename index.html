@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/mouse-style-progress.css">
     <link rel="stylesheet" href="css/proxy-links.css">
+    <link rel="stylesheet" href="css/account-creation.css">
     <link rel="stylesheet" href="css/character-select.css">
     <link rel="stylesheet" href="css/mass-import.css">
 </head>
@@ -357,13 +358,17 @@
     <div id="custom-clients-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="custom-clients-title">
         <div class="auth-card custom-clients-card">
+            <button id="custom-clients-close" class="auth-close" type="button" aria-label="Close custom client JARs">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <h1 id="custom-clients-title" class="auth-title">Custom client JARs</h1>
             <p class="auth-subtitle">Remove custom JARs you no longer need. Official and nightly builds are managed by
                 the launcher.</p>
             <ul id="custom-clients-list" class="proxy-list" aria-label="Custom client JARs"></ul>
             <p id="custom-clients-empty" class="proxy-list-empty">No custom client JARs.</p>
             <p id="custom-clients-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="custom-clients-close" class="auth-cancel" type="button">Done</button>
         </div>
     </div>
     <div id="theme-modal" class="auth-modal auth-hidden theme-safe" role="dialog" aria-modal="true"
@@ -572,6 +577,11 @@
     <div id="proxy-manager-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="proxy-manager-title">
         <div class="auth-card proxy-manager-card">
+            <button id="proxy-manager-close" class="auth-close" type="button" aria-label="Close proxies">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <h1 id="proxy-manager-title" class="auth-title">Proxies</h1>
             <p class="auth-subtitle">Save your proxies here, then pick one from the Proxy list in the sidebar.</p>
             <ul id="proxy-list" class="proxy-list" aria-label="Saved proxies"></ul>
@@ -585,12 +595,70 @@
                 <button id="proxy-add-submit" type="submit" class="auth-submit">Add</button>
             </form>
             <p id="proxy-add-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="proxy-manager-close" class="auth-cancel" type="button">Done</button>
+        </div>
+    </div>
+    <div id="account-creation-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
+        aria-labelledby="account-creation-title">
+        <div class="auth-card account-creation-card">
+            <button id="account-creation-close" class="auth-close" type="button" aria-label="Close create new accounts">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
+            <h1 id="account-creation-title" class="auth-title">Create new accounts</h1>
+            <p class="auth-subtitle">Each new Jagex account shows up in your account list with its proxy when it is ready.</p>
+            <p id="account-creation-closed" class="account-creation-note" hidden></p>
+            <form id="account-creation-form" class="auth-form" novalidate>
+                <label for="account-creation-count">How many accounts</label>
+                <select id="account-creation-count" class="account-creation-select"></select>
+                <p id="account-creation-limit" class="account-creation-note"></p>
+                <label for="account-creation-proxy">Proxy</label>
+                <select id="account-creation-proxy" class="account-creation-select"></select>
+                <input id="account-creation-typed" type="text" spellcheck="false" autocomplete="off" aria-label="Proxy address"
+                    placeholder="1.2.3.4:1080:user:password" hidden>
+                <div id="account-creation-each" class="account-creation-each" hidden></div>
+                <p id="account-creation-proxy-note" class="account-creation-note"></p>
+                <fieldset class="account-creation-tutorial">
+                    <legend>Tutorial Island</legend>
+                    <label><input id="account-creation-tutorial-self" type="radio" name="account-creation-tutorial" value="self" checked> I do it myself</label>
+                    <label><input id="account-creation-tutorial-us" type="radio" name="account-creation-tutorial" value="us"> Finish it for me</label>
+                </fieldset>
+                <p id="account-creation-tutorial-note" class="account-creation-note"></p>
+                <p id="account-creation-sign-in-note" class="account-creation-note">Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.</p>
+                <button id="account-creation-submit" type="submit" class="auth-submit">Create</button>
+                <div class="account-creation-self">
+                    <p class="account-creation-note">Or make one account yourself. Jagex opens in your own browser through the proxy you picked, and the Launcher adds the account to your list with that proxy. You choose the email and password, so keep them safe: Microbot doesn't have them. You also do Tutorial Island yourself.</p>
+                    <button id="account-creation-self" type="button" class="account-creation-cancel">Sign up myself</button>
+                </div>
+            </form>
+            <section id="account-creation-signing" class="account-creation-signing" aria-labelledby="account-creation-signing-title" hidden>
+                <h2 id="account-creation-signing-title">Sign up in the browser window</h2>
+                <ol>
+                    <li>Make your account on the Jagex page that opened. It can take a moment to load.</li>
+                    <li>When Jagex says the account is ready, come back here and click “I've signed up”.</li>
+                    <li>Sign in on the page that opens. The Launcher then adds the account to your list.</li>
+                </ol>
+                <p class="account-creation-note">Keep the browser window and the Launcher open until the account is added. The window closes by itself. If the page doesn't load, cancel and pick another proxy. If you closed the window, cancel and start again.</p>
+                <div class="account-creation-signing-buttons">
+                    <button id="account-creation-signed" type="button" class="auth-submit">I've signed up</button>
+                    <button id="account-creation-stop" type="button" class="account-creation-cancel">Cancel</button>
+                </div>
+            </section>
+            <p id="account-creation-message" class="auth-error" role="alert" aria-live="polite"></p>
+            <section id="account-creation-progress" class="account-creation-progress" aria-labelledby="account-creation-progress-title" hidden>
+                <h2 id="account-creation-progress-title">Your new accounts</h2>
+                <ul id="account-creation-list" class="account-creation-list"></ul>
+            </section>
         </div>
     </div>
     <div id="profiles-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="profiles-title" aria-describedby="profiles-summary">
         <div class="auth-card profiles-card">
+            <button id="profiles-close" class="auth-close" type="button" aria-label="Close profiles">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <header class="profiles-header">
                 <div>
                     <h1 id="profiles-title" class="auth-title">Profiles</h1>
@@ -638,7 +706,6 @@
                 No profiles match your search.
             </p>
             <p id="profiles-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="profiles-close" class="auth-cancel" type="button">Done</button>
         </div>
     </div>
     <div id="loader-container">
@@ -788,6 +855,11 @@
                         </div>
                         <div id="account-memory" class="memory-panel" role="dialog" aria-labelledby="account-memory-title" hidden>
                             <div class="memory-slab">
+                                <button id="account-memory-close" class="auth-close memory-close" type="button" aria-label="Close the memory file">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M18 6 6 18M6 6l12 12"></path>
+                                    </svg>
+                                </button>
                                 <h2 id="account-memory-title" class="memory-title"></h2>
                                 <p class="memory-about">Microbot++ reads this file when it plays this account, and adds what it learns. One note per line. Change the levels, or write your own rules.</p>
                                 <textarea id="account-memory-text" class="memory-text" spellcheck="false" aria-label="Memory file"></textarea>
@@ -797,7 +869,6 @@
                                 </div>
                                 <p id="account-memory-message" class="memory-message" role="status"></p>
                                 <div class="memory-actions">
-                                    <button id="account-memory-close" class="molten-button molten-button-secondary" type="button">Close</button>
                                     <button id="account-memory-reload" class="molten-button molten-button-secondary" type="button" hidden>Reload</button>
                                     <button id="account-memory-save" class="molten-button memory-save" type="button">Save</button>
                                 </div>
@@ -805,6 +876,11 @@
                         </div>
                         <div id="mouse-recorder" class="memory-panel" role="dialog" aria-labelledby="mouse-recorder-title" hidden>
                             <div class="memory-slab recorder-slab">
+                                <button id="recorder-close" class="auth-close memory-close" type="button" aria-label="Close your mouse and keyboard style">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M18 6 6 18M6 6l12 12"></path>
+                                    </svg>
+                                </button>
                                 <h2 id="mouse-recorder-title" class="memory-title">Your mouse and keyboard style</h2>
                                 <div class="recorder-body">
                                     <div id="recorder-intro" class="recorder-intro">
@@ -842,7 +918,6 @@
                                 </div>
                                 <p id="recorder-message" class="memory-message" role="status"></p>
                                 <div class="memory-actions">
-                                    <button id="recorder-close" class="molten-button molten-button-secondary" type="button">Close</button>
                                     <button id="recorder-discard" class="molten-button molten-button-secondary" type="button" hidden>Discard</button>
                                     <button id="recorder-start" class="molten-button" type="button">Record</button>
                                     <button id="recorder-stop" class="molten-button" type="button" hidden>Stop</button>
@@ -852,6 +927,11 @@
                         </div>
                         <div id="proxy-links" class="memory-panel" role="dialog" aria-labelledby="proxy-links-title" hidden>
                             <div class="memory-slab links-slab">
+                                <button id="proxy-links-close" class="auth-close memory-close" type="button" aria-label="Close proxy links">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M18 6 6 18M6 6l12 12"></path>
+                                    </svg>
+                                </button>
                                 <h2 id="proxy-links-title" class="memory-title">Proxy links</h2>
                                 <p class="memory-about">Drag from an account to a proxy, or click one and then the other. Click a wire to cut it. RuneLite, the game included, connects through the linked proxy.</p>
                                 <div id="proxy-links-board" class="links-board">
@@ -864,7 +944,6 @@
                                     <p id="proxy-links-message" class="links-message" role="status"></p>
                                     <button id="proxy-links-add" class="molten-button molten-button-secondary" type="button">Add a proxy…</button>
                                     <button id="proxy-links-undo" class="molten-button molten-button-secondary" type="button" disabled>Undo</button>
-                                    <button id="proxy-links-close" class="molten-button" type="button">Done</button>
                                 </div>
                             </div>
                         </div>
@@ -877,10 +956,28 @@
                     <span class="game-logo-mark">
                         <img alt="" src="images/microbot_transparent.png" width="48" height="48">
                     </span>
-                    <span class="game-logo-text">
+                    <div class="game-logo-text">
                         <span class="game-logo-name">Microbot</span>
                         <span class="game-logo-tagline">Old School Launcher</span>
-                    </span>
+                        <section id="user-session" class="account-bar hidden" aria-live="polite">
+                            <div class="account-name-row">
+                                <span id="session-email" class="account-name"></span>
+                                <button id="account-info-btn" class="account-info-button" type="button"
+                                    title="What is a Microbot account?" aria-label="What is a Microbot account?">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <path d="M12 16v-4M12 8h.01"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="account-actions">
+                                <button id="signin-btn" class="account-action primary hidden" type="button">Sign in</button>
+                                <button id="change-password-btn" class="account-action hidden" type="button">Change password</button>
+                                <button id="signout-btn" class="account-action hidden" type="button">Sign out</button>
+                            </div>
+                        </section>
+                    </div>
                 </div>
                 <div id="launcher-update-banner" class="launcher-update-banner" role="status" hidden>
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
@@ -890,37 +987,14 @@
                     <span id="launcher-update-text" class="launcher-update-text"></span>
                     <button id="launcher-update-btn" class="launcher-update-btn" type="button"></button>
                 </div>
-                <section id="user-session" class="account-card hidden" aria-live="polite">
-                    <div id="account-avatar" class="account-avatar" aria-hidden="true"></div>
-                    <div class="account-text">
-                        <span class="account-name-row">
-                            <span id="session-email" class="account-name"></span>
-                            <button id="account-info-btn" class="account-info-button" type="button"
-                                title="What is a Microbot account?" aria-label="What is a Microbot account?">
-                                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M12 16v-4M12 8h.01"></path>
-                                </svg>
-                            </button>
-                        </span>
-                        <span id="session-hint" class="account-hint"></span>
-                    </div>
-                    <div class="account-actions">
-                        <button id="signin-btn" class="account-action primary hidden" type="button">Sign in</button>
-                        <button id="change-password-btn" class="account-action hidden" type="button">Change password</button>
-                        <button id="signout-btn" class="account-action hidden" type="button">Sign out</button>
-                    </div>
-                    <label id="remote-start-row" class="account-remote hidden" for="remote-start-switch"
-                        title="Lets you start this PC's clients from the Microbot dashboard, with the proxy you pick there. Keeps the launcher running in the tray.">
-                        <span class="account-remote-text">
-                            <span class="account-remote-title">Start clients from the dashboard</span>
-                            <span class="account-hint">Start this PC's clients from dashboard.microbot.cloud</span>
-                        </span>
-                        <input id="remote-start-switch" class="hwid-spoof-input" type="checkbox" role="switch" />
-                        <span class="hwid-spoof-switch" aria-hidden="true"></span>
-                    </label>
-                </section>
+                <label id="remote-start-row" class="account-remote hidden" for="remote-start-switch"
+                    title="Lets you start this PC's clients from the Microbot dashboard, with the proxy you pick there. Keeps the launcher running in the tray.">
+                    <span class="account-remote-text">
+                        <span class="account-remote-title">Start clients from the dashboard</span>
+                    </span>
+                    <input id="remote-start-switch" class="hwid-spoof-input" type="checkbox" role="switch" />
+                    <span class="hwid-spoof-switch" aria-hidden="true"></span>
+                </label>
                 <div id="launcher-mode" class="mode-switch" role="group" aria-label="How you play" hidden>
                     <button class="mode-option" type="button" data-mode="client" aria-pressed="true">Microbot client</button>
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>
@@ -966,6 +1040,19 @@
                             </div>
                         </div>
                     </section>
+                    <button id="account-creation-open" class="style-button" type="button" hidden>
+                        <span class="style-button-icon" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="13" cy="10" r="5.5"></circle>
+                                <path d="M3 27c0-6 4-9.5 10-9.5 2 0 3.8.4 5.2 1.2M24 18v10M19 23h10"></path>
+                            </svg>
+                        </span>
+                        <span class="style-button-text">
+                            <span class="style-button-title">Create new accounts</span>
+                            <span id="account-creation-hint" class="style-button-hint"></span>
+                        </span>
+                        <svg class="style-button-arrow" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
                     <button id="mouse-recorder-open" class="style-button" type="button" hidden>
                         <span class="style-button-icon" aria-hidden="true">
                             <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1175,6 +1262,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="proxy-links-card.js"></script>
+    <script src="account-creation-card.js"></script>
     <script src="character-select-card.js"></script>
     <script src="mass-import-card.js"></script>
     <script src="runelite-loader-card.js"></script>

@@ -344,9 +344,6 @@ function hideChangePasswordModal() {
     setAuthError('', 'change-password-error');
 }
 
-const ACCOUNT_ICON =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>';
-
 function updateSessionEmail(email) {
     currentSessionEmail = email || '';
     const sessionContainer = $('user-session');
@@ -355,16 +352,8 @@ function updateSessionEmail(email) {
     const signedIn = Boolean(currentSessionEmail);
     toggleClass(sessionContainer, 'hidden', !authAvailable() || (mockAuthEnabled && !signedIn));
     toggleClass(sessionContainer, 'signed-in', signedIn);
-    toggleClass(sessionContainer, 'account-card--quiet', !signedIn);
     emailLabel.textContent = signedIn ? currentSessionEmail : 'Microbot account (optional)';
-    emailLabel.title = signedIn ? currentSessionEmail : '';
-    const hint = $('session-hint');
-    if (hint) hint.textContent = signedIn ? 'Microbot account' : 'Sign in or create a free account';
-    const avatar = $('account-avatar');
-    if (avatar) {
-        if (signedIn) avatar.textContent = currentSessionEmail.charAt(0).toUpperCase();
-        else avatar.innerHTML = ACCOUNT_ICON;
-    }
+    emailLabel.title = signedIn ? currentSessionEmail : 'Sign in or create a free account';
     toggleClass($('signin-btn'), 'hidden', signedIn);
     toggleClass($('signout-btn'), 'hidden', !signedIn);
     toggleClass($('change-password-btn'), 'hidden', !signedIn || !mockAuthEnabled);
@@ -3479,16 +3468,17 @@ function rotatedPlanAddress(proxies, address) {
 
 async function syncFromMicrobot() {
     await syncPlanProxies();
-    void syncOrderedAccounts();
+    void syncOrderedAccounts().then(() => window.microbotAccountCreation?.refresh());
 }
 
 async function syncOrderedAccounts() {
     if (!window.electron?.syncOrderedAccounts) return;
     try {
-        const { expired } = await window.electron.syncOrderedAccounts();
+        const { added, expired } = await window.electron.syncOrderedAccounts();
+        if (added > 0) window.refreshRuneliteCharacters?.();
         if (expired > 0) {
             showErrorToast(
-                `${expired === 1 ? 'An account' : `${expired} accounts`} you ordered couldn't be added, because the saved sign-in ended. Log in here with the login on the Game accounts page of the dashboard.`,
+                `${expired === 1 ? 'An account' : `${expired} accounts`} from Microbot couldn't be added, because the saved sign-in ended. If you bought it, log in here with the login on the Game accounts page of the dashboard. If you created it, contact us on Discord.`,
                 { logs: false }
             );
         }
@@ -3543,6 +3533,7 @@ function renderProxySelect(proxies, selected) {
     if (!proxySelect) return;
     // the selected account's own choice beats the launcher-wide one on every redraw (proxy manager, plan sync)
     knownProxies = proxies;
+    window.microbotAccountCreation?.setProxies(proxies.map((proxy) => ({ address: proxy.address, label: proxyLabel(proxy), location: proxyLocation(proxy) })));
     const launch = ownLaunchSetting(selectedJagexAccount(), 'launchProxy');
     if (launch) selected = resolvedLaunchProxy(launch, proxies);
     proxySelect.innerHTML = '';
