@@ -157,11 +157,13 @@ module.exports = function setupRuneliteCharacters(deps) {
         const links = new Map(Object.entries(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}).filter(([, address]) => typeof address === 'string'));
         const old = settings[PROXY_KEY];
         const id = chosenId(settings, accounts);
-        if (typeof old === 'string' && !links.has(id)) links.set(id, old.trim());
-        // Whoever played without an account through a proxy keeps it on the account that takes over.
+        const withoutAccount = typeof settings[CHARACTER_KEY] !== 'string' && !(settings[CHARACTER_KEY] === undefined && fileCharacter(accounts));
+        const owner = withoutAccount ? NO_CHARACTER : id;
+        if (typeof old === 'string' && !links.has(owner)) links.set(owner, old.trim());
+        // Whoever played without an account through a proxy keeps it on the account that takes over, unless that has its own.
         const spare = links.get(NO_CHARACTER);
         links.delete(NO_CHARACTER);
-        if (spare && settings[CHARACTER_KEY] === null && id && !links.has(id) && !find(accounts, id).proxyIp) links.set(id, spare);
+        if (spare && withoutAccount && id && !links.has(id) && !find(accounts, id).proxyIp) links.set(id, spare);
         return links;
     };
 

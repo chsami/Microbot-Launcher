@@ -380,8 +380,23 @@ describe('characters on the Microbot in RuneLite card', () => {
                     expect(readSettings().runeliteProxies).not.toHaveProperty(['']);
                 }
                 writeAccounts([ACCOUNTS[1]]);
-                writeSettings({ runeliteCharacter: null, runeliteProxies: { '': HOME } });
-                expect(characters().proxyAddress()).toBe(OWN);
+                for (const old of [{ runeliteProxies: { '': HOME } }, { runeliteProxy: HOME }, { runeliteProxy: '' }]) {
+                    for (const never of [{ runeliteCharacter: null }, {}]) {
+                        writeSettings({ ...never, ...old });
+                        const loader = characters();
+                        expect(loader.proxyAddress()).toBe(OWN);
+                        loader.choose('char-new');
+                        expect(loader.proxyAddress()).toBe(OWN);
+                    }
+                }
+            });
+
+            test('the proxy also moves to the only account when no account was ever picked', () => {
+                writeAccounts([ACCOUNTS[0]]);
+                for (const old of [{ runeliteProxies: { '': HOME } }, { runeliteProxy: HOME }]) {
+                    writeSettings(old);
+                    expect(characters().proxyAddress()).toBe(HOME);
+                }
             });
 
             test('a link follows a Microbot proxy to its new password', () => {
