@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/mouse-style-progress.css">
     <link rel="stylesheet" href="css/proxy-links.css">
+    <link rel="stylesheet" href="css/account-creation.css">
     <link rel="stylesheet" href="css/character-select.css">
 </head>
 
@@ -594,6 +595,43 @@
             <p id="proxy-add-error" class="auth-error" role="alert" aria-live="polite"></p>
         </div>
     </div>
+    <div id="account-creation-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
+        aria-labelledby="account-creation-title">
+        <div class="auth-card account-creation-card">
+            <button id="account-creation-close" class="auth-close" type="button" aria-label="Close create new accounts">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
+            <h1 id="account-creation-title" class="auth-title">Create new accounts</h1>
+            <p class="auth-subtitle">We make new Jagex accounts for you. Each one shows up in your account list with its proxy when it is ready.</p>
+            <p id="account-creation-closed" class="account-creation-note" hidden></p>
+            <form id="account-creation-form" class="auth-form" novalidate>
+                <label for="account-creation-count">How many accounts</label>
+                <select id="account-creation-count" class="account-creation-select"></select>
+                <p id="account-creation-limit" class="account-creation-note"></p>
+                <label for="account-creation-proxy">Proxy</label>
+                <select id="account-creation-proxy" class="account-creation-select"></select>
+                <input id="account-creation-typed" type="text" spellcheck="false" autocomplete="off" aria-label="Proxy address"
+                    placeholder="1.2.3.4:1080:user:password" hidden>
+                <div id="account-creation-each" class="account-creation-each" hidden></div>
+                <p id="account-creation-proxy-note" class="account-creation-note"></p>
+                <fieldset class="account-creation-tutorial">
+                    <legend>Tutorial Island</legend>
+                    <label><input id="account-creation-tutorial-self" type="radio" name="account-creation-tutorial" value="self" checked> I do it myself</label>
+                    <label><input id="account-creation-tutorial-us" type="radio" name="account-creation-tutorial" value="us"> Finish it for me</label>
+                </fieldset>
+                <p id="account-creation-tutorial-note" class="account-creation-note"></p>
+                <p id="account-creation-sign-in-note" class="account-creation-note">Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.</p>
+                <button id="account-creation-submit" type="submit" class="auth-submit">Create</button>
+            </form>
+            <p id="account-creation-message" class="auth-error" role="alert" aria-live="polite"></p>
+            <section id="account-creation-progress" class="account-creation-progress" aria-labelledby="account-creation-progress-title" hidden>
+                <h2 id="account-creation-progress-title">Your new accounts</h2>
+                <ul id="account-creation-list" class="account-creation-list"></ul>
+            </section>
+        </div>
+    </div>
     <div id="profiles-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="profiles-title" aria-describedby="profiles-summary">
         <div class="auth-card profiles-card">
@@ -1010,6 +1048,10 @@
                 <button id="add-accounts" class="add-accounts loadingButton">
                     Add accounts
                 </button>
+                <button id="account-creation-open" class="account-creation-open" type="button" hidden>
+                    <span>Create new accounts</span>
+                    <span id="account-creation-hint" class="account-creation-hint"></span>
+                </button>
                 <button id="logout" class="logout-button loadingButton">
                     Remove all accounts
                 </button>
@@ -1167,6 +1209,7 @@
     <script src="setup-guide.js"></script>
     <script src="account-type-card.js"></script>
     <script src="proxy-links-card.js"></script>
+    <script src="account-creation-card.js"></script>
     <script src="character-select-card.js"></script>
     <script src="runelite-loader-card.js"></script>
     <script src="mouse-style-progress.js"></script>

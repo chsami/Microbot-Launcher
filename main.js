@@ -148,6 +148,17 @@ async function loadLibraries() {
             } catch (orderedAccountsError) {
                 log.error('Error setting up ordered accounts:', orderedAccountsError);
             }
+            try {
+                require(path.join(__dirname, 'libs', 'account-creation.js'))({
+                    ipcMain,
+                    log,
+                    fs,
+                    auth: apiAuth,
+                    stateFile: path.join(microbotDir, 'ordered-accounts.json')
+                });
+            } catch (accountCreationError) {
+                log.error('Error setting up account creation:', accountCreationError);
+            }
         }
         if (apiAuth) {
             try {
