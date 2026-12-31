@@ -120,6 +120,23 @@ describe('characters on the Microbot in RuneLite card', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
+    test('imported accounts get their planned type and proxy, and keep a type they already had', async () => {
+        fs.writeFileSync(path.join(microbotDir, 'resource_versions.json'), JSON.stringify({ proxies: [{ name: 'Saved', address: '203.0.113.9:1080:user:otherpass' }] }));
+        const { ipcMain, loader } = setupLoader();
+        const listed = () => ipcMain.invoke('runelite-loader:characters');
+        const saved = (await listed()).proxies.find((proxy) => proxy.name === 'Saved').id;
+        ipcMain.invoke('runelite-loader:set-account-type', 'char-old', { mode: 'regular', build: 'main' });
+
+        expect(loader.setUpAdded(['char-old', 'char-alpha'], { proxyId: saved, mode: 'ironman', build: 'skiller' })).toBe('');
+        expect(loader.setUpAdded(['char-new'], { proxyId: '', mode: '', build: '' })).toBe('');
+
+        const byId = Object.fromEntries((await listed()).characters.map((character) => [character.accountId, character]));
+        expect(byId['char-old']).toMatchObject({ proxyId: saved, type: { mode: 'regular', build: 'main' } });
+        expect(byId['char-alpha']).toMatchObject({ proxyId: saved, type: { mode: 'ironman', build: 'skiller' } });
+        expect(byId['char-new'].proxyId).toBe('');
+        expect(loader.setUpAdded(['char-alpha'], { proxyId: 'gone' })).toBe(MESSAGES.unknownProxy);
+    });
+
     describe('removing all characters', () => {
         test('deletes every account, the login the launcher saved for RuneLite and the chosen character', async () => {
             writeSettings({});

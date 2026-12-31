@@ -253,6 +253,7 @@
         document.querySelector('.sidebar')?.classList.toggle('mode-runelite', shown.mode === 'runelite');
         const runeliteView = $('runelite-view');
         if (runeliteView) runeliteView.hidden = shown.mode !== 'runelite';
+        window.microbotMassImport?.setMode(shown.mode);
         renderStage();
     };
 

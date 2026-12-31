@@ -194,10 +194,11 @@ async function loadLibraries() {
         } catch (alertsError) {
             log.error('Error setting up bot alerts:', alertsError);
         }
+        let runelite = null;
         if (apiAuth) {
             try {
                 const loaderHome = path.join(require('os').homedir(), '.microbot', 'loader');
-                const runelite = require(path.join(__dirname, 'libs', 'runelite-loader.js'))({
+                runelite = require(path.join(__dirname, 'libs', 'runelite-loader.js'))({
                     ipcMain,
                     log,
                     fs,
@@ -233,6 +234,24 @@ async function loadLibraries() {
             } catch (loaderError) {
                 log.error('Error setting up Microbot in RuneLite:', loaderError);
             }
+        }
+        try {
+            require(path.join(__dirname, 'libs', 'mass-import.js'))({
+                ipcMain,
+                log,
+                fs,
+                path,
+                microbotDir,
+                setUpAdded: (accountIds, setup) => runelite?.setUpAdded(accountIds, setup) || '',
+                focusWindow: () => {
+                    if (!mainWindow || mainWindow.isDestroyed()) return;
+                    if (mainWindow.isMinimized()) mainWindow.restore();
+                    mainWindow.show();
+                    mainWindow.focus();
+                }
+            });
+        } catch (massImportError) {
+            log.error('Error setting up the account import:', massImportError);
         }
         if (typeof handler === 'function') {
             const launcher = await handler(deps);

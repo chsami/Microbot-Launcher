@@ -1,0 +1,431 @@
+/* The list for importing many Jagex accounts. It follows the launcher's theme; in Microbot++ it is a slab on the molten wall. */
+.import-many {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 12px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.import-many:hover {
+    background: var(--surface-3);
+}
+
+.import-panel {
+    --slab: var(--surface);
+    --edge: var(--line-strong);
+    --box: var(--surface-2);
+    --title: var(--text-strong);
+    --about: var(--text);
+    --field: var(--bg);
+    position: absolute;
+    inset: 0;
+    /* above the website's cover and the molten stage */
+    z-index: 70;
+    box-sizing: border-box;
+    padding: 22px;
+    background: var(--bg);
+    font-family: var(--body);
+}
+
+/* These colours belong to the picture, as in .molten-stage. */
+.import-panel.molten {
+    --slab: linear-gradient(rgba(28, 17, 11, .94), rgba(12, 7, 5, .96));
+    --edge: #6d411f;
+    --box: #21140d;
+    --title: #ffe2a6;
+    --about: #d8c7af;
+    --field: #120a06;
+    --gold: #ffb13b;
+    --gold-hover: #ffd97a;
+    --on-gold: #1f0d02;
+    --text-strong: #fff3d8;
+    background: linear-gradient(rgba(9, 5, 4, .45), rgba(9, 5, 4, .45)), url('../images/microbot-plus-plus/molten-wall.jpg') center/cover;
+}
+
+.import-panel [hidden],
+.import-panel[hidden] {
+    display: none;
+}
+
+.import-slab {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 1120px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 24px 26px;
+    background: var(--slab);
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+}
+
+.molten .import-slab {
+    box-shadow: 0 0 60px rgba(255, 110, 20, .22), 0 24px 60px rgba(0, 0, 0, .7);
+}
+
+.import-head,
+.import-foot,
+.import-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.import-head {
+    padding-right: 36px;
+}
+
+/* the cross of the launcher's other windows, in the slab's corner */
+.import-slab .import-close {
+    top: 20px;
+    right: 20px;
+}
+
+.molten .import-close {
+    color: #cdbda8;
+}
+
+.molten .import-close:hover {
+    background: #35200f;
+    color: #ffe2a6;
+}
+
+.import-title {
+    margin: 0;
+    color: var(--title);
+    font-size: 25px;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.import-about,
+.import-status {
+    flex: 1;
+    margin: 0;
+    color: var(--about);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.import-title + .import-about {
+    margin-top: 6px;
+}
+
+.import-panel .bad {
+    color: #ffb86b;
+}
+
+.import-tools {
+    flex-wrap: wrap;
+}
+
+.import-tools > .end {
+    margin-left: auto;
+}
+
+.import-tools.pasting > * {
+    width: 100%;
+}
+
+.import-button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 16px;
+    background: var(--box);
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.import-button.small {
+    min-height: 32px;
+    padding: 0 11px;
+}
+
+.import-button:hover:not(:disabled) {
+    border-color: var(--gold);
+}
+
+.import-panel button:disabled {
+    cursor: default;
+    opacity: .55;
+}
+
+.import-main {
+    flex: none;
+    min-height: 50px;
+    padding: 0 28px;
+    background: var(--gold);
+    border: none;
+    border-radius: 8px;
+    color: var(--on-gold);
+    font-family: var(--body);
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.import-main:hover:not(:disabled) {
+    background: var(--gold-hover);
+}
+
+.molten .import-main,
+.molten .import-main:hover:not(:disabled) {
+    background: linear-gradient(#ffcf6b, #f28a16 60%, #d9650c);
+    box-shadow: inset 0 1px 0 #fff0c4, inset 0 -3px 0 rgba(90, 30, 0, .35);
+}
+
+.import-panel :is(button, .import-field):focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.import-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+}
+
+.import-table {
+    width: 100%;
+    /* a narrow window scrolls the list sideways */
+    min-width: 690px;
+    border-spacing: 0 6px;
+    table-layout: fixed;
+}
+
+.import-table th {
+    padding: 0 5px;
+    color: var(--about);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.import-table .number {
+    width: 30px;
+}
+
+.import-table .proxy {
+    width: 122px;
+}
+
+.import-table .profile {
+    width: 118px;
+}
+
+.import-table .ram {
+    width: 88px;
+}
+
+.import-table .mode,
+.import-table .build {
+    width: 112px;
+}
+
+.import-table .login {
+    width: 166px;
+    padding-left: 12px;
+}
+
+.import-table td {
+    padding: 6px 5px;
+    background: var(--box);
+    color: var(--text-strong);
+    font-size: 14px;
+}
+
+.import-table td:first-child {
+    padding-left: 12px;
+    border-radius: 8px 0 0 8px;
+    color: var(--about);
+    font-weight: 700;
+}
+
+.import-table td:last-child {
+    padding-left: 12px;
+    border-radius: 0 8px 8px 0;
+}
+
+.import-table tr.now td {
+    background: color-mix(in srgb, var(--tint) 17%, var(--field));
+}
+
+.import-field {
+    box-sizing: border-box;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    background-color: var(--field);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+select.import-field {
+    appearance: none;
+    padding-right: 24px;
+    background-image: var(--select-arrow);
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+}
+
+.import-field.missing {
+    border-color: #ffb86b;
+    color: #ffb86b;
+}
+
+.import-field:disabled {
+    background: none;
+    border-color: transparent;
+    opacity: 1;
+}
+
+.import-field.import-paste {
+    height: 112px;
+    padding: 10px 12px;
+    line-height: 1.5;
+    resize: none;
+}
+
+.import-field::placeholder {
+    color: var(--muted);
+}
+
+.import-state {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 36px;
+    color: var(--about);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.import-state span {
+    flex: 1;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+:is(.now, .done) .import-state {
+    color: var(--text-strong);
+}
+
+.failed .import-state {
+    color: #ffb86b;
+}
+
+.import-remove {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: var(--about);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.import-remove:hover {
+    background: var(--field);
+    color: var(--red-text);
+}
+
+.import-ok,
+.import-spin {
+    flex: none;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+}
+
+.import-ok {
+    display: grid;
+    place-items: center;
+    background: var(--gold);
+}
+
+.import-ok::after {
+    content: '';
+    width: 26%;
+    height: 50%;
+    margin-top: -12%;
+    border: solid var(--on-gold);
+    border-width: 0 .16em .16em 0;
+    font-size: 16px;
+    transform: rotate(45deg);
+}
+
+.import-spin {
+    border: 3px solid var(--edge);
+    border-top-color: var(--gold);
+    animation: import-turn 1s linear infinite;
+}
+
+@keyframes import-turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+.import-finish {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    height: 100%;
+    text-align: center;
+}
+
+.import-finish .import-ok {
+    width: 84px;
+    height: 84px;
+}
+
+.import-finish .import-ok::after {
+    font-size: 48px;
+}
+
+.import-finish h3 {
+    margin: 20px 0 8px;
+    color: var(--title);
+    font-size: 28px;
+}
+
+.import-finish p {
+    margin: 0;
+    color: var(--about);
+    font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .import-spin {
+        animation: none;
+    }
+}
