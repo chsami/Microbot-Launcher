@@ -2390,6 +2390,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 }
 
 .memory-slab {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2410,6 +2411,27 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     line-height: 1.2;
     color: #ffe2a6;
     overflow-wrap: anywhere;
+}
+
+/* the cross of every screen on the wall; two classes, so it wins over .auth-close further down */
+.memory-slab .memory-close {
+    top: 20px;
+    right: 20px;
+    color: #cdbda8;
+}
+
+.memory-slab .memory-close:hover {
+    background: #35200f;
+    color: #ffe2a6;
+}
+
+.memory-slab .memory-close:focus-visible {
+    outline: 2px solid #ff9a2e;
+    outline-offset: 1px;
+}
+
+.memory-close + .memory-title {
+    padding-right: 36px;
 }
 
 .memory-about {
