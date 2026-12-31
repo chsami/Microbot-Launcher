@@ -1,0 +1,121 @@
+const crypto = require('crypto');
+const { readDeliveries } = require('./ordered-accounts.js');
+
+const CREATION_PATH = '/api/account-creation';
+const REQUEST_TIMEOUT_MS = 30000;
+const MAX_SHOWN = 100;
+const ID = /^[0-9a-f-]{32,36}$/i;
+
+const MESSAGES = {
+    signedOut: 'Sign in to Microbot to create accounts.',
+    unreachable: "Can't reach Microbot. Check your connection and try again.",
+    uncertain: "Microbot didn't answer, so we don't know if your request arrived. Check the list below, or press Create again: that never makes the same accounts twice.",
+    busy: 'Too many requests. Wait a minute and try again.',
+    failed: "That didn't work. Try again in a few minutes."
+};
+
+const text = (value) => (typeof value === 'string' ? value : '');
+
+const count = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
+
+function deliveryOf(id, { handled = [], expired = [] }) {
+    const delivery = `created-${id.replaceAll('-', '').toLowerCase()}`;
+    if (expired.includes(delivery)) return 'expired';
+    return handled.includes(delivery) ? 'added' : '';
+}
+
+function creationStateOf(data, deliveries = {}) {
+    const accounts = (Array.isArray(data?.accounts) ? data.accounts : [])
+        .filter((account) => ID.test(text(account?.id)))
+        .slice(0, MAX_SHOWN)
+        .map(({ id, status, message, canCancel, proxy, requestedAt }) => ({
+            id,
+            status: text(status),
+            message: text(message),
+            canCancel: canCancel === true,
+            proxy: text(proxy),
+            requestedAt: text(requestedAt),
+            delivery: deliveryOf(id, deliveries)
+        }));
+    return {
+        allowed: data?.allowed === true,
+        reason: text(data?.reason),
+        proxyRequired: data?.proxyRequired !== false,
+        maxPerRequest: count(data?.maxPerRequest),
+        openLimit: Number.isInteger(data?.openLimit) ? data.openLimit : null,
+        dailyLimit: count(data?.dailyLimit),
+        leftToday: count(data?.leftToday),
+        tutorialWithProxy: data?.tutorialWithProxy === true,
+        tutorialWithoutProxy: data?.tutorialWithoutProxy === true,
+        accounts
+    };
+}
+
+module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFile, newKey = () => crypto.randomUUID() }) {
+    let unanswered = null;
+
+    const describe = (error) => {
+        const status = error?.response?.status;
+        if (status === 401) return MESSAGES.signedOut;
+        const message = text(error?.response?.data?.message);
+        if (message && error.response.data.code) return message;
+        if (status === 429) return MESSAGES.busy;
+        log.warn(`Account creation: ${status ? `status ${status}` : error?.code || 'no answer'}`);
+        return status ? MESSAGES.failed : MESSAGES.unreachable;
+    };
+
+    const deliveries = () => {
+        try {
+            return readDeliveries(fs, stateFile);
+        } catch (error) {
+            log.warn(`Could not read which accounts were added: ${error?.code || 'unreadable file'}`);
+            return {};
+        }
+    };
+
+    ipcMain.handle('account-creation:state', async () => {
+        if (!auth?.email()) return { available: false };
+        try {
+            const { data } = await auth.request({ method: 'get', path: CREATION_PATH, timeout: REQUEST_TIMEOUT_MS });
+            return { available: true, state: creationStateOf(data, deliveries()) };
+        } catch (error) {
+            if ([401, 403, 404].includes(error?.response?.status)) return { available: false };
+            return { error: describe(error) };
+        }
+    });
+
+    ipcMain.handle('account-creation:create', async (_event, payload) => {
+        if (!auth?.email()) return { error: MESSAGES.signedOut };
+        const proxies = (Array.isArray(payload?.proxies) ? payload.proxies : []).map((proxy) => text(proxy).trim() || null);
+        const tutorialIsland = payload?.tutorialIsland === true;
+        const body = JSON.stringify([proxies, tutorialIsland]);
+        if (unanswered?.body !== body) unanswered = { key: newKey(), body };
+        const { key } = unanswered;
+        try {
+            const { data } = await auth.request({ method: 'post', path: CREATION_PATH, data: { key, proxies, tutorialIsland }, timeout: REQUEST_TIMEOUT_MS });
+            unanswered = null;
+            return { created: Array.isArray(data?.ids) ? data.ids.length : proxies.length };
+        } catch (error) {
+            const status = error?.response?.status;
+            if (!status || (status >= 500 && !error.response.data?.code)) {
+                log.warn(`Creating accounts got no answer: ${status ? `status ${status}` : error?.code || 'unknown error'}`);
+                return { error: MESSAGES.uncertain };
+            }
+            unanswered = null;
+            return { error: describe(error) };
+        }
+    });
+
+    ipcMain.handle('account-creation:cancel', async (_event, id) => {
+        if (!ID.test(text(id))) return { error: MESSAGES.failed };
+        try {
+            await auth.request({ method: 'post', path: `${CREATION_PATH}/${id}/cancel`, timeout: REQUEST_TIMEOUT_MS });
+            return { success: true };
+        } catch (error) {
+            return { error: describe(error) };
+        }
+    });
+};
+
+module.exports.creationStateOf = creationStateOf;
+module.exports.MESSAGES = MESSAGES;

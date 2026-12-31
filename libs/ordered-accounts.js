@@ -20,21 +20,30 @@ function orderedAccountsOf(data) {
 }
 
 function proxyAddress(proxy) {
-    if (!proxy?.host || !proxy?.port || !proxy?.username || !proxy?.password) return '';
+    if (!proxy?.host || !proxy?.port) return '';
+    if (!proxy.username && !proxy.password) return `${proxy.host}:${proxy.port}`;
+    if (!proxy.username || !proxy.password) return '';
     return `${proxy.host}:${proxy.port}:${proxy.username}:${proxy.password}`;
 }
 
-module.exports = function setupOrderedAccounts({ ipcMain, log, fs, auth, writeAccountsToFile, stateFile }) {
-    const readHandled = () => {
-        if (!fs.existsSync(stateFile)) return [];
-        const value = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-        return Array.isArray(value?.handled) ? value.handled : [];
+function readDeliveries(fs, stateFile) {
+    if (!fs.existsSync(stateFile)) return { handled: [], expired: [] };
+    const value = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    return {
+        handled: Array.isArray(value?.handled) ? value.handled : [],
+        expired: Array.isArray(value?.expired) ? value.expired : []
     };
+}
 
-    const remember = (id) => {
-        const handled = [...readHandled(), id].slice(-MAX_REMEMBERED);
+module.exports = function setupOrderedAccounts({ ipcMain, log, fs, auth, writeAccountsToFile, stateFile }) {
+    const remember = (id, { expired = false } = {}) => {
+        const before = readDeliveries(fs, stateFile);
+        const deliveries = {
+            handled: [...before.handled, id].slice(-MAX_REMEMBERED),
+            expired: (expired ? [...before.expired, id] : before.expired).slice(-MAX_REMEMBERED)
+        };
         const temp = `${stateFile}.${process.pid}.tmp`;
-        fs.writeFileSync(temp, JSON.stringify({ handled }, null, 2));
+        fs.writeFileSync(temp, JSON.stringify(deliveries, null, 2));
         fs.renameSync(temp, stateFile);
     };
 
@@ -49,7 +58,7 @@ module.exports = function setupOrderedAccounts({ ipcMain, log, fs, auth, writeAc
         if (!auth?.email()) return outcome;
         try {
             const { data } = await auth.request({ method: 'get', path: ACCOUNTS_PATH, timeout: REQUEST_TIMEOUT_MS });
-            const handled = new Set(readHandled());
+            const handled = new Set(readDeliveries(fs, stateFile).handled);
             for (const account of orderedAccountsOf(data)) {
                 if (handled.has(account.id)) continue;
                 if (account.onProxy && !account.address) {
@@ -61,7 +70,7 @@ module.exports = function setupOrderedAccounts({ ipcMain, log, fs, auth, writeAc
                     remember(account.id);
                     outcome.added += result.added || 0;
                 } else if (sessionExpired(result)) {
-                    remember(account.id);
+                    remember(account.id, { expired: true });
                     outcome.expired += 1;
                 }
             }
@@ -82,3 +91,4 @@ module.exports = function setupOrderedAccounts({ ipcMain, log, fs, auth, writeAc
 };
 
 module.exports.orderedAccountsOf = orderedAccountsOf;
+module.exports.readDeliveries = readDeliveries;

@@ -61,6 +61,23 @@ describe('ordered-accounts:sync', () => {
         expect(write.mock.calls.map(([id]) => id)).toEqual(['s2']);
     });
 
+    test('a proxy without a login is a proxy, half a login is not', async () => {
+        offer({ id: 'created-1', sessionId: 's1', onProxy: true, proxy: { host: '198.51.100.7', port: 1080, username: 'me', password: null } });
+        expect((await sync()).added).toBe(0);
+        offer({ id: 'created-1', sessionId: 's1', onProxy: true, proxy: { host: '198.51.100.7', port: 1080, username: null, password: null } });
+        expect((await sync()).added).toBe(1);
+        const [, httpOptions, fields] = write.mock.calls[0];
+        expect(httpOptions.httpsAgent).toBeDefined();
+        expect(fields(true)).toEqual({ proxyIp: '198.51.100.7:1080' });
+    });
+
+    test('remembers which accounts could not be added', async () => {
+        offer({ id: 'created-1', sessionId: 's1', onProxy: false, proxy: null }, { id: 'created-2', sessionId: 's2', onProxy: false, proxy: null });
+        write.mockImplementation(async (id) => (id === 's1' ? { ok: false, status: 401 } : { ok: true, added: 1 }));
+        await sync();
+        expect(JSON.parse(fs.readFileSync(stateFile(), 'utf8'))).toEqual({ handled: ['created-1', 'created-2'], expired: ['created-1'] });
+    });
+
     test('does nothing when signed out or offline, and runs once at a time', async () => {
         email = null;
         await sync();

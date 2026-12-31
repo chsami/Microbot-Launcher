@@ -2933,6 +2933,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 /* these cards scroll, so their cross stays in the corner; the offsets undo the 32px padding */
 .custom-clients-card > .auth-close,
 .proxy-manager-card > .auth-close,
+.account-creation-card > .auth-close,
 .profiles-card > .auth-close {
     position: sticky;
     top: -20px;
@@ -2946,6 +2947,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 
 .custom-clients-card > .auth-close:hover,
 .proxy-manager-card > .auth-close:hover,
+.account-creation-card > .auth-close:hover,
 .profiles-card > .auth-close:hover {
     background: var(--surface-3);
 }

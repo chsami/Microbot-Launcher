@@ -1,0 +1,187 @@
+.account-creation-open {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 10px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.account-creation-open:hover {
+    background: var(--surface-3);
+}
+
+.account-creation-open:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.account-creation-open[hidden],
+.account-creation-card [hidden] {
+    display: none;
+}
+
+.account-creation-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.account-creation-hint:empty,
+.account-creation-note:empty {
+    display: none;
+}
+
+.account-creation-card {
+    width: min(520px, 100%);
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+}
+
+.account-creation-select {
+    width: 100%;
+    margin: 0;
+}
+
+.account-creation-note {
+    margin: -4px 0 0;
+    font-family: var(--body);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.account-creation-each {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.account-creation-row {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+
+.account-creation-row input {
+    grid-column: 2;
+}
+
+.account-creation-tutorial {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.account-creation-tutorial legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.auth-form .account-creation-tutorial label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text-strong);
+}
+
+.auth-form .account-creation-tutorial input {
+    width: auto;
+    margin: 0;
+    accent-color: var(--gold);
+}
+
+.auth-form .account-creation-tutorial label:has(input:disabled) {
+    color: var(--muted);
+}
+
+.account-creation-progress h2 {
+    margin: 0 0 8px;
+}
+
+.account-creation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-creation-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-family: var(--body);
+}
+
+.account-creation-item-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.account-creation-item-title {
+    margin: 0 0 2px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.account-creation-item.is-ready .account-creation-item-title {
+    color: var(--green);
+}
+
+.account-creation-item.is-failed .account-creation-item-title {
+    color: var(--red-text);
+}
+
+.account-creation-item-message,
+.account-creation-item-proxy {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.account-creation-item-proxy {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.account-creation-cancel {
+    flex: none;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text-strong);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.account-creation-cancel:hover:not(:disabled) {
+    background: var(--surface-3);
+}
