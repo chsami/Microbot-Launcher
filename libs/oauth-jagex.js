@@ -9,6 +9,7 @@ const { getAvailableBrowsers, isOperaLauncherStub } = require('./browser-util.js
 const { toProxyUri, startLoginProxy } = require('./login-proxy.js');
 const { microbotDirName } = require('./dir-module.js');
 const { launcherColors } = require('./theme-settings.js');
+const { createSignUp } = require('./jagex-sign-up.js');
 
 const userHome = process.env.HOME || process.env.USERPROFILE;
 const ACCOUNTS_DIR = path.join(userHome, microbotDirName);
@@ -436,6 +437,7 @@ async function createSessionAndSaveAccounts(idToken, httpOptions, accountFields)
     if (!sessionId) throw new Error('Could not create a game session.');
     const written = await writeAccountsToFile(sessionId, httpOptions, accountFields);
     if (!written?.ok) throw new Error(written?.error || 'Could not save the accounts.');
+    return written;
 }
 
 /**
@@ -640,6 +642,66 @@ function cancelAuthFlow() {
     return true;
 }
 
+function localhostLoginUrl(state) {
+    return (
+        'https://account.jagex.com/oauth2/auth' +
+        `?nonce=${generateRandomState(48)}` +
+        `&prompt=login` +
+        `&redirect_uri=http%3A%2F%2Flocalhost` +
+        `&response_type=id_token+code` +
+        `&state=${state}` +
+        `&client_id=1fddee4e-b100-4f4e-b2b0-097f9088f9d2` +
+        `&scope=openid+offline`
+    );
+}
+
+function tokenListener(flowState, save, finish) {
+    return async (req, res) => {
+        if (req.method === 'GET' && req.url.split('?')[0] === '/') {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(
+                authCompleteHtml().replace(
+                    '</body>',
+                    `<script>fetch('/token',{method:'POST',body:(location.hash||location.search).slice(1)}).then(r=>r.ok||(document.querySelector('h1').textContent='Authentication Failed'))</script></body>`
+                )
+            );
+            return;
+        }
+        if (req.method !== 'POST' || req.url !== '/token') {
+            res.writeHead(404).end();
+            return;
+        }
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        const params = new URLSearchParams(body);
+        if (params.get('state') !== flowState) {
+            res.writeHead(400).end();
+            return;
+        }
+        const idToken = params.get('id_token');
+        if (!idToken) {
+            res.writeHead(400).end();
+            finish(
+                new Error(
+                    params.get('error_description') ||
+                        params.get('error') ||
+                        'Jagex did not return an id_token.'
+                )
+            );
+            return;
+        }
+        try {
+            await save(idToken);
+            res.writeHead(204).end();
+            log.info('Authentication flow complete.');
+            finish(null, 'Authentication successful.');
+        } catch (error) {
+            res.writeHead(500).end();
+            finish(error);
+        }
+    };
+}
+
 function startSystemBrowserAuthFlow(accountFields = { proxyIp: '' }) {
     if (pendingSystemBrowserAuth) {
         log.info('Jagex login already pending, reopening the system browser.');
@@ -649,15 +711,7 @@ function startSystemBrowserAuthFlow(accountFields = { proxyIp: '' }) {
 
     const { shell } = require('electron');
     const flowState = generateRandomState(32);
-    const authUrl =
-        'https://account.jagex.com/oauth2/auth' +
-        `?nonce=${generateRandomState(48)}` +
-        `&prompt=login` +
-        `&redirect_uri=http%3A%2F%2Flocalhost` +
-        `&response_type=id_token+code` +
-        `&state=${flowState}` +
-        `&client_id=1fddee4e-b100-4f4e-b2b0-097f9088f9d2` +
-        `&scope=openid+offline`;
+    const authUrl = localhostLoginUrl(flowState);
     let servers = [];
     let timeout;
 
@@ -674,53 +728,9 @@ function startSystemBrowserAuthFlow(accountFields = { proxyIp: '' }) {
         );
         cancelCurrentAuth = () => finish(cancelledError());
 
-        listenOnLoopback(async (req, res) => {
-            if (req.method === 'GET' && req.url.split('?')[0] === '/') {
-                res.writeHead(200, { 'Content-Type': 'text/html' });
-                res.end(
-                    authCompleteHtml().replace(
-                        '</body>',
-                        `<script>fetch('/token',{method:'POST',body:(location.hash||location.search).slice(1)}).then(r=>r.ok||(document.querySelector('h1').textContent='Authentication Failed'))</script></body>`
-                    )
-                );
-                return;
-            }
-            if (req.method !== 'POST' || req.url !== '/token') {
-                res.writeHead(404).end();
-                return;
-            }
-            let body = '';
-            for await (const chunk of req) body += chunk;
-            const params = new URLSearchParams(body);
-            if (params.get('state') !== flowState) {
-                res.writeHead(400).end();
-                return;
-            }
-            const idToken = params.get('id_token');
-            if (!idToken) {
-                res.writeHead(400).end();
-                finish(
-                    new Error(
-                        params.get('error_description') ||
-                            params.get('error') ||
-                            'Jagex did not return an id_token.'
-                    )
-                );
-                return;
-            }
-            try {
-                const sessionId = await getSessionId(idToken);
-                if (!sessionId) throw new Error('Could not create a game session.');
-                const written = await writeAccountsToFile(sessionId, {}, accountFields);
-                if (!written?.ok) throw new Error(written?.error || 'Could not save the accounts.');
-                res.writeHead(204).end();
-                log.info('Authentication flow complete.');
-                finish(null, 'Authentication successful.');
-            } catch (error) {
-                res.writeHead(500).end();
-                finish(error);
-            }
-        })
+        listenOnLoopback(
+            tokenListener(flowState, (idToken) => createSessionAndSaveAccounts(idToken, {}, accountFields), finish)
+        )
             .then((s) => {
                 servers = s;
                 log.info('Opening Jagex login in the system browser...');
@@ -771,6 +781,33 @@ async function startAuthFlow({ proxy, keepProxies = false } = {}) {
     }
 }
 
+const signUp = createSignUp({
+    log,
+    getBrowsers: async () => (await getAvailableBrowsers()).filter((browser) => !isOperaLauncherStub(browser)),
+    launchFailedMessage: browserLaunchFailedMessage,
+    browserEnv: browserLaunchEnv,
+    newState: () => generateRandomState(32),
+    signInUrl: localhostLoginUrl,
+    tokenListener,
+    startProxy: startLoginProxy,
+    saveAccounts: createSessionAndSaveAccounts,
+    cancelledError
+});
+
+async function startSignUpFlow({ proxyIp } = {}) {
+    const proxyUri = toProxyUri(proxyIp);
+    if (!proxyUri) throw new Error('Pick a proxy first.');
+    activeAuthFlows += 1;
+    try {
+        const running = signUp.start(proxyUri, { proxyIp: proxyIp.trim() });
+        cancelCurrentAuth = running.cancel;
+        return await running.result;
+    } finally {
+        activeAuthFlows -= 1;
+        cancelCurrentAuth = null;
+    }
+}
+
 function authFlowRunning() {
     return Boolean(activeAuthFlows > 0 || cancelCurrentAuth || pendingSystemBrowserAuth);
 }
@@ -779,4 +816,4 @@ function authFlowRunning() {
 const ORIGINAL_AUTH_COLORS = { bg: '#0d1117', text: '#e6edf3', line: '#2d333b', accent: '#2f81f7' };
 const authCompleteHtml = (c = launcherColors()) => renderAuthComplete(c || ORIGINAL_AUTH_COLORS);
 
-module.exports = { startAuthFlow, cancelAuthFlow, authFlowRunning, writeAccountsToFile, mergeAccounts, authCompleteHtml };
+module.exports = { tokenListener, startAuthFlow, startSignUpFlow, signInAfterSignUp: signUp.signIn, cancelAuthFlow, authFlowRunning, writeAccountsToFile, mergeAccounts, authCompleteHtml };

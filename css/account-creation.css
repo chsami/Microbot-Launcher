@@ -104,8 +104,41 @@
     color: var(--muted);
 }
 
-.account-creation-progress h2 {
+.account-creation-progress h2,
+.account-creation-signing h2 {
     margin: 0 0 8px;
+}
+
+.account-creation-self {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.account-creation-signing {
+    margin-bottom: 16px;
+}
+
+.account-creation-signing ol {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding-left: 20px;
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--text);
+}
+
+.account-creation-signing-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
 }
 
 .account-creation-list {

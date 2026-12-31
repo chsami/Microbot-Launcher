@@ -1,4 +1,4 @@
-const { Server } = require('proxy-chain');
+const { RequestError, Server } = require('proxy-chain');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 
 const DEFAULT_SCHEME = 'socks5';
@@ -37,12 +37,36 @@ function toUpstreamProxyUrl(proxyUri) {
     return url.href;
 }
 
-async function startLoginProxy(proxyUri) {
+function answerWith(handler, request) {
+    return new Promise((resolve, reject) => {
+        const answer = { statusCode: 200, headers: {}, body: '' };
+        const url = new URL(request.url, 'http://localhost');
+        const req = Object.assign(request, { url: url.pathname + url.search });
+        const res = {
+            writeHead(statusCode, headers = {}) {
+                Object.assign(answer, { statusCode, headers });
+                return res;
+            },
+            end(body = '') {
+                resolve({ ...answer, body });
+            }
+        };
+        Promise.resolve(handler(req, res)).catch(reject);
+    });
+}
+
+const isLoopback = (hostname) => /^(localhost|.+\.localhost|127\..+|0\.0\.0\.0|\[?::1?\]?)$/i.test(hostname);
+
+async function startLoginProxy(proxyUri, onLocalhost) {
     const upstreamProxyUrl = toUpstreamProxyUrl(proxyUri);
     const server = new Server({
         host: '127.0.0.1',
         port: 0,
-        prepareRequestFunction: () => ({ upstreamProxyUrl })
+        prepareRequestFunction: ({ request, hostname, port, isHttp }) => {
+            if (!onLocalhost || !isLoopback(hostname)) return { upstreamProxyUrl };
+            if (!isHttp || hostname !== 'localhost' || Number(port) !== 80) throw new RequestError('Not available', 403);
+            return { customResponseFunction: () => answerWith(onLocalhost, request) };
+        }
     });
     await server.listen();
     const url = `http://127.0.0.1:${server.port}`;

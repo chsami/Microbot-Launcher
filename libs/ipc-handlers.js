@@ -15,11 +15,13 @@ module.exports = async function (deps) {
     const url = 'https://microbot.cloud';
     const filestorage = 'https://files.microbot.cloud';
 
-    const { startAuthFlow, cancelAuthFlow, authFlowRunning } = require(path.join(
+    const { startAuthFlow, startSignUpFlow, signInAfterSignUp, cancelAuthFlow, authFlowRunning } = require(path.join(
         projectDir,
         'libs',
         'oauth-jagex.js'
     ));
+    const { removeOldProfiles } = require(path.join(projectDir, 'libs', 'jagex-sign-up.js'));
+    void removeOldProfiles(log);
     const {
         listClientJars,
         markClientDownloaded,
@@ -43,7 +45,7 @@ module.exports = async function (deps) {
         return { error: message };
     }
 
-    ipcMain.handle('start-auth-flow', async (event, proxy) => {
+    const runAuthFlow = async (event, start) => {
         const bringLauncherToFront = () => {
             const win = require('electron').BrowserWindow.fromWebContents(event.sender);
             if (!win || win.isDestroyed()) return;
@@ -53,7 +55,7 @@ module.exports = async function (deps) {
         };
         if (authFlowRunning?.()) return { error: 'A Jagex login is already open in your browser.' };
         try {
-            const result = await startAuthFlow({ proxy });
+            const result = await start();
             bringLauncherToFront();
             return result;
         } catch (error) {
@@ -64,8 +66,11 @@ module.exports = async function (deps) {
             bringLauncherToFront();
             return { error: error.message };
         }
-    });
+    };
 
+    ipcMain.handle('start-auth-flow', (event, proxy) => runAuthFlow(event, () => startAuthFlow({ proxy })));
+    ipcMain.handle('start-sign-up', (event, proxyIp) => runAuthFlow(event, () => startSignUpFlow({ proxyIp })));
+    ipcMain.handle('sign-in-after-sign-up', () => signInAfterSignUp());
     ipcMain.handle('cancel-auth-flow', () => cancelAuthFlow());
 
     const propertiesHandler = require(path.join(

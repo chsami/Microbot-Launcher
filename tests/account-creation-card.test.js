@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const cheerio = require('cheerio');
-const { TEXT, canCreate, limitText, choicesFor, readProxies, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
+const { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
 
 const SUPPORTER = { proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 5, tutorialWithProxy: false, tutorialWithoutProxy: false, accounts: [] };
 const ADMIN = { ...SUPPORTER, proxyRequired: false, openLimit: null, dailyLimit: null, leftToday: null, tutorialWithoutProxy: true };
@@ -81,4 +81,12 @@ test('asks again only while something still happens', () => {
     expect(nextPoll([account('ready', { delivery: 'added' }), account('failed'), account('cancelled')])).toBe(0);
     expect(hintText([account('waiting'), account('failed')])).toBe('1 account in the making');
     expect(hintText([])).toBe('');
+});
+
+test('signing up yourself takes the one proxy that is picked', () => {
+    expect(readSelf({ value: 'saved:198.51.100.7:1080:me:pw', typed: '' }, parse)).toEqual({ proxy: '198.51.100.7:1080:me:pw' });
+    expect(readSelf({ value: 'typed', typed: ' 198.51.100.8:1080 ' }, parse)).toEqual({ proxy: '198.51.100.8:1080' });
+    expect(readSelf({ value: '', typed: '' }, parse)).toEqual({ error: 'Pick a proxy first.' });
+    expect(readSelf({ value: 'each', typed: '' }, parse)).toEqual({ error: TEXT.selfOne });
+    expect(readSelf({ value: 'microbot', typed: '' }, parse)).toEqual({ error: TEXT.selfOwnProxy });
 });

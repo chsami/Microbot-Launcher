@@ -33,6 +33,12 @@
         tutorialNotYet: "We can't finish Tutorial Island on your own proxy yet, so you do it yourself.",
         missingProxy: (number, many) => (many ? `Pick a proxy for account ${number}.` : 'Pick a proxy first.'),
         badProxy: (number, many) => `${many ? `The proxy of account ${number}` : 'That'} isn't a SOCKS5 proxy we can read. Use host:port:user:password or host:port.`,
+        selfOne: 'You sign up for one account at a time. Pick one proxy above.',
+        selfOwnProxy: 'Pick one of your own proxies to sign up yourself.',
+        selfAdded: 'Your account is in your list, linked to its proxy.',
+        selfCancelled: 'Cancelled. If you already made the account, add it with the normal Jagex login.',
+        selfNotOpen: 'The browser is still opening. Try again in a few seconds.',
+        selfHint: 'Waiting for your sign-up',
         cancelling: 'Cancelling…',
         cancel: 'Cancel',
         added: 'Added to your account list',
@@ -90,6 +96,13 @@
         return { proxies: read.map(({ proxy }) => proxy) };
     };
 
+    const readSelf = (choice, parse) => {
+        if (choice.value === EACH) return { error: TEXT.selfOne };
+        const { proxy, error } = readChoice(choice, parse);
+        if (error) return { error: error(1, false) };
+        return proxy ? { proxy } : { error: TEXT.selfOwnProxy };
+    };
+
     const tutorialOffer = (state, values) => {
         const own = values.some((value) => value !== MICROBOT);
         const direct = values.some((value) => value === MICROBOT);
@@ -122,7 +135,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, tutorialOffer, itemView, nextPoll, hintText };
+        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, tutorialOffer, itemView, nextPoll, hintText };
         return;
     }
 
@@ -131,6 +144,7 @@
     let proxies = [];
     let rows = [];
     let sending = false;
+    let signing = false;
     let timer = null;
     let asking = null;
     let triedAt = 0;
@@ -199,7 +213,8 @@
         const most = canCreate(state);
         $('closed').hidden = state.allowed;
         $('closed').textContent = state.reason;
-        $('form').hidden = !state.allowed;
+        $('form').hidden = !state.allowed || signing;
+        $('signing').hidden = !signing;
         if (!state.allowed) return;
         fill($('count'), Array.from({ length: Math.max(1, most) }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })));
         $('limit').textContent = limitText(state);
@@ -263,7 +278,7 @@
             if (isOpen()) close();
             return;
         }
-        $('hint').textContent = hintText(state.accounts);
+        $('hint').textContent = signing ? TEXT.selfHint : hintText(state.accounts);
         drawForm();
         drawList();
     };
@@ -341,6 +356,50 @@
         await refresh();
     };
 
+    const signUpMyself = async () => {
+        if (signing || sending) return;
+        const { proxy, error } = readSelf({ value: $('proxy').value, typed: $('typed').value }, (value) => window.parseProxyLine(value));
+        if (error) {
+            say(error);
+            ($('typed').hidden ? $('proxy') : $('typed')).focus();
+            return;
+        }
+        signing = true;
+        say('');
+        $('stop').disabled = false;
+        $('stop').textContent = TEXT.cancel;
+        draw();
+        $('signed').focus();
+        let result;
+        try {
+            result = await window.electron.accountCreation.signUp(proxy);
+        } catch (failure) {
+            result = { error: failure.message };
+        } finally {
+            signing = false;
+            draw();
+        }
+        if (!isOpen()) open();
+        if (result?.cancelled) say(TEXT.selfCancelled);
+        else if (result?.error) say(result.error);
+        else {
+            window.refreshRuneliteCharacters?.();
+            say(TEXT.selfAdded, true);
+        }
+    };
+
+    const signInNow = async () => {
+        say((await window.electron.accountCreation.signIn()) ? '' : TEXT.selfNotOpen);
+    };
+
+    const stopSignUp = async () => {
+        $('stop').disabled = true;
+        $('stop').textContent = TEXT.cancelling;
+        if (await window.electron.cancelAuthFlow()) return;
+        $('stop').disabled = false;
+        $('stop').textContent = TEXT.cancel;
+    };
+
     const closeOnEscape = (event) => {
         if (event.key === 'Escape') close();
     };
@@ -372,6 +431,9 @@
         if (event.target === $('modal')) close();
     });
     $('form').addEventListener('submit', submit);
+    $('self').addEventListener('click', signUpMyself);
+    $('signed').addEventListener('click', signInNow);
+    $('stop').addEventListener('click', stopSignUp);
     $('form').addEventListener('change', drawForm);
     $('proxy').addEventListener('change', () => {
         drawForm();
