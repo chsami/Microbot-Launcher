@@ -109,7 +109,8 @@ describe('launching a profile without the launcher window', () => {
             '10.0.0.9:1080',
             '10.0.0.2:1080'
         ]);
-        expect(JSON.stringify(proxies)).not.toMatch(/secret|hunter2|amy|bob/);
+        // The ids are random, so they can contain a name like "amy" by chance.
+        expect(JSON.stringify(proxies.map(({ id, ...shown }) => shown))).not.toMatch(/secret|hunter2|amy|bob/);
         expect(suggested).toEqual({ alt: proxies[3].id });
     });
 
