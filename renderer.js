@@ -3512,6 +3512,7 @@ async function syncPlanProxies() {
             await window.electron.writeProperties(properties);
             renderProxySelect(result.proxies, properties['proxyip']);
             renderProxyList(result.proxies, properties['proxyip']);
+            window.refreshRuneliteCharacters?.();
         });
         const rented = plan.map((proxy) => proxy.address).filter(rentalKey);
         if (rented.length > 0) await window.electron.updateRentedProxies?.(rented);

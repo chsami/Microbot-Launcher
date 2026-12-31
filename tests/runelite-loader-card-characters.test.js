@@ -521,7 +521,8 @@ describe('character picker markup and wiring', () => {
     test('the sidebar refreshes the picker wherever it changes accounts', () => {
         const renderer = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
         const calls = renderer.split('window.refreshRuneliteCharacters?.()').length - 1;
-        expect(calls).toBe(6);
+        expect(calls).toBe(7);
+        expect(renderer).toMatch(/renderProxyList\(result\.proxies, properties\['proxyip'\]\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
         expect(renderer).toMatch(/startAuthFlow\(getProxyValues\(\)\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
         expect(renderer).toMatch(/deleteAccount\(accountId\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
         expect(renderer).toMatch(/removeAccounts\(\);\r?\n\s*window\.refreshRuneliteCharacters\?\.\(\);/);
