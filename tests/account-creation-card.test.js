@@ -34,7 +34,7 @@ test('creating accounts is offered on the Microbot++ tab only', () => {
 });
 
 test('an account that arrives shows up in the Microbot++ account list', async () => {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
     const start = source.indexOf('async function syncOrderedAccounts()');
     const body = source.slice(start, source.indexOf('\n}\n', start) + 2);
     const sync = async (added) => {
