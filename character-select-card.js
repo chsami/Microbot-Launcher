@@ -4,12 +4,13 @@
     const TEXT = {
         playing: 'Playing as',
         lastUsed: 'Last used',
-        noAccount: 'No account',
-        noAccountHint: 'Log in yourself inside RuneLite',
+        account: 'Jagex account',
+        pickOne: 'Pick an account',
         missing: 'Account no longer in the launcher',
         noType: 'No account type yet',
         ownIp: 'Your own IP',
         pick: ['Who are you playing?', 'Pick an account, then open RuneLite.'],
+        first: ['Add your Jagex account', 'Microbot++ needs one to start RuneLite.'],
         remove: ['Remove accounts', 'Choose which accounts this launcher should forget.'],
         startRemove: 'Remove accounts…',
         done: 'Done',
@@ -30,7 +31,7 @@
         safe: 'Only the logins saved on this PC are deleted. Your characters are safe.',
         keep: 'Keep',
         starts: (name) => `Starts as ${name}.`,
-        asksLogin: 'RuneLite asks you to log in.'
+        toPlay: (count) => (count ? 'Pick an account to play.' : 'Add a Jagex account to play.')
     };
 
     const BUILD_CRESTS = {
@@ -72,17 +73,16 @@
             expired: expired.includes(accountId)
         }));
         const chosen = accounts.find((account) => account.selected);
-        const none = { id: '', name: TEXT.noAccount, type: TEXT.noAccountHint, crest: 'door', proxy: proxyOf(''), selected: !missing && !chosen, expired: false };
         return {
             accounts,
-            none,
+            ready: Boolean(chosen),
             showIp: Boolean(links?.proxies.length),
             tile: {
-                caption: chosen && data.picked === false ? TEXT.lastUsed : TEXT.playing,
-                name: missing ? TEXT.missing : (chosen || none).name,
-                crest: missing ? 'person' : (chosen || none).crest
+                caption: !chosen && !missing ? TEXT.account : chosen && data.picked === false ? TEXT.lastUsed : TEXT.playing,
+                name: missing ? TEXT.missing : chosen ? chosen.name : accounts.length ? TEXT.pickOne : TEXT.add,
+                crest: chosen ? chosen.crest : 'person'
             },
-            sentence: missing ? '' : chosen ? TEXT.starts(chosen.name) : TEXT.asksLogin
+            sentence: missing ? '' : chosen ? TEXT.starts(chosen.name) : TEXT.toPlay(accounts.length)
         };
     };
 
@@ -166,7 +166,7 @@
         pick.setAttribute('aria-pressed', String(account.selected));
         pick.title = account.name;
         pick.append(crest(account.crest), element('span', 'char-name', account.name), element('span', account.expired ? 'char-line warn' : 'char-line', account.expired ? TEXT.expired : account.type));
-        if (!account.expired && view.showIp && (account.id || account.proxy)) pick.append(proxyLine(account));
+        if (!account.expired && view.showIp) pick.append(proxyLine(account));
         const node = card(account.selected ? 'selected' : '', pick);
         if (!account.expired) return node;
         const waiting = state.adding === account.id;
@@ -198,7 +198,7 @@
     };
 
     const drawCards = () => {
-        const [title, about] = removing ? TEXT.remove : TEXT.pick;
+        const [title, about] = removing ? TEXT.remove : view.accounts.length ? TEXT.pick : TEXT.first;
         $('character-select-title').textContent = title;
         $('character-select-about').textContent = about;
         const edit = $('character-select-edit');
@@ -207,7 +207,7 @@
         edit.textContent = removing ? TEXT.done : TEXT.startRemove;
         edit.classList.toggle('solid', removing);
         edit.disabled = Boolean(state.disabled);
-        $('character-select-cards').replaceChildren(...(removing ? view.accounts.map(removeCard) : [...view.accounts.map(pickCard), addCard(), pickCard(view.none)]));
+        $('character-select-cards').replaceChildren(...(removing ? view.accounts.map(removeCard) : [...view.accounts.map(pickCard), addCard()]));
         const all = $('character-select-all');
         all.hidden = !removing;
         const count = view.accounts.length;
@@ -223,7 +223,7 @@
         const open = $('character-select-start');
         open.hidden = removing || !state.opener;
         open.textContent = state.opener?.text || '';
-        open.disabled = Boolean(state.disabled || state.starting);
+        open.disabled = Boolean(state.disabled || state.starting || (!view.ready && state.opener?.action !== 'find'));
     };
 
     const focusKey = (key) => {
@@ -296,7 +296,8 @@
         removing = false;
         asking = null;
         draw();
-        if (!covers().length) focusKey(`pick-${view.accounts.find(({ selected }) => selected)?.id ?? ''}`);
+        const first = view.accounts.find(({ selected }) => selected) || view.accounts[0];
+        if (!covers().length) focusKey(first ? `pick-${first.id}` : 'add');
     };
 
     const close = () => {
@@ -324,6 +325,6 @@
         });
     };
 
-    window.microbotCharacterSelect = { show };
+    window.microbotCharacterSelect = { show, open };
     init();
 })();

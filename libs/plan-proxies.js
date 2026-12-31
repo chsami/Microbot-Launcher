@@ -74,7 +74,10 @@ module.exports = function setupPlanProxies({ ipcMain, log, auth }) {
             const [me, store] = await Promise.all([get(ME_PATH), get(STORE_PATH)]);
             return { plan: [...planProxiesOf(me.data), ...rentedProxiesOf(store.data)] };
         } catch (error) {
-            if (error?.response?.status === 401) return { plan: [] };
+            if (error?.response?.status === 401) {
+                log.warn('Could not load your Microbot proxies: the sign-in was refused');
+                return { plan: [] };
+            }
             log.warn(`Could not load your Microbot proxies: ${error?.message || error}`);
             return { plan: null };
         }

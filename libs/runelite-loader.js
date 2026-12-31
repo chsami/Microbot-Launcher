@@ -190,9 +190,8 @@ module.exports = function setupRuneliteLoader(deps) {
             }
             const login = await characters.prepare();
             if (!login.ok) return { result: login, hold: false };
-            const started = await start(login);
-            const result = started?.ok && login.notice ? { ...started, notice: login.notice, relogin: true, accountId: login.accountId } : started;
-            return { result, hold: Boolean(login.touched && started?.ok) };
+            const result = await start(login);
+            return { result, hold: Boolean(login.touched && result?.ok) };
         });
 
     const rememberedRuneLite = () => {

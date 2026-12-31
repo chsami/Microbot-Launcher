@@ -344,9 +344,6 @@ function hideChangePasswordModal() {
     setAuthError('', 'change-password-error');
 }
 
-const ACCOUNT_ICON =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>';
-
 function updateSessionEmail(email) {
     currentSessionEmail = email || '';
     const sessionContainer = $('user-session');
@@ -355,16 +352,8 @@ function updateSessionEmail(email) {
     const signedIn = Boolean(currentSessionEmail);
     toggleClass(sessionContainer, 'hidden', !authAvailable() || (mockAuthEnabled && !signedIn));
     toggleClass(sessionContainer, 'signed-in', signedIn);
-    toggleClass(sessionContainer, 'account-card--quiet', !signedIn);
     emailLabel.textContent = signedIn ? currentSessionEmail : 'Microbot account (optional)';
-    emailLabel.title = signedIn ? currentSessionEmail : '';
-    const hint = $('session-hint');
-    if (hint) hint.textContent = signedIn ? 'Microbot account' : 'Sign in or create a free account';
-    const avatar = $('account-avatar');
-    if (avatar) {
-        if (signedIn) avatar.textContent = currentSessionEmail.charAt(0).toUpperCase();
-        else avatar.innerHTML = ACCOUNT_ICON;
-    }
+    emailLabel.title = signedIn ? currentSessionEmail : 'Sign in or create a free account';
     toggleClass($('signin-btn'), 'hidden', signedIn);
     toggleClass($('signout-btn'), 'hidden', !signedIn);
     toggleClass($('change-password-btn'), 'hidden', !signedIn || !mockAuthEnabled);
@@ -3512,6 +3501,7 @@ async function syncPlanProxies() {
             await window.electron.writeProperties(properties);
             renderProxySelect(result.proxies, properties['proxyip']);
             renderProxyList(result.proxies, properties['proxyip']);
+            window.refreshRuneliteCharacters?.();
         });
         const rented = plan.map((proxy) => proxy.address).filter(rentalKey);
         if (rented.length > 0) await window.electron.updateRentedProxies?.(rented);
