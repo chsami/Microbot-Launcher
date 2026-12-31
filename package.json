@@ -58,6 +58,7 @@
       "proxy-links-card.js",
       "account-creation-card.js",
       "character-select-card.js",
+      "mass-import-card.js",
       "account-type-card.js",
       "mouse-recorder-card.js",
       "mouse-style-progress.js",

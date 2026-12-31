@@ -792,7 +792,22 @@ module.exports = function setupRuneliteLoader(deps) {
         return status?.enabled === false ? null : lineJar(status);
     };
 
+    /** Gives accounts the import just added their planned proxy and type. An account that already had a type keeps it. */
+    const setUpAdded = (accountIds, { proxyId = '', mode = '', build = '' } = {}) => {
+        let error = '';
+        accountIds.forEach((accountId) => {
+            const character = characters.list().characters.find((entry) => entry.accountId === accountId);
+            if (!character) return;
+            // a link kept from an earlier time wins over the login proxy, so it is replaced
+            if (character.proxyId !== proxyId) error = characters.linkProxy(accountId, proxyId).error || error;
+            const type = character.type;
+            if ((mode || build) && !type?.modeName && !type?.buildName) error = accountMemory.choose(accountId, { mode, build }).error || error;
+        });
+        return error;
+    };
+
     return {
+        setUpAdded,
         state,
         install,
         remove,

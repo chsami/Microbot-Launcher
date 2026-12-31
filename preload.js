@@ -140,6 +140,10 @@ contextBridge.exposeInMainWorld('electron', {
         setAccountEnabled: (accountId, enabled) =>
             ipcRenderer.invoke('alerts:set-account-enabled', accountId, enabled)
     },
+    massImport: {
+        options: () => ipcRenderer.invoke('mass-import:options'),
+        login: (row) => ipcRenderer.invoke('mass-import:login', row)
+    },
     runeliteLoader: {
         state: () => ipcRenderer.invoke('runelite-loader:state'),
         install: () => ipcRenderer.invoke('runelite-loader:install'),

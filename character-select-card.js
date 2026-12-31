@@ -204,6 +204,7 @@
         const edit = $('character-select-edit');
         edit.dataset.key = 'done';
         edit.hidden = !view.accounts.length;
+        $('character-select-import').hidden = removing;
         edit.textContent = removing ? TEXT.done : TEXT.startRemove;
         edit.classList.toggle('solid', removing);
         edit.disabled = Boolean(state.disabled);

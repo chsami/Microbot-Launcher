@@ -692,7 +692,8 @@ function tokenListener(flowState, save, finish) {
         }
         try {
             await save(idToken);
-            res.writeHead(204).end();
+            // the next login listens on this port too, so the browser may not reuse this connection
+            res.writeHead(204, { Connection: 'close' }).end();
             log.info('Authentication flow complete.');
             finish(null, 'Authentication successful.');
         } catch (error) {
@@ -762,19 +763,20 @@ async function startUnproxiedAuthFlow(accountFields) {
     }
 }
 
-function loginFields(proxyIp, keepProxies) {
-    return keepProxies ? (isNew) => (isNew ? { proxyIp } : {}) : { proxyIp };
+function loginFields(proxyIp, keepProxies, newAccountFields) {
+    return keepProxies ? (isNew) => (isNew ? { proxyIp, ...newAccountFields } : {}) : { proxyIp };
 }
 
 let activeAuthFlows = 0;
 
-async function startAuthFlow({ proxy, keepProxies = false } = {}) {
+// newAccountFields: the setup new accounts start with, only used with keepProxies
+async function startAuthFlow({ proxy, keepProxies = false, newAccountFields = {} } = {}) {
     const proxyUri = toProxyUri(proxy?.proxyIp);
     activeAuthFlows += 1;
     try {
         return proxyUri
-            ? await startProxiedAuthFlow(proxyUri, loginFields(proxy.proxyIp.trim(), keepProxies))
-            : await startUnproxiedAuthFlow(loginFields('', keepProxies));
+            ? await startProxiedAuthFlow(proxyUri, loginFields(proxy.proxyIp.trim(), keepProxies, newAccountFields))
+            : await startUnproxiedAuthFlow(loginFields('', keepProxies, newAccountFields));
     } finally {
         activeAuthFlows -= 1;
         cancelCurrentAuth = null;
