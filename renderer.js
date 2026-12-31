@@ -3474,7 +3474,8 @@ async function syncFromMicrobot() {
 async function syncOrderedAccounts() {
     if (!window.electron?.syncOrderedAccounts) return;
     try {
-        const { expired } = await window.electron.syncOrderedAccounts();
+        const { added, expired } = await window.electron.syncOrderedAccounts();
+        if (added > 0) window.refreshRuneliteCharacters?.();
         if (expired > 0) {
             showErrorToast(
                 `${expired === 1 ? 'An account' : `${expired} accounts`} from Microbot couldn't be added, because the saved sign-in ended. If you bought it, log in here with the login on the Game accounts page of the dashboard. If you created it, contact us on Discord.`,

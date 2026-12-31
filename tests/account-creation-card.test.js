@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const cheerio = require('cheerio');
 const { TEXT, canCreate, limitText, choicesFor, readProxies, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
 
 const SUPPORTER = { proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 5, tutorialWithProxy: false, tutorialWithoutProxy: false, accounts: [] };
@@ -24,6 +25,25 @@ test('the form says who keeps the sign-in details before the button that creates
     const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const form = page.slice(page.indexOf('id="account-creation-form"'), page.indexOf('id="account-creation-submit"'));
     expect(form).toContain('Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.');
+});
+
+test('creating accounts is offered on the Microbot++ tab only', () => {
+    const $ = cheerio.load(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+    expect($('#account-creation-open').length).toBe(1);
+    expect($('#runelite-view > #account-creation-open').attr('hidden')).toBeDefined();
+});
+
+test('an account that arrives shows up in the Microbot++ account list', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
+    const start = source.indexOf('async function syncOrderedAccounts()');
+    const body = source.slice(start, source.indexOf('\n}\n', start) + 2);
+    const sync = async (added) => {
+        const window = { electron: { syncOrderedAccounts: async () => ({ added, expired: 0 }) }, refreshRuneliteCharacters: jest.fn() };
+        await new Function('window', `${body}; return syncOrderedAccounts();`)(window);
+        return window.refreshRuneliteCharacters.mock.calls.length;
+    };
+    expect(await sync(1)).toBe(1);
+    expect(await sync(0)).toBe(0);
 });
 
 test("only an admin can pick Microbot's proxy", () => {
