@@ -2930,6 +2930,26 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     color: var(--text-strong);
 }
 
+/* these cards scroll, so their cross stays in the corner; the offsets undo the 32px padding */
+.custom-clients-card > .auth-close,
+.proxy-manager-card > .auth-close,
+.profiles-card > .auth-close {
+    position: sticky;
+    top: -20px;
+    right: auto;
+    z-index: 2;
+    flex: none;
+    align-self: flex-end;
+    margin: -20px -20px -28px 0;
+    background: var(--surface);
+}
+
+.custom-clients-card > .auth-close:hover,
+.proxy-manager-card > .auth-close:hover,
+.profiles-card > .auth-close:hover {
+    background: var(--surface-3);
+}
+
 .auth-close.auth-hidden {
     display: none;
 }
@@ -4446,6 +4466,7 @@ button.hamburger {
 }
 
 .profiles-header {
+    padding-right: 24px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;

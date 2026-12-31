@@ -355,13 +355,17 @@
     <div id="custom-clients-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="custom-clients-title">
         <div class="auth-card custom-clients-card">
+            <button id="custom-clients-close" class="auth-close" type="button" aria-label="Close custom client JARs">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <h1 id="custom-clients-title" class="auth-title">Custom client JARs</h1>
             <p class="auth-subtitle">Remove custom JARs you no longer need. Official and nightly builds are managed by
                 the launcher.</p>
             <ul id="custom-clients-list" class="proxy-list" aria-label="Custom client JARs"></ul>
             <p id="custom-clients-empty" class="proxy-list-empty">No custom client JARs.</p>
             <p id="custom-clients-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="custom-clients-close" class="auth-cancel" type="button">Done</button>
         </div>
     </div>
     <div id="theme-modal" class="auth-modal auth-hidden theme-safe" role="dialog" aria-modal="true"
@@ -570,6 +574,11 @@
     <div id="proxy-manager-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="proxy-manager-title">
         <div class="auth-card proxy-manager-card">
+            <button id="proxy-manager-close" class="auth-close" type="button" aria-label="Close proxies">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <h1 id="proxy-manager-title" class="auth-title">Proxies</h1>
             <p class="auth-subtitle">Save your proxies here, then pick one from the Proxy list in the sidebar.</p>
             <ul id="proxy-list" class="proxy-list" aria-label="Saved proxies"></ul>
@@ -583,12 +592,16 @@
                 <button id="proxy-add-submit" type="submit" class="auth-submit">Add</button>
             </form>
             <p id="proxy-add-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="proxy-manager-close" class="auth-cancel" type="button">Done</button>
         </div>
     </div>
     <div id="profiles-modal" class="auth-modal auth-hidden" role="dialog" aria-modal="true"
         aria-labelledby="profiles-title" aria-describedby="profiles-summary">
         <div class="auth-card profiles-card">
+            <button id="profiles-close" class="auth-close" type="button" aria-label="Close profiles">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18M6 6l12 12"></path>
+                </svg>
+            </button>
             <header class="profiles-header">
                 <div>
                     <h1 id="profiles-title" class="auth-title">Profiles</h1>
@@ -636,7 +649,6 @@
                 No profiles match your search.
             </p>
             <p id="profiles-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="profiles-close" class="auth-cancel" type="button">Done</button>
         </div>
     </div>
     <div id="loader-container">
