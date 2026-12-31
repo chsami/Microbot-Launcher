@@ -851,10 +851,28 @@
                     <span class="game-logo-mark">
                         <img alt="" src="images/microbot_transparent.png" width="48" height="48">
                     </span>
-                    <span class="game-logo-text">
+                    <div class="game-logo-text">
                         <span class="game-logo-name">Microbot</span>
                         <span class="game-logo-tagline">Old School Launcher</span>
-                    </span>
+                        <section id="user-session" class="account-bar hidden" aria-live="polite">
+                            <div class="account-name-row">
+                                <span id="session-email" class="account-name"></span>
+                                <button id="account-info-btn" class="account-info-button" type="button"
+                                    title="What is a Microbot account?" aria-label="What is a Microbot account?">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <path d="M12 16v-4M12 8h.01"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="account-actions">
+                                <button id="signin-btn" class="account-action primary hidden" type="button">Sign in</button>
+                                <button id="change-password-btn" class="account-action hidden" type="button">Change password</button>
+                                <button id="signout-btn" class="account-action hidden" type="button">Sign out</button>
+                            </div>
+                        </section>
+                    </div>
                 </div>
                 <div id="launcher-update-banner" class="launcher-update-banner" role="status" hidden>
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
@@ -864,37 +882,14 @@
                     <span id="launcher-update-text" class="launcher-update-text"></span>
                     <button id="launcher-update-btn" class="launcher-update-btn" type="button"></button>
                 </div>
-                <section id="user-session" class="account-card hidden" aria-live="polite">
-                    <div id="account-avatar" class="account-avatar" aria-hidden="true"></div>
-                    <div class="account-text">
-                        <span class="account-name-row">
-                            <span id="session-email" class="account-name"></span>
-                            <button id="account-info-btn" class="account-info-button" type="button"
-                                title="What is a Microbot account?" aria-label="What is a Microbot account?">
-                                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M12 16v-4M12 8h.01"></path>
-                                </svg>
-                            </button>
-                        </span>
-                        <span id="session-hint" class="account-hint"></span>
-                    </div>
-                    <div class="account-actions">
-                        <button id="signin-btn" class="account-action primary hidden" type="button">Sign in</button>
-                        <button id="change-password-btn" class="account-action hidden" type="button">Change password</button>
-                        <button id="signout-btn" class="account-action hidden" type="button">Sign out</button>
-                    </div>
-                    <label id="remote-start-row" class="account-remote hidden" for="remote-start-switch"
-                        title="Lets you start this PC's clients from the Microbot dashboard, with the proxy you pick there. Keeps the launcher running in the tray.">
-                        <span class="account-remote-text">
-                            <span class="account-remote-title">Start clients from the dashboard</span>
-                            <span class="account-hint">Start this PC's clients from dashboard.microbot.cloud</span>
-                        </span>
-                        <input id="remote-start-switch" class="hwid-spoof-input" type="checkbox" role="switch" />
-                        <span class="hwid-spoof-switch" aria-hidden="true"></span>
-                    </label>
-                </section>
+                <label id="remote-start-row" class="account-remote hidden" for="remote-start-switch"
+                    title="Lets you start this PC's clients from the Microbot dashboard, with the proxy you pick there. Keeps the launcher running in the tray.">
+                    <span class="account-remote-text">
+                        <span class="account-remote-title">Start clients from the dashboard</span>
+                    </span>
+                    <input id="remote-start-switch" class="hwid-spoof-input" type="checkbox" role="switch" />
+                    <span class="hwid-spoof-switch" aria-hidden="true"></span>
+                </label>
                 <div id="launcher-mode" class="mode-switch" role="group" aria-label="How you play" hidden>
                     <button class="mode-option" type="button" data-mode="client" aria-pressed="true">Microbot client</button>
                     <button class="mode-option" type="button" data-mode="runelite" aria-pressed="false">Microbot++</button>

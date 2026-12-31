@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const cheerio = require('cheerio');
 
 jest.mock('../libs/oauth-jagex.js', () => ({
     startAuthFlow: jest.fn(),
@@ -21,8 +22,7 @@ function element() {
 }
 
 function loadRenderer() {
-    const ids = ['user-session', 'session-email', 'session-hint', 'account-avatar', 'signin-btn', 'signout-btn',
-        'change-password-btn', 'remote-start-row'];
+    const ids = ['user-session', 'session-email', 'signin-btn', 'signout-btn', 'change-password-btn', 'remote-start-row'];
     const elements = Object.fromEntries(ids.map((id) => [id, element()]));
     const noop = () => {};
     const context = vm.createContext({
@@ -43,40 +43,37 @@ function loadRenderer() {
 }
 
 describe('account card', () => {
-    test('signed out is the quiet one-line card with a Sign in link', () => {
+    test('signed out says the account is optional and offers Sign in', () => {
         const { elements, update } = loadRenderer();
         update('');
         expect(elements['user-session'].classList.has('hidden')).toBe(false);
-        expect(elements['user-session'].classList.has('account-card--quiet')).toBe(true);
         expect(elements['user-session'].classList.has('signed-in')).toBe(false);
         expect(elements['session-email'].textContent).toBe('Microbot account (optional)');
         expect(elements['signin-btn'].classList.has('hidden')).toBe(false);
         expect(elements['signout-btn'].classList.has('hidden')).toBe(true);
     });
 
-    test('signed in is unchanged: email, hint, initial, Sign out', () => {
+    test('signed in shows the email and Sign out', () => {
         const { elements, update } = loadRenderer();
         update('me@example.com');
         expect(elements['user-session'].classList.has('hidden')).toBe(false);
-        expect(elements['user-session'].classList.has('account-card--quiet')).toBe(false);
         expect(elements['user-session'].classList.has('signed-in')).toBe(true);
         expect(elements['session-email'].textContent).toBe('me@example.com');
-        expect(elements['session-hint'].textContent).toBe('Microbot account');
-        expect(elements['account-avatar'].textContent).toBe('M');
         expect(elements['signin-btn'].classList.has('hidden')).toBe(true);
         expect(elements['signout-btn'].classList.has('hidden')).toBe(false);
     });
 
-    test('signing out again restores the quiet card', () => {
+    test('signing out again brings Sign in back', () => {
         const { elements, update } = loadRenderer();
         update('me@example.com');
         update('');
-        expect(elements['user-session'].classList.has('account-card--quiet')).toBe(true);
+        expect(elements['user-session'].classList.has('signed-in')).toBe(false);
+        expect(elements['signin-btn'].classList.has('hidden')).toBe(false);
     });
 
-    test('the quiet card stays out of the snow catchers and keeps a faint background on theme images', () => {
-        const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-        expect(read('libs/christmas.js')).toContain('.account-card:not(.account-card--quiet) .account-action.primary');
-        expect(read('css/styles.css')).toMatch(/:root\[data-theme-image="on"\] \.account-card--quiet \{[^}]*background: color-mix/);
+    test('sits in the logo header, with the dashboard start switch outside it', () => {
+        const $ = cheerio.load(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+        expect($('.game-logo #user-session #signout-btn').length).toBe(1);
+        expect($('.sidebar > #remote-start-row').length).toBe(1);
     });
 });
