@@ -9,6 +9,10 @@
 
     const POLL_MS = 15000;
     const ADD_AGAIN_MS = 60000;
+    const SLOW_CODE_MS = 180000;
+    const CODE_PAUSE_MS = 1000;
+    const CODE_RETRY_MS = 5000;
+    const COPIED_MS = 1500;
     const ACTIVE = ['waiting', 'creating', 'tutorial-waiting', 'tutorial-playing'];
 
     const plural = (count) => `${count} ${count === 1 ? 'account' : 'accounts'}`;
@@ -33,11 +37,31 @@
         tutorialNotYet: "We can't finish Tutorial Island on your own proxy yet, so you do it yourself.",
         missingProxy: (number, many) => (many ? `Pick a proxy for account ${number}.` : 'Pick a proxy first.'),
         badProxy: (number, many) => `${many ? `The proxy of account ${number}` : 'That'} isn't a SOCKS5 proxy we can read. Use host:port:user:password or host:port.`,
-        selfOne: 'You sign up for one account at a time. Pick one proxy above.',
-        selfOwnProxy: 'Pick one of your own proxies to sign up yourself.',
-        selfAdded: 'Your account is in your list, linked to its proxy.',
+        selfOwnProxy: (number, many) => (many ? `Pick one of your own proxies for account ${number} to sign up yourself.` : 'Pick one of your own proxies to sign up yourself.'),
+        selfAdded: (count) => (count === 1 ? 'Your account is in your list, linked to its proxy.' : `${count} accounts are in your list, each linked to its proxy.`),
         selfCancelled: 'Cancelled. If you already made the account, add it with the normal Jagex login.',
         selfNotOpen: 'The browser is still opening. Try again in a few seconds.',
+        selfTitle: (number, many) => (many > 1 ? `Account ${number} of ${many}: sign up in the browser window` : 'Sign up in the browser window'),
+        selfProxy: (label) => `Proxy: ${label}`,
+        selfSigned: "I've signed up",
+        selfAgain: 'Try again',
+        selfStop: (many) => (many > 1 ? 'Stop' : 'Cancel'),
+        selfSkip: 'Skip this one',
+        ownEmail: 'Use your own email address. Jagex sends the code there.',
+        noInbox: "We couldn't make an email address for you. Use your own, Jagex sends the code there.",
+        preparing: 'Getting your details…',
+        codeWaiting: 'Waiting for the email from Jagex. The code shows up here.',
+        codeSlow: 'No code yet. Check that you used the email address above, then ask Jagex to send it again.',
+        codeFailed: "Can't reach Microbot for the code. Trying again…",
+        codeGone: "We can't read this email address any more. Cancel and start again to get a new one.",
+        detailsNote: 'You can use other details too. Copy the password before you go on.',
+        copy: 'Copy',
+        copied: 'Copied',
+        copyFailed: "Couldn't copy it. Select the text and copy it yourself.",
+        copyLogin: 'Copy details',
+        madeAdded: 'Added to your account list',
+        madeMissing: 'Not added',
+        madeMissingMessage: 'If you finished it at Jagex, add it with the normal Jagex login.',
         selfHint: 'Waiting for your sign-up',
         cancelling: 'Cancelling…',
         cancel: 'Cancel',
@@ -96,12 +120,21 @@
         return { proxies: read.map(({ proxy }) => proxy) };
     };
 
-    const readSelf = (choice, parse) => {
-        if (choice.value === EACH) return { error: TEXT.selfOne };
-        const { proxy, error } = readChoice(choice, parse);
-        if (error) return { error: error(1, false) };
-        return proxy ? { proxy } : { error: TEXT.selfOwnProxy };
+    const readSelf = (choices, parse) => {
+        const read = readProxies(choices, parse);
+        if (read.error) return read;
+        const wrong = read.proxies.findIndex((proxy) => !proxy);
+        return wrong < 0 ? read : { error: TEXT.selfOwnProxy(wrong + 1, choices.length > 1), wrong };
     };
+
+    const codeText = ({ code, problem, since }, now) => {
+        if (code) return code;
+        if (problem) return TEXT[problem];
+        return now - since > SLOW_CODE_MS ? TEXT.codeSlow : TEXT.codeWaiting;
+    };
+
+    const loginText = ({ email, name, password }) =>
+        [email && `Email: ${email}`, `Name: ${name}`, `Password: ${password}`].filter(Boolean).join('\n');
 
     const tutorialOffer = (state, values) => {
         const own = values.some((value) => value !== MICROBOT);
@@ -135,7 +168,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, tutorialOffer, itemView, nextPoll, hintText };
+        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, codeText, loginText, tutorialOffer, itemView, nextPoll, hintText };
         return;
     }
 
@@ -144,7 +177,8 @@
     let proxies = [];
     let rows = [];
     let sending = false;
-    let signing = false;
+    let signing = null;
+    let made = [];
     let timer = null;
     let asking = null;
     let triedAt = 0;
@@ -177,6 +211,7 @@
     const say = (text, good = false) => {
         $('message').textContent = text;
         $('message').classList.toggle('success', good);
+        if (text) $('message').scrollIntoView({ block: 'nearest' });
     };
 
     const total = () => Number($('count').value) || 1;
@@ -215,6 +250,8 @@
         $('closed').textContent = state.reason;
         $('form').hidden = !state.allowed || signing;
         $('signing').hidden = !signing;
+        drawSigning();
+        drawMade();
         if (!state.allowed) return;
         fill($('count'), Array.from({ length: Math.max(1, most) }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })));
         $('limit').textContent = limitText(state);
@@ -327,14 +364,18 @@
         return asking;
     };
 
+    const refuse = (error, wrong) => {
+        say(error);
+        const row = isEach() ? rows[wrong] : { select: $('proxy'), input: $('typed') };
+        (row.input.hidden ? row.select : row.input).focus();
+    };
+
     const submit = async (event) => {
         event.preventDefault();
         if (sending) return;
         const { error, wrong, proxies: picked } = readProxies(choices(), (value) => window.parseProxyLine(value));
         if (error) {
-            say(error);
-            const row = isEach() ? rows[wrong] : { select: $('proxy'), input: $('typed') };
-            (row.input.hidden ? row.select : row.input).focus();
+            refuse(error, wrong);
             return;
         }
         sending = true;
@@ -357,48 +398,194 @@
         await refresh();
     };
 
-    const signUpMyself = async () => {
-        if (signing || sending) return;
-        const { proxy, error } = readSelf({ value: $('proxy').value, typed: $('typed').value }, (value) => window.parseProxyLine(value));
-        if (error) {
-            say(error);
-            ($('typed').hidden ? $('proxy') : $('typed')).focus();
+    const proxyLabel = (address) => proxies.find((proxy) => proxy.address === address)?.label || window.proxyLocation(window.parseProxyLine(address));
+
+    const copy = async (text, button) => {
+        const label = button.textContent;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            say(TEXT.copyFailed);
             return;
         }
-        signing = true;
-        say('');
-        $('stop').disabled = false;
-        $('stop').textContent = TEXT.cancel;
-        draw();
-        $('signed').focus();
-        let result;
-        try {
-            result = await window.electron.accountCreation.signUp(proxy);
-        } catch (failure) {
-            result = { error: failure.message };
-        } finally {
-            signing = false;
+        if (label === TEXT.copied) return;
+        button.textContent = TEXT.copied;
+        setTimeout(() => {
+            button.textContent = label;
+        }, COPIED_MS);
+    };
+
+    const drawSigning = () => {
+        if (!signing) return;
+        const { queue, at, details, phase } = signing;
+        const ready = phase !== 'preparing';
+        const failed = phase === 'failed';
+        $('signing-title').textContent = TEXT.selfTitle(at + 1, queue.length);
+        $('signing-proxy').textContent = TEXT.selfProxy(proxyLabel(queue[at]));
+        $('email').textContent = !ready ? TEXT.preparing : details.email || (details.inboxFailed ? TEXT.noInbox : TEXT.ownEmail);
+        $('copy-email').hidden = !ready || !details.email;
+        $('code-row').hidden = !ready || !details.inbox;
+        $('name-row').hidden = !ready;
+        $('password-row').hidden = !ready;
+        $('birth-row').hidden = !ready || !details.birthDate;
+        $('details-note').textContent = ready ? TEXT.detailsNote : '';
+        if (ready) {
+            $('code').textContent = codeText(signing, Date.now());
+            $('code').classList.toggle('is-code', Boolean(signing.code));
+            $('copy-code').hidden = !signing.code;
+            $('name').textContent = details.name;
+            $('password').textContent = details.password;
+            $('birth').textContent = details.birthDate;
+        }
+        $('signed').textContent = failed ? TEXT.selfAgain : TEXT.selfSigned;
+        $('signed').disabled = !ready || Boolean(signing.wanted);
+        $('skip').hidden = at + 1 >= queue.length;
+        $('skip').textContent = signing.wanted === 'next' ? TEXT.cancelling : TEXT.selfSkip;
+        $('skip').disabled = Boolean(signing.wanted);
+        $('stop').textContent = signing.wanted === 'stop' ? TEXT.cancelling : TEXT.selfStop(queue.length);
+        $('stop').disabled = Boolean(signing.wanted);
+    };
+
+    const drawMade = () => {
+        const shown = made.filter(({ details }) => details !== signing?.details);
+        $('made').hidden = shown.length === 0;
+        const key = JSON.stringify(shown.map(({ details, added }) => [details.name, added]));
+        if ($('made-list').dataset.shown === key) return;
+        $('made-list').dataset.shown = key;
+        $('made-list').replaceChildren(
+            ...shown.map(({ details, proxy, added }) => {
+                const node = element('li', `account-creation-item is-${added ? 'ready' : 'failed'}`);
+                const text = element('div', 'account-creation-item-text');
+                const button = element('button', 'account-creation-cancel', TEXT.copyLogin);
+                text.append(
+                    element('p', 'account-creation-item-title', details.email || details.name),
+                    element('p', 'account-creation-item-message', added ? TEXT.madeAdded : `${TEXT.madeMissing}. ${TEXT.madeMissingMessage}`),
+                    element('p', 'account-creation-item-proxy', TEXT.selfProxy(proxyLabel(proxy)))
+                );
+                button.type = 'button';
+                button.addEventListener('click', () => copy(loginText(details), button));
+                node.append(text, button);
+                return node;
+            })
+        );
+    };
+
+    const watchCode = async (run, details) => {
+        const turn = {};
+        run.watch = turn;
+        const current = () => signing === run && run.watch === turn && run.phase === 'open';
+        while (current()) {
+            const answer = await window.electron.accountCreation.code({ inbox: details.inbox, after: run.after }).catch(() => ({ failed: true }));
+            if (!current()) return;
+            if (answer.after) run.after = answer.after;
+            if (answer.code) run.code = answer.code;
+            run.problem = answer.gone ? 'codeGone' : answer.failed ? 'codeFailed' : '';
+            drawSigning();
+            if (answer.gone) return;
+            await new Promise((resolve) => setTimeout(resolve, answer.failed ? CODE_RETRY_MS : CODE_PAUSE_MS));
+        }
+    };
+
+    const signUpOnce = async (run) => {
+        const proxy = run.queue[run.at];
+        if (!run.details) {
+            Object.assign(run, { phase: 'preparing', code: '', problem: '', after: 0 });
             draw();
+            const details = await window.electron.accountCreation.details();
+            if (run.wanted) return { cancelled: true };
+            run.details = details;
+            made.push({ details, proxy, added: false });
         }
+        Object.assign(run, { phase: 'open', since: Date.now() });
+        draw();
+        if (run.details.inbox) void watchCode(run, run.details);
+        ($('copy-email').hidden ? $('copy-name') : $('copy-email')).focus();
+        return window.electron.accountCreation.signUp(proxy);
+    };
+
+    const askAfterFailure = (run, error) => {
+        run.phase = 'failed';
+        draw();
         if (!isOpen()) open();
-        if (result?.cancelled) say(TEXT.selfCancelled);
-        else if (result?.error) say(result.error);
-        else {
-            window.refreshRuneliteCharacters?.();
-            say(TEXT.selfAdded, true);
+        say(error);
+        $('signed').focus();
+        return new Promise((resolve) => {
+            run.choose = resolve;
+        });
+    };
+
+    const signUpMyself = async () => {
+        if (signing || sending) return;
+        const { error, wrong, proxies: queue } = readSelf(choices(), (value) => window.parseProxyLine(value));
+        if (error) {
+            refuse(error, wrong);
+            return;
         }
+        const run = { queue, at: 0, details: null, wanted: '' };
+        signing = run;
+        say('');
+        let added = 0;
+        let cancelled = false;
+        while (run.at < queue.length) {
+            let result;
+            try {
+                result = await signUpOnce(run);
+            } catch (failure) {
+                result = { error: failure.message };
+            }
+            let next = run.wanted || (result?.cancelled ? 'stop' : 'next');
+            if (result?.cancelled) cancelled = true;
+            else if (result?.error) next = run.wanted || (await askAfterFailure(run, result.error));
+            else {
+                added += 1;
+                made.find(({ details }) => details === run.details).added = true;
+                window.refreshRuneliteCharacters?.();
+            }
+            run.wanted = '';
+            run.choose = null;
+            say('');
+            if (next === 'stop') {
+                cancelled = true;
+                break;
+            }
+            if (next === 'again') continue;
+            run.at += 1;
+            run.details = null;
+        }
+        signing = null;
+        draw();
+        if (!isOpen()) open();
+        if (added) say(TEXT.selfAdded(added), true);
+        else if (cancelled) say(TEXT.selfCancelled);
     };
 
     const signInNow = async () => {
+        if (signing?.choose) {
+            signing.choose('again');
+            return;
+        }
         say((await window.electron.accountCreation.signIn()) ? '' : TEXT.selfNotOpen);
     };
 
-    const stopSignUp = async () => {
-        $('stop').disabled = true;
-        $('stop').textContent = TEXT.cancelling;
-        if (await window.electron.cancelAuthFlow()) return;
-        $('stop').disabled = false;
-        $('stop').textContent = TEXT.cancel;
+    const leaveSignUp = async (wanted) => {
+        const run = signing;
+        if (!run || run.wanted) return;
+        if (run.choose) {
+            run.choose(wanted);
+            return;
+        }
+        run.wanted = wanted;
+        drawSigning();
+        if (run.phase === 'preparing' || (await window.electron.cancelAuthFlow())) return;
+        run.wanted = '';
+        drawSigning();
+    };
+
+    const otherName = async () => {
+        const details = signing?.details;
+        if (!details) return;
+        details.name = await window.electron.accountCreation.name();
+        drawSigning();
     };
 
     const closeOnEscape = (event) => {
@@ -434,7 +621,10 @@
     $('form').addEventListener('submit', submit);
     $('self').addEventListener('click', signUpMyself);
     $('signed').addEventListener('click', signInNow);
-    $('stop').addEventListener('click', stopSignUp);
+    $('skip').addEventListener('click', () => leaveSignUp('next'));
+    $('stop').addEventListener('click', () => leaveSignUp('stop'));
+    $('other-name').addEventListener('click', otherName);
+    ['email', 'code', 'name', 'password'].forEach((id) => $(`copy-${id}`).addEventListener('click', (event) => copy($(id).textContent, event.currentTarget)));
     $('form').addEventListener('change', drawForm);
     $('proxy').addEventListener('change', () => {
         drawForm();

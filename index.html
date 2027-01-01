@@ -625,24 +625,59 @@
                 <p id="account-creation-sign-in-note" class="account-creation-note">Microbot keeps the sign-in details of the account, so contact us on Discord if it ever has to sign in again.</p>
                 <button id="account-creation-submit" type="submit" class="auth-submit">Create</button>
                 <div class="account-creation-self">
-                    <p class="account-creation-note">Or make one account yourself. Jagex opens in your own browser through the proxy you picked, and the Launcher adds the account to your list with that proxy. You choose the email and password, so keep them safe: Microbot doesn't have them. You also do Tutorial Island yourself.</p>
+                    <p class="account-creation-note">Or sign up yourself. Jagex opens in your own browser through the proxy you picked, and the Launcher gives you a name and password to copy and adds each account to your list with its proxy. Several accounts go one after the other. Keep the passwords safe: Microbot doesn't have them. You also do Tutorial Island yourself.</p>
                     <button id="account-creation-self" type="button" class="account-creation-cancel">Sign up myself</button>
                 </div>
             </form>
             <section id="account-creation-signing" class="account-creation-signing" aria-labelledby="account-creation-signing-title" hidden>
                 <h2 id="account-creation-signing-title">Sign up in the browser window</h2>
+                <p id="account-creation-signing-proxy" class="account-creation-note"></p>
                 <ol>
-                    <li>Make your account on the Jagex page that opened. It can take a moment to load.</li>
+                    <li>Make your account on the Jagex page that opened, with the details below. It can take a moment to load.</li>
                     <li>When Jagex says the account is ready, come back here and click “I've signed up”.</li>
                     <li>Sign in on the page that opens. The Launcher then adds the account to your list.</li>
                 </ol>
-                <p class="account-creation-note">Keep the browser window and the Launcher open until the account is added. The window closes by itself. If the page doesn't load, cancel and pick another proxy. If you closed the window, cancel and start again.</p>
+                <div class="account-creation-details">
+                    <div id="account-creation-email-row" class="account-creation-detail">
+                        <span class="account-creation-detail-label">Email</span>
+                        <span id="account-creation-email" class="account-creation-detail-value"></span>
+                        <button id="account-creation-copy-email" type="button" class="account-creation-cancel" aria-label="Copy the email">Copy</button>
+                    </div>
+                    <div id="account-creation-code-row" class="account-creation-detail">
+                        <span class="account-creation-detail-label">Email code</span>
+                        <span id="account-creation-code" class="account-creation-detail-value" role="status"></span>
+                        <button id="account-creation-copy-code" type="button" class="account-creation-cancel" aria-label="Copy the email code">Copy</button>
+                    </div>
+                    <div id="account-creation-name-row" class="account-creation-detail">
+                        <span class="account-creation-detail-label">Name</span>
+                        <span id="account-creation-name" class="account-creation-detail-value"></span>
+                        <button id="account-creation-other-name" type="button" class="account-creation-cancel">Other name</button>
+                        <button id="account-creation-copy-name" type="button" class="account-creation-cancel" aria-label="Copy the name">Copy</button>
+                    </div>
+                    <div id="account-creation-password-row" class="account-creation-detail">
+                        <span class="account-creation-detail-label">Password</span>
+                        <span id="account-creation-password" class="account-creation-detail-value"></span>
+                        <button id="account-creation-copy-password" type="button" class="account-creation-cancel" aria-label="Copy the password">Copy</button>
+                    </div>
+                    <div id="account-creation-birth-row" class="account-creation-detail">
+                        <span class="account-creation-detail-label">Birth date</span>
+                        <span id="account-creation-birth" class="account-creation-detail-value"></span>
+                    </div>
+                </div>
+                <p id="account-creation-details-note" class="account-creation-note"></p>
+                <p class="account-creation-note">Keep the browser window and the Launcher open until the account is added. The window closes by itself. If the page doesn't load, cancel and pick another proxy.</p>
                 <div class="account-creation-signing-buttons">
                     <button id="account-creation-signed" type="button" class="auth-submit">I've signed up</button>
+                    <button id="account-creation-skip" type="button" class="account-creation-cancel">Skip this one</button>
                     <button id="account-creation-stop" type="button" class="account-creation-cancel">Cancel</button>
                 </div>
             </section>
             <p id="account-creation-message" class="auth-error" role="alert" aria-live="polite"></p>
+            <section id="account-creation-made" class="account-creation-progress" aria-labelledby="account-creation-made-title" hidden>
+                <h2 id="account-creation-made-title">Your sign-ups</h2>
+                <p class="account-creation-note">Microbot doesn't keep these passwords. Copy them before you close the Launcher.</p>
+                <ul id="account-creation-made-list" class="account-creation-list"></ul>
+            </section>
             <section id="account-creation-progress" class="account-creation-progress" aria-labelledby="account-creation-progress-title" hidden>
                 <h2 id="account-creation-progress-title">Your new accounts</h2>
                 <ul id="account-creation-list" class="account-creation-list"></ul>

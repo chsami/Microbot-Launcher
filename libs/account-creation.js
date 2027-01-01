@@ -1,7 +1,11 @@
 const crypto = require('crypto');
 const { readDeliveries } = require('./ordered-accounts.js');
+const { newName, newMailbox, newPassword, newBirthDate } = require('./sign-up-details.js');
 
 const CREATION_PATH = '/api/account-creation';
+const INBOX_PATH = '/api/test-inbox/addresses';
+const INBOX_MINUTES = 1440;
+const CODE_WAIT_SECONDS = 25;
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_SHOWN = 100;
 const ID = /^[0-9a-f-]{32,36}$/i;
@@ -55,6 +59,8 @@ function creationStateOf(data, deliveries = {}) {
 module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFile, newKey = () => crypto.randomUUID() }) {
     let unanswered = null;
     let listed = [];
+    let ownInbox = false;
+    const inboxes = new Set();
 
     const arrivedOf = (accounts) => {
         const before = unanswered?.lost ? unanswered.listed : null;
@@ -89,6 +95,7 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         try {
             const { data } = await auth.request({ method: 'get', path: CREATION_PATH, timeout: REQUEST_TIMEOUT_MS });
             const state = creationStateOf(data, deliveries());
+            ownInbox = state.allowed && !state.proxyRequired;
             return { available: true, state, arrived: arrivedOf(state.accounts) };
         } catch (error) {
             if ([401, 403, 404].includes(error?.response?.status)) return { available: false };
@@ -118,6 +125,57 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
             }
             unanswered = null;
             return { error: describe(error) };
+        }
+    });
+
+    const newInbox = async () => {
+        if (!ownInbox) return null;
+        try {
+            const { data } = await auth.request({
+                method: 'post',
+                path: INBOX_PATH,
+                data: { localPart: newMailbox(), ttlMinutes: INBOX_MINUTES },
+                timeout: REQUEST_TIMEOUT_MS
+            });
+            if (!ID.test(text(data?.id)) || !text(data?.address)) throw new Error('no address');
+            inboxes.add(data.id);
+            return { id: data.id, address: data.address };
+        } catch (error) {
+            log.warn(`Could not get an email address for a sign-up: ${error?.response?.status || error?.code || 'no answer'}`);
+            return null;
+        }
+    };
+
+    ipcMain.handle('account-creation:details', async () => {
+        const inbox = await newInbox();
+        return {
+            name: newName(),
+            password: newPassword(),
+            birthDate: ownInbox ? newBirthDate() : '',
+            email: inbox?.address || '',
+            inbox: inbox?.id || '',
+            inboxFailed: ownInbox && !inbox
+        };
+    });
+
+    ipcMain.handle('account-creation:name', () => newName());
+
+    ipcMain.handle('account-creation:code', async (_event, payload) => {
+        const id = text(payload?.inbox);
+        if (!inboxes.has(id)) return { gone: true };
+        const after = whole(payload?.after);
+        try {
+            const { data } = await auth.request({
+                method: 'get',
+                path: `${INBOX_PATH}/${id}/messages/next?after=${after}&wait=${CODE_WAIT_SECONDS}`,
+                timeout: REQUEST_TIMEOUT_MS + CODE_WAIT_SECONDS * 1000
+            });
+            if (!data) return { after };
+            return { after: whole(data.seq), code: text(data.kind).toLowerCase() === 'code' ? text(data.value) : '' };
+        } catch (error) {
+            const status = error?.response?.status;
+            if ([401, 403, 404, 410].includes(status)) return { gone: true };
+            return { after, failed: true };
         }
     });
 

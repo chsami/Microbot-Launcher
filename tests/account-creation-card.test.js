@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const cheerio = require('cheerio');
-const { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
+const { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, codeText, loginText, tutorialOffer, itemView, nextPoll, hintText } = require('../account-creation-card.js');
 
 const SUPPORTER = { proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 5, tutorialWithProxy: false, tutorialWithoutProxy: false, accounts: [] };
 const ADMIN = { ...SUPPORTER, proxyRequired: false, openLimit: null, dailyLimit: null, leftToday: null, tutorialWithoutProxy: true };
@@ -83,10 +83,22 @@ test('asks again only while something still happens', () => {
     expect(hintText([])).toBe('');
 });
 
-test('signing up yourself takes the one proxy that is picked', () => {
-    expect(readSelf({ value: 'saved:198.51.100.7:1080:me:pw', typed: '' }, parse)).toEqual({ proxy: '198.51.100.7:1080:me:pw' });
-    expect(readSelf({ value: 'typed', typed: ' 198.51.100.8:1080 ' }, parse)).toEqual({ proxy: '198.51.100.8:1080' });
-    expect(readSelf({ value: '', typed: '' }, parse)).toEqual({ error: 'Pick a proxy first.' });
-    expect(readSelf({ value: 'each', typed: '' }, parse)).toEqual({ error: TEXT.selfOne });
-    expect(readSelf({ value: 'microbot', typed: '' }, parse)).toEqual({ error: TEXT.selfOwnProxy });
+test('signing up yourself takes a proxy of your own for every account', () => {
+    const own = { value: 'saved:198.51.100.7:1080:me:pw', typed: '' };
+    expect(readSelf([own, { value: 'typed', typed: ' 198.51.100.8:1080 ' }], parse)).toEqual({ proxies: ['198.51.100.7:1080:me:pw', '198.51.100.8:1080'] });
+    expect(readSelf([{ value: '', typed: '' }], parse)).toEqual({ error: 'Pick a proxy first.', wrong: 0 });
+    expect(readSelf([{ value: 'microbot', typed: '' }], parse)).toEqual({ error: TEXT.selfOwnProxy(1, false), wrong: 0 });
+    expect(readSelf([own, { value: 'microbot', typed: '' }], parse)).toEqual({ error: TEXT.selfOwnProxy(2, true), wrong: 1 });
+});
+
+test('says what happens with the email code', () => {
+    expect(codeText({ code: '', problem: '', since: 0 }, 1000)).toBe(TEXT.codeWaiting);
+    expect(codeText({ code: '', problem: '', since: 0 }, 200000)).toBe(TEXT.codeSlow);
+    expect(codeText({ code: '', problem: 'codeGone', since: 0 }, 0)).toBe(TEXT.codeGone);
+    expect(codeText({ code: '48213', problem: 'codeFailed', since: 0 }, 200000)).toBe('48213');
+});
+
+test('the copied details leave out an email we did not give', () => {
+    expect(loginText({ email: 'a@b.c', name: 'N', password: 'P' })).toBe('Email: a@b.c\nName: N\nPassword: P');
+    expect(loginText({ email: '', name: 'N', password: 'P' })).toBe('Name: N\nPassword: P');
 });

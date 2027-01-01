@@ -142,4 +142,54 @@ describe('account-creation', () => {
         request.mockRejectedValue(refused(409, { code: 'not-waiting', message: 'It already started.' }));
         expect(await handlers.cancel({}, ID)).toEqual({ error: 'It already started.' });
     });
+
+    const INBOX = '1f8fad5b-d9cb-469f-a165-70867728950e';
+    const asAdmin = async () => {
+        request.mockResolvedValueOnce({ data: { ...STATE, proxyRequired: false } });
+        await handlers.state();
+        request.mockResolvedValueOnce({ data: { id: INBOX, address: 'annahill4821@inbox.test', expiresAt: 'x' } });
+        return handlers.details();
+    };
+
+    test('an admin gets an email address and its code, and nobody reads another address', async () => {
+        expect(await asAdmin()).toMatchObject({ email: 'annahill4821@inbox.test', inbox: INBOX, inboxFailed: false });
+        expect(request.mock.calls[1][0]).toMatchObject({ method: 'post', path: '/api/test-inbox/addresses', data: { ttlMinutes: 1440 } });
+        expect(request.mock.calls[1][0].data.localPart).toMatch(/^[a-z]{5,8}\d{4}$/);
+        request.mockResolvedValueOnce({ status: 204, data: '' });
+        expect(await handlers.code({}, { inbox: INBOX, after: 0 })).toEqual({ after: 0 });
+        request.mockResolvedValueOnce({ data: { seq: 7, kind: 'OtherLink', value: 'https://x.test' } });
+        expect(await handlers.code({}, { inbox: INBOX, after: 0 })).toEqual({ after: 7, code: '' });
+        request.mockResolvedValueOnce({ data: { seq: 8, kind: 'Code', value: '48213' } });
+        expect(await handlers.code({}, { inbox: INBOX, after: 7 })).toEqual({ after: 8, code: '48213' });
+        expect(request.mock.calls.at(-1)[0].path).toBe(`/api/test-inbox/addresses/${INBOX}/messages/next?after=7&wait=25`);
+        request.mockRejectedValueOnce(refused(503));
+        expect(await handlers.code({}, { inbox: INBOX, after: 8 })).toEqual({ after: 8, failed: true });
+        request.mockRejectedValueOnce(refused(410));
+        expect(await handlers.code({}, { inbox: INBOX, after: 8 })).toEqual({ gone: true });
+        const asked = request.mock.calls.length;
+        expect(await handlers.code({}, { inbox: ID, after: 0 })).toEqual({ gone: true });
+        expect(request.mock.calls.length).toBe(asked);
+    });
+
+    test('a supporter uses an own email address, and an admin too when none can be made', async () => {
+        request.mockResolvedValueOnce({ data: STATE });
+        await handlers.state();
+        const details = await handlers.details();
+        expect(details).toMatchObject({ email: '', inbox: '', inboxFailed: false, birthDate: '' });
+        expect(request).toHaveBeenCalledTimes(1);
+        request.mockResolvedValueOnce({ data: { ...STATE, proxyRequired: false } });
+        await handlers.state();
+        request.mockRejectedValueOnce(refused(500));
+        expect(await handlers.details()).toMatchObject({ email: '', inboxFailed: true });
+        expect(logged()).not.toContain(details.password);
+    });
+
+    test('the suggested name and password fit what Jagex takes', async () => {
+        for (let count = 0; count < 200; count++) {
+            const { name, password } = await handlers.details();
+            expect(name).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{4}$/);
+            expect(name.length).toBeLessThanOrEqual(12);
+            expect(password).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{16}$/);
+        }
+    });
 });
