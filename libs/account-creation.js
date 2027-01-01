@@ -44,7 +44,6 @@ function creationStateOf(data, deliveries = {}) {
     return {
         allowed: data?.allowed === true,
         reason: text(data?.reason),
-        proxyRequired: data?.proxyRequired !== false,
         maxPerRequest: whole(data?.maxPerRequest),
         openLimit: Number.isInteger(data?.openLimit) ? data.openLimit : null,
         dailyLimit: data?.dailyLimit === null ? null : whole(data?.dailyLimit),
@@ -52,6 +51,7 @@ function creationStateOf(data, deliveries = {}) {
         limitMessage: text(data?.limitMessage),
         tutorialWithProxy: data?.tutorialWithProxy === true,
         tutorialWithoutProxy: data?.tutorialWithoutProxy === true,
+        inbox: data?.inbox === true,
         accounts
     };
 }
@@ -59,8 +59,9 @@ function creationStateOf(data, deliveries = {}) {
 module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFile, newKey = () => crypto.randomUUID() }) {
     let unanswered = null;
     let listed = [];
-    let ownInbox = false;
-    const inboxes = new Set();
+    let inboxOwner = '';
+    const inboxes = new Map();
+    const hasInbox = () => Boolean(inboxOwner) && inboxOwner === auth?.email();
 
     const arrivedOf = (accounts) => {
         const before = unanswered?.lost ? unanswered.listed : null;
@@ -91,14 +92,18 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
     };
 
     ipcMain.handle('account-creation:state', async () => {
-        if (!auth?.email()) return { available: false };
+        const email = auth?.email();
+        if (!email) return { available: false };
         try {
             const { data } = await auth.request({ method: 'get', path: CREATION_PATH, timeout: REQUEST_TIMEOUT_MS });
             const state = creationStateOf(data, deliveries());
-            ownInbox = state.allowed && !state.proxyRequired;
-            return { available: true, state, arrived: arrivedOf(state.accounts) };
+            inboxOwner = state.allowed && state.inbox ? email : '';
+            return { available: true, email, state, arrived: arrivedOf(state.accounts) };
         } catch (error) {
-            if ([401, 403, 404].includes(error?.response?.status)) return { available: false };
+            if ([401, 403, 404].includes(error?.response?.status)) {
+                inboxOwner = '';
+                return { available: false };
+            }
             return { error: describe(error) };
         }
     });
@@ -129,7 +134,8 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
     });
 
     const newInbox = async () => {
-        if (!ownInbox) return null;
+        if (!hasInbox()) return null;
+        const email = auth.email();
         try {
             const { data } = await auth.request({
                 method: 'post',
@@ -138,7 +144,7 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
                 timeout: REQUEST_TIMEOUT_MS
             });
             if (!ID.test(text(data?.id)) || !text(data?.address)) throw new Error('no address');
-            inboxes.add(data.id);
+            inboxes.set(data.id, email);
             return { id: data.id, address: data.address };
         } catch (error) {
             log.warn(`Could not get an email address for a sign-up: ${error?.response?.status || error?.code || 'no answer'}`);
@@ -147,14 +153,15 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
     };
 
     ipcMain.handle('account-creation:details', async () => {
+        const offered = hasInbox();
         const inbox = await newInbox();
         return {
             name: newName(),
             password: newPassword(),
-            birthDate: ownInbox ? newBirthDate() : '',
+            birthDate: offered ? newBirthDate() : '',
             email: inbox?.address || '',
             inbox: inbox?.id || '',
-            inboxFailed: ownInbox && !inbox
+            inboxFailed: offered && !inbox
         };
     });
 
@@ -162,8 +169,9 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
 
     ipcMain.handle('account-creation:code', async (_event, payload) => {
         const id = text(payload?.inbox);
-        if (!inboxes.has(id)) return { gone: true };
         const after = whole(payload?.after);
+        if (!auth?.email()) return { after, failed: true };
+        if (!inboxes.has(id) || inboxes.get(id) !== auth.email()) return { gone: true };
         try {
             const { data } = await auth.request({
                 method: 'get',
@@ -174,7 +182,7 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
             return { after: whole(data.seq), code: text(data.kind).toLowerCase() === 'code' ? text(data.value) : '' };
         } catch (error) {
             const status = error?.response?.status;
-            if ([401, 403, 404, 410].includes(status)) return { gone: true };
+            if ([403, 404, 410].includes(status)) return { gone: true };
             return { after, failed: true };
         }
     });

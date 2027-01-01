@@ -8,7 +8,7 @@ const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const DELIVERY = 'created-0f8fad5bd9cb469fa16570867728950e';
 const PROXY = '198.51.100.7:1080:player:s3cret';
 const STATE = {
-    allowed: true, reason: null, proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 4,
+    allowed: true, reason: null, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 4,
     tutorialWithProxy: false, tutorialWithoutProxy: false,
     accounts: [{ id: ID, status: 'ready', message: 'Ready.', canCancel: false, proxy: '198.51.100.7:1080', requestedAt: '2026-01-01T00:00:00Z' }]
 };
@@ -67,7 +67,7 @@ describe('account-creation', () => {
         expect(creationStateOf({ allowed: true, dailyLimit: null, leftToday: null })).toMatchObject({ dailyLimit: null, leftToday: null });
         expect(creationStateOf({ limitMessage: 'You used all 3 tries for today.' }).limitMessage).toBe('You used all 3 tries for today.');
         expect(creationStateOf({ limitMessage: null }).limitMessage).toBe('');
-        expect(creationStateOf(null)).toMatchObject({ allowed: false, proxyRequired: true, maxPerRequest: 0, leftToday: 0, accounts: [] });
+        expect(creationStateOf(null)).toMatchObject({ allowed: false, inbox: false, maxPerRequest: 0, leftToday: 0, accounts: [] });
         expect(creationStateOf({ accounts: [{ id: '../x' }, null] }).accounts).toEqual([]);
     });
 
@@ -145,7 +145,7 @@ describe('account-creation', () => {
 
     const INBOX = '1f8fad5b-d9cb-469f-a165-70867728950e';
     const asAdmin = async () => {
-        request.mockResolvedValueOnce({ data: { ...STATE, proxyRequired: false } });
+        request.mockResolvedValueOnce({ data: { ...STATE, inbox: true } });
         await handlers.state();
         request.mockResolvedValueOnce({ data: { id: INBOX, address: 'annahill4821@inbox.test', expiresAt: 'x' } });
         return handlers.details();
@@ -171,13 +171,28 @@ describe('account-creation', () => {
         expect(request.mock.calls.length).toBe(asked);
     });
 
+    test('the email address belongs to the one who was signed in', async () => {
+        await asAdmin();
+        email = null;
+        expect(await handlers.code({}, { inbox: INBOX, after: 3 })).toEqual({ after: 3, failed: true });
+        email = 'other@example.com';
+        const asked = request.mock.calls.length;
+        expect(await handlers.code({}, { inbox: INBOX, after: 3 })).toEqual({ gone: true });
+        expect(await handlers.details()).toMatchObject({ email: '', birthDate: '', inboxFailed: false });
+        expect(request.mock.calls.length).toBe(asked);
+        email = 'me@example.com';
+        request.mockRejectedValueOnce(refused(403));
+        await handlers.state();
+        expect(await handlers.details()).toMatchObject({ email: '', inboxFailed: false });
+    });
+
     test('a supporter uses an own email address, and an admin too when none can be made', async () => {
         request.mockResolvedValueOnce({ data: STATE });
         await handlers.state();
         const details = await handlers.details();
         expect(details).toMatchObject({ email: '', inbox: '', inboxFailed: false, birthDate: '' });
         expect(request).toHaveBeenCalledTimes(1);
-        request.mockResolvedValueOnce({ data: { ...STATE, proxyRequired: false } });
+        request.mockResolvedValueOnce({ data: { ...STATE, inbox: true } });
         await handlers.state();
         request.mockRejectedValueOnce(refused(500));
         expect(await handlers.details()).toMatchObject({ email: '', inboxFailed: true });

@@ -2,7 +2,7 @@
     'use strict';
 
     const PICK = '';
-    const MICROBOT = 'microbot';
+    const NO_PROXY = 'none';
     const TYPED = 'typed';
     const EACH = 'each';
     const SAVED = 'saved:';
@@ -19,7 +19,7 @@
 
     const TEXT = {
         pick: 'Pick a proxy',
-        microbot: "Microbot's proxy",
+        noProxy: 'No proxy',
         typed: 'Type a proxy…',
         each: 'A different proxy for each account…',
         row: (number) => `Account ${number}`,
@@ -29,36 +29,43 @@
         limit: (left, daily) => `You can create ${left} more today (limit ${daily}).`,
         limitReached: (daily) => `You reached the limit of ${plural(daily)} a day. Try again after midnight UTC.`,
         openReached: (limit) => `You already have ${plural(limit)} in the making, the most at once. Wait until one is done.`,
-        proxyRequired: 'Every account is made through your own SOCKS5 proxy and stays linked to it.',
+        proxyPick: 'With your own SOCKS5 proxy, the account is made through it and stays linked to it. You can also pick No proxy.',
         proxySaved: 'The account is made through this proxy and stays linked to it.',
-        proxyMicrobot: 'The account arrives without a proxy. Pick one in the Launcher before you play.',
+        proxyNone: 'We make the account on our own connection and it arrives without a proxy. If you want one, pick it in the Launcher before you play.',
         tutorialSelf: 'The account starts on Tutorial Island.',
         tutorialUs: 'This takes about 30 minutes more for each account.',
         tutorialNotYet: "We can't finish Tutorial Island on your own proxy yet, so you do it yourself.",
+        tutorialNoProxy: "We can't finish Tutorial Island for an account without a proxy, so you do it yourself.",
         missingProxy: (number, many) => (many ? `Pick a proxy for account ${number}.` : 'Pick a proxy first.'),
         badProxy: (number, many) => `${many ? `The proxy of account ${number}` : 'That'} isn't a SOCKS5 proxy we can read. Use host:port:user:password or host:port.`,
         selfOwnProxy: (number, many) => (many ? `Pick one of your own proxies for account ${number} to sign up yourself.` : 'Pick one of your own proxies to sign up yourself.'),
         selfAdded: (count) => (count === 1 ? 'Your account is in your list, linked to its proxy.' : `${count} accounts are in your list, each linked to its proxy.`),
-        selfCancelled: 'Cancelled. If you already made the account, add it with the normal Jagex login.',
+        selfStopped: 'Stopped. If you already made the account, add it with the normal Jagex login.',
         selfNotOpen: 'The browser is still opening. Try again in a few seconds.',
         selfTitle: (number, many) => (many > 1 ? `Account ${number} of ${many}: sign up in the browser window` : 'Sign up in the browser window'),
         selfProxy: (label) => `Proxy: ${label}`,
         selfSigned: "I've signed up",
         selfAgain: 'Try again',
-        selfStop: (many) => (many > 1 ? 'Stop' : 'Cancel'),
+        selfStop: 'Stop',
+        selfStopping: 'Stopping…',
         selfSkip: 'Skip this one',
+        selfFailed: (number, many) => (many > 1 ? `Account ${number} of ${many} wasn't added` : "The account wasn't added"),
+        selfUnexpected: 'Something went wrong in the Launcher. Try again.',
+        selfSignedOut: 'You signed out of Microbot, so the next sign-up did not start.',
+        signedOut: 'Sign in to Microbot to create accounts.',
         ownEmail: 'Use your own email address. Jagex sends the code there.',
         noInbox: "We couldn't make an email address for you. Use your own, Jagex sends the code there.",
         preparing: 'Getting your details…',
         codeWaiting: 'Waiting for the email from Jagex. The code shows up here.',
         codeSlow: 'No code yet. Check that you used the email address above, then ask Jagex to send it again.',
         codeFailed: "Can't reach Microbot for the code. Trying again…",
-        codeGone: "We can't read this email address any more. Cancel and start again to get a new one.",
+        codeGone: "We can't read this email address any more. Stop and start again to get a new one.",
         detailsNote: 'You can use other details too. Copy the password before you go on.',
         copy: 'Copy',
         copied: 'Copied',
         copyFailed: "Couldn't copy it. Select the text and copy it yourself.",
         copyLogin: 'Copy details',
+        copyLoginOf: (name) => `Copy the details of ${name}`,
         madeAdded: 'Added to your account list',
         madeMissing: 'Not added',
         madeMissingMessage: 'If you finished it at Jagex, add it with the normal Jagex login.',
@@ -70,6 +77,7 @@
         expiredMessage: 'Its Jagex sign-in ended before the Launcher could add it. Contact us on Discord.',
         adding: 'Adding it to your list',
         addingMessage: "We're signing in to Jagex through its proxy. If this stays, check that the proxy works. We try again every minute.",
+        addingDirect: "We're signing in to Jagex. If this stays, check your connection. We try again every minute.",
         makingHint: (count) => `${plural(count)} in the making`,
         titles: {
             waiting: 'Waiting',
@@ -95,16 +103,16 @@
         return state.leftToday === null ? '' : TEXT.limit(state.leftToday, state.dailyLimit);
     };
 
-    const choicesFor = (state, proxies, { each = false } = {}) => [
+    const choicesFor = (proxies, { each = false } = {}) => [
         { value: PICK, label: TEXT.pick },
-        ...(state.proxyRequired ? [] : [{ value: MICROBOT, label: TEXT.microbot }]),
+        { value: NO_PROXY, label: TEXT.noProxy },
         ...proxies.map(({ address, label }) => ({ value: `${SAVED}${address}`, label })),
         { value: TYPED, label: TEXT.typed },
         ...(each ? [{ value: EACH, label: TEXT.each }] : [])
     ];
 
     const readChoice = ({ value, typed }, parse) => {
-        if (value === MICROBOT) return { proxy: null };
+        if (value === NO_PROXY) return { proxy: null };
         if (value.startsWith(SAVED)) return { proxy: value.slice(SAVED.length) };
         if (value === TYPED && typed.trim()) {
             const proxy = parse(typed)?.address;
@@ -133,18 +141,23 @@
         return now - since > SLOW_CODE_MS ? TEXT.codeSlow : TEXT.codeWaiting;
     };
 
-    const loginText = ({ email, name, password }) =>
-        [email && `Email: ${email}`, `Name: ${name}`, `Password: ${password}`].filter(Boolean).join('\n');
+    const loginText = ({ email, name, password, birthDate }) =>
+        [email && `Email: ${email}`, `Name: ${name}`, `Password: ${password}`, birthDate && `Birth date: ${birthDate}`].filter(Boolean).join('\n');
 
-    const tutorialOffer = (state, values) => {
-        const own = values.some((value) => value !== MICROBOT);
-        const direct = values.some((value) => value === MICROBOT);
-        return (!own || state.tutorialWithProxy) && (!direct || state.tutorialWithoutProxy);
+    const tutorialRefusal = (state, values) => {
+        if (!state.tutorialWithoutProxy && values.includes(NO_PROXY)) return TEXT.tutorialNoProxy;
+        if (!state.tutorialWithProxy && values.some((value) => value !== NO_PROXY)) return TEXT.tutorialNotYet;
+        return '';
+    };
+
+    const proxyNote = (values) => {
+        if (values.includes(NO_PROXY)) return TEXT.proxyNone;
+        return values.every((value) => value === PICK) ? TEXT.proxyPick : TEXT.proxySaved;
     };
 
     const progressOf = (account) => {
         const { status, message, delivery } = account;
-        if (isUndelivered(account)) return { kind: 'active', title: TEXT.adding, message: TEXT.addingMessage };
+        if (isUndelivered(account)) return { kind: 'active', title: TEXT.adding, message: account.proxy ? TEXT.addingMessage : TEXT.addingDirect };
         if (status === 'ready' && delivery === 'expired') return { kind: 'failed', title: TEXT.expired, message: TEXT.expiredMessage };
         if (status === 'ready') return { kind: 'ready', title: TEXT.added, message };
         return { kind: status === 'failed' ? 'failed' : 'active', title: TEXT.titles[status] || status, message };
@@ -168,7 +181,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, codeText, loginText, tutorialOffer, itemView, nextPoll, hintText };
+        module.exports = { TEXT, canCreate, limitText, choicesFor, readProxies, readSelf, codeText, loginText, tutorialRefusal, proxyNote, itemView, nextPoll, hintText };
         return;
     }
 
@@ -179,6 +192,7 @@
     let sending = false;
     let signing = null;
     let made = [];
+    let owner = '';
     let timer = null;
     let asking = null;
     let triedAt = 0;
@@ -245,31 +259,32 @@
     };
 
     const drawForm = () => {
-        const most = canCreate(state);
-        $('closed').hidden = state.allowed;
-        $('closed').textContent = state.reason;
-        $('form').hidden = !state.allowed || signing;
+        const allowed = Boolean(state?.allowed);
+        $('closed').hidden = allowed;
+        $('closed').textContent = state ? state.reason : TEXT.signedOut;
+        $('form').hidden = !allowed || Boolean(signing);
         $('signing').hidden = !signing;
         drawSigning();
         drawMade();
-        if (!state.allowed) return;
+        if (!allowed) return;
+        const most = canCreate(state);
         fill($('count'), Array.from({ length: Math.max(1, most) }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })));
         $('limit').textContent = limitText(state);
-        fill($('proxy'), choicesFor(state, proxies, { each: total() > 1 }));
+        fill($('proxy'), choicesFor(proxies, { each: total() > 1 }));
         while (rows.length < total()) addRow();
         rows.forEach(({ select, input }) => {
-            fill(select, choicesFor(state, proxies));
+            fill(select, choicesFor(proxies));
             input.hidden = select.value !== TYPED;
         });
         $('typed').hidden = $('proxy').value !== TYPED;
         $('each').hidden = !isEach();
         if ($('each').children.length !== total()) $('each').replaceChildren(...rows.slice(0, total()).map(({ node }) => node));
         const values = choices().map(({ value }) => value);
-        $('proxy-note').textContent = values.includes(MICROBOT) ? TEXT.proxyMicrobot : state.proxyRequired ? TEXT.proxyRequired : TEXT.proxySaved;
-        const offered = tutorialOffer(state, values);
-        $('tutorial-us').disabled = !offered;
-        if (!offered) $('tutorial-self').checked = true;
-        $('tutorial-note').textContent = !offered ? TEXT.tutorialNotYet : $('tutorial-us').checked ? TEXT.tutorialUs : TEXT.tutorialSelf;
+        $('proxy-note').textContent = proxyNote(values);
+        const refusal = tutorialRefusal(state, values);
+        $('tutorial-us').disabled = Boolean(refusal);
+        if (refusal) $('tutorial-self').checked = true;
+        $('tutorial-note').textContent = refusal || ($('tutorial-us').checked ? TEXT.tutorialUs : TEXT.tutorialSelf);
         $('submit').disabled = sending || most === 0;
         $('submit').textContent = sending ? TEXT.creating : TEXT.create(total());
     };
@@ -284,7 +299,7 @@
     };
 
     const drawList = () => {
-        const items = state.accounts.map((account) => itemView(account, proxies));
+        const items = (state?.accounts || []).map((account) => itemView(account, proxies));
         const key = JSON.stringify(items);
         if (key === drawnList) return;
         drawnList = key;
@@ -310,10 +325,11 @@
     const isOpen = () => !$('modal').classList.contains('auth-hidden');
 
     const draw = () => {
-        $('open').hidden = !state || (!state.allowed && state.accounts.length === 0);
+        const keep = Boolean(signing) || made.length > 0;
+        $('open').hidden = !keep && (!state || (!state.allowed && state.accounts.length === 0));
         $('hint').textContent = signing ? TEXT.selfHint : hintText(state?.accounts || []);
         window.microbotCharacterSelect?.refresh();
-        if (!state) {
+        if (!state && !keep) {
             if (isOpen()) close();
             return;
         }
@@ -321,13 +337,22 @@
         drawList();
     };
 
+    const belongTo = (email) => {
+        if (owner && email !== owner) {
+            made = [];
+            void leaveSignUp('stop');
+        }
+        owner = email;
+    };
+
     const ask = async () => {
         const answer = await window.electron.accountCreation.state();
         if (answer?.available === false) state = null;
         else if (answer?.state) {
             state = answer.state;
+            belongTo(answer.email);
             if (answer.arrived) say(TEXT.requested(answer.arrived), true);
-        } else if (answer?.error && isOpen()) say(answer.error);
+        } else if (answer?.error && isOpen() && !signing) say(answer.error);
         return state;
     };
 
@@ -402,6 +427,7 @@
 
     const copy = async (text, button) => {
         const label = button.textContent;
+        const name = button.getAttribute('aria-label');
         try {
             await navigator.clipboard.writeText(text);
         } catch {
@@ -410,21 +436,31 @@
         }
         if (label === TEXT.copied) return;
         button.textContent = TEXT.copied;
+        button.setAttribute('aria-label', TEXT.copied);
         setTimeout(() => {
             button.textContent = label;
+            button.setAttribute('aria-label', name);
         }, COPIED_MS);
     };
 
     const drawSigning = () => {
-        if (!signing) return;
+        if (!signing) {
+            ['email', 'code', 'name', 'password', 'birth'].forEach((id) => {
+                $(id).textContent = '';
+            });
+            return;
+        }
         const { queue, at, details, phase } = signing;
-        const ready = phase !== 'preparing';
+        const ready = Boolean(details);
         const failed = phase === 'failed';
-        $('signing-title').textContent = TEXT.selfTitle(at + 1, queue.length);
+        $('signing-title').textContent = (failed ? TEXT.selfFailed : TEXT.selfTitle)(at + 1, queue.length);
+        $('signing-steps').hidden = failed;
+        $('signing-keep').hidden = failed;
+        $('details').hidden = failed && !ready;
         $('signing-proxy').textContent = TEXT.selfProxy(proxyLabel(queue[at]));
         $('email').textContent = !ready ? TEXT.preparing : details.email || (details.inboxFailed ? TEXT.noInbox : TEXT.ownEmail);
         $('copy-email').hidden = !ready || !details.email;
-        $('code-row').hidden = !ready || !details.inbox;
+        $('code-row').hidden = !ready || !details.inbox || failed;
         $('name-row').hidden = !ready;
         $('password-row').hidden = !ready;
         $('birth-row').hidden = !ready || !details.birthDate;
@@ -438,11 +474,11 @@
             $('birth').textContent = details.birthDate;
         }
         $('signed').textContent = failed ? TEXT.selfAgain : TEXT.selfSigned;
-        $('signed').disabled = !ready || Boolean(signing.wanted);
+        $('signed').disabled = (!ready && !failed) || Boolean(signing.wanted);
         $('skip').hidden = at + 1 >= queue.length;
-        $('skip').textContent = signing.wanted === 'next' ? TEXT.cancelling : TEXT.selfSkip;
+        $('skip').textContent = signing.wanted === 'next' ? TEXT.selfStopping : TEXT.selfSkip;
         $('skip').disabled = Boolean(signing.wanted);
-        $('stop').textContent = signing.wanted === 'stop' ? TEXT.cancelling : TEXT.selfStop(queue.length);
+        $('stop').textContent = signing.wanted === 'stop' ? TEXT.selfStopping : TEXT.selfStop;
         $('stop').disabled = Boolean(signing.wanted);
     };
 
@@ -463,6 +499,7 @@
                     element('p', 'account-creation-item-proxy', TEXT.selfProxy(proxyLabel(proxy)))
                 );
                 button.type = 'button';
+                button.setAttribute('aria-label', TEXT.copyLoginOf(details.name));
                 button.addEventListener('click', () => copy(loginText(details), button));
                 node.append(text, button);
                 return node;
@@ -488,9 +525,11 @@
 
     const signUpOnce = async (run) => {
         const proxy = run.queue[run.at];
+        Object.assign(run, { error: '', code: '', problem: '' });
         if (!run.details) {
-            Object.assign(run, { phase: 'preparing', code: '', problem: '', after: 0 });
+            Object.assign(run, { phase: 'preparing', after: 0 });
             draw();
+            if (!isOpen()) open();
             const details = await window.electron.accountCreation.details();
             if (run.wanted) return { cancelled: true };
             run.details = details;
@@ -504,7 +543,7 @@
     };
 
     const askAfterFailure = (run, error) => {
-        run.phase = 'failed';
+        Object.assign(run, { phase: 'failed', error });
         draw();
         if (!isOpen()) open();
         say(error);
@@ -521,31 +560,39 @@
             refuse(error, wrong);
             return;
         }
-        const run = { queue, at: 0, details: null, wanted: '' };
+        const run = { queue, at: 0, details: null, wanted: '', error: '' };
         signing = run;
         say('');
         let added = 0;
-        let cancelled = false;
+        let stopped = false;
+        let problem = '';
         while (run.at < queue.length) {
+            if (!state) {
+                problem = TEXT.selfSignedOut;
+                break;
+            }
             let result;
             try {
                 result = await signUpOnce(run);
             } catch (failure) {
-                result = { error: failure.message };
+                console.warn('A sign-up failed', failure?.message);
+                result = { error: TEXT.selfUnexpected };
             }
             let next = run.wanted || (result?.cancelled ? 'stop' : 'next');
-            if (result?.cancelled) cancelled = true;
-            else if (result?.error) next = run.wanted || (await askAfterFailure(run, result.error));
-            else {
+            problem = '';
+            if (result?.error && run.wanted) problem = result.error;
+            else if (result?.error) next = await askAfterFailure(run, result.error);
+            else if (!result?.cancelled) {
                 added += 1;
-                made.find(({ details }) => details === run.details).added = true;
+                const entry = made.find(({ details }) => details === run.details);
+                if (entry) entry.added = true;
                 window.refreshRuneliteCharacters?.();
             }
             run.wanted = '';
             run.choose = null;
-            say('');
+            say(problem);
             if (next === 'stop') {
-                cancelled = true;
+                stopped = true;
                 break;
             }
             if (next === 'again') continue;
@@ -555,8 +602,9 @@
         signing = null;
         draw();
         if (!isOpen()) open();
-        if (added) say(TEXT.selfAdded(added), true);
-        else if (cancelled) say(TEXT.selfCancelled);
+        if (problem) say(problem);
+        else if (added) say(TEXT.selfAdded(added), true);
+        else if (stopped) say(TEXT.selfStopped);
     };
 
     const signInNow = async () => {
@@ -564,7 +612,8 @@
             signing.choose('again');
             return;
         }
-        say((await window.electron.accountCreation.signIn()) ? '' : TEXT.selfNotOpen);
+        const asked = await window.electron.accountCreation.signIn().catch(() => false);
+        say(asked ? '' : TEXT.selfNotOpen);
     };
 
     const leaveSignUp = async (wanted) => {
@@ -576,7 +625,7 @@
         }
         run.wanted = wanted;
         drawSigning();
-        if (run.phase === 'preparing' || (await window.electron.cancelAuthFlow())) return;
+        if (run.phase === 'preparing' || (await window.electron.cancelAuthFlow().catch(() => false))) return;
         run.wanted = '';
         drawSigning();
     };
@@ -584,7 +633,7 @@
     const otherName = async () => {
         const details = signing?.details;
         if (!details) return;
-        details.name = await window.electron.accountCreation.name();
+        details.name = await window.electron.accountCreation.name().catch(() => details.name);
         drawSigning();
     };
 
@@ -599,17 +648,17 @@
     };
 
     const open = () => {
-        say('');
+        say(signing?.error || '');
         draw();
         $('modal').classList.remove('auth-hidden');
         document.addEventListener('keydown', closeOnEscape);
-        (state?.allowed ? $('count') : $('close')).focus();
+        (signing ? $('signed') : state?.allowed ? $('count') : $('close')).focus();
         void refresh();
     };
 
     const setProxies = (next) => {
         proxies = next;
-        if (state) draw();
+        if (state || signing || made.length) draw();
     };
 
     if (!$('modal') || !window.electron?.accountCreation) return;
