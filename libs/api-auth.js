@@ -202,20 +202,31 @@ module.exports = function setupApiAuth(deps) {
         }
         const captcha = await solveCaptcha();
         if (captcha.error) return { error: captcha.error };
-        try {
-            const { data } = await post('register', { email, password, captchaToken: captcha.token });
-            return {
-                success: true,
-                pendingVerification: true,
-                verificationEmailSent: data?.verificationEmailSent !== false,
-                user: { email }
-            };
-        } catch (error) {
-            if (error?.response?.status === 409) {
-                return { error: 'An account with this email already exists. Sign in instead.' };
+        const maxAttempts = 10;
+        let lastError;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                const { data } = await post('register', { email, password, captchaToken: captcha.token });
+                return {
+                    success: true,
+                    pendingVerification: true,
+                    verificationEmailSent: data?.verificationEmailSent !== false,
+                    user: { email }
+                };
+            } catch (error) {
+                lastError = error;
+                const status = error?.response?.status;
+                if (status === 409) {
+                    return { error: 'An account with this email already exists. Sign in instead.' };
+                }
+                if (status && status < 500) break;
+                if (attempt < maxAttempts) {
+                    log.warn(`Account creation attempt ${attempt}/${maxAttempts} failed: ${error?.message || error}. Retrying…`);
+                    await new Promise(r => setTimeout(r, 1000 * attempt));
+                }
             }
-            return { error: describeError(error, log, 'Could not create your account.') };
         }
+        return { error: describeError(lastError, log, 'Could not create your account.') };
     });
 
     ipcMain.handle('auth:resend-verification', async (_event, payload) => {
