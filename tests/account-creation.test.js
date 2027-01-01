@@ -8,7 +8,7 @@ const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const DELIVERY = 'created-0f8fad5bd9cb469fa16570867728950e';
 const PROXY = '198.51.100.7:1080:player:s3cret';
 const STATE = {
-    allowed: true, reason: null, proxyRequired: true, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 4,
+    allowed: true, reason: null, maxPerRequest: 10, openLimit: 3, dailyLimit: 5, leftToday: 4,
     tutorialWithProxy: false, tutorialWithoutProxy: false,
     accounts: [{ id: ID, status: 'ready', message: 'Ready.', canCancel: false, proxy: '198.51.100.7:1080', requestedAt: '2026-01-01T00:00:00Z' }]
 };
@@ -48,7 +48,7 @@ describe('account-creation', () => {
         email = 'me@example.com';
         for (const status of [401, 403, 404]) {
             request.mockRejectedValue(refused(status));
-            expect(await handlers.state()).toEqual({ available: false });
+            expect(await handlers.state()).toEqual({ available: false, email });
         }
     });
 
@@ -67,7 +67,7 @@ describe('account-creation', () => {
         expect(creationStateOf({ allowed: true, dailyLimit: null, leftToday: null })).toMatchObject({ dailyLimit: null, leftToday: null });
         expect(creationStateOf({ limitMessage: 'You used all 3 tries for today.' }).limitMessage).toBe('You used all 3 tries for today.');
         expect(creationStateOf({ limitMessage: null }).limitMessage).toBe('');
-        expect(creationStateOf(null)).toMatchObject({ allowed: false, proxyRequired: true, maxPerRequest: 0, leftToday: 0, accounts: [] });
+        expect(creationStateOf(null)).toMatchObject({ allowed: false, inbox: false, maxPerRequest: 0, leftToday: 0, accounts: [] });
         expect(creationStateOf({ accounts: [{ id: '../x' }, null] }).accounts).toEqual([]);
     });
 
@@ -141,5 +141,70 @@ describe('account-creation', () => {
         expect(request.mock.calls[0][0].path).toBe(`/api/account-creation/${ID}/cancel`);
         request.mockRejectedValue(refused(409, { code: 'not-waiting', message: 'It already started.' }));
         expect(await handlers.cancel({}, ID)).toEqual({ error: 'It already started.' });
+    });
+
+    const INBOX = '1f8fad5b-d9cb-469f-a165-70867728950e';
+    const asAdmin = async () => {
+        request.mockResolvedValueOnce({ data: { ...STATE, inbox: true } });
+        await handlers.state();
+        request.mockResolvedValueOnce({ data: { id: INBOX, address: 'annahill4821@inbox.test', expiresAt: 'x' } });
+        return handlers.details();
+    };
+
+    test('an admin gets an email address and its code, and nobody reads another address', async () => {
+        expect(await asAdmin()).toMatchObject({ email: 'annahill4821@inbox.test', inbox: INBOX, inboxFailed: false });
+        expect(request.mock.calls[1][0]).toMatchObject({ method: 'post', path: '/api/test-inbox/addresses', data: { ttlMinutes: 1440 } });
+        expect(request.mock.calls[1][0].data.localPart).toMatch(/^[a-z]{5,8}\d{4}$/);
+        request.mockResolvedValueOnce({ status: 204, data: '' });
+        expect(await handlers.code({}, { inbox: INBOX, after: 0 })).toEqual({ after: 0 });
+        request.mockResolvedValueOnce({ data: { seq: 7, kind: 'OtherLink', value: 'https://x.test' } });
+        expect(await handlers.code({}, { inbox: INBOX, after: 0 })).toEqual({ after: 7, code: '' });
+        request.mockResolvedValueOnce({ data: { seq: 8, kind: 'Code', value: '48213' } });
+        expect(await handlers.code({}, { inbox: INBOX, after: 7 })).toEqual({ after: 8, code: '48213' });
+        expect(request.mock.calls.at(-1)[0].path).toBe(`/api/test-inbox/addresses/${INBOX}/messages/next?after=7&wait=25`);
+        request.mockRejectedValueOnce(refused(503));
+        expect(await handlers.code({}, { inbox: INBOX, after: 8 })).toEqual({ after: 8, failed: true });
+        request.mockRejectedValueOnce(refused(410));
+        expect(await handlers.code({}, { inbox: INBOX, after: 8 })).toEqual({ gone: true });
+        const asked = request.mock.calls.length;
+        expect(await handlers.code({}, { inbox: ID, after: 0 })).toEqual({ gone: true });
+        expect(request.mock.calls.length).toBe(asked);
+    });
+
+    test('the email address belongs to the one who was signed in', async () => {
+        await asAdmin();
+        email = null;
+        expect(await handlers.code({}, { inbox: INBOX, after: 3 })).toEqual({ after: 3, failed: true });
+        email = 'other@example.com';
+        const asked = request.mock.calls.length;
+        expect(await handlers.code({}, { inbox: INBOX, after: 3 })).toEqual({ gone: true });
+        expect(await handlers.details()).toMatchObject({ email: '', birthDate: '', inboxFailed: false });
+        expect(request.mock.calls.length).toBe(asked);
+        email = 'me@example.com';
+        request.mockRejectedValueOnce(refused(403));
+        await handlers.state();
+        expect(await handlers.details()).toMatchObject({ email: '', inboxFailed: false });
+    });
+
+    test('a supporter uses an own email address, and an admin too when none can be made', async () => {
+        request.mockResolvedValueOnce({ data: STATE });
+        await handlers.state();
+        const details = await handlers.details();
+        expect(details).toMatchObject({ email: '', inbox: '', inboxFailed: false, birthDate: '' });
+        expect(request).toHaveBeenCalledTimes(1);
+        request.mockResolvedValueOnce({ data: { ...STATE, inbox: true } });
+        await handlers.state();
+        request.mockRejectedValueOnce(refused(500));
+        expect(await handlers.details()).toMatchObject({ email: '', inboxFailed: true });
+        expect(logged()).not.toContain(details.password);
+    });
+
+    test('the suggested name and password fit what Jagex takes', async () => {
+        for (let count = 0; count < 200; count++) {
+            const { name, password } = await handlers.details();
+            expect(name).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{4}$/);
+            expect(name.length).toBeLessThanOrEqual(12);
+            expect(password).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{16}$/);
+        }
     });
 });

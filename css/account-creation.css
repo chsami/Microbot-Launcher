@@ -134,8 +134,75 @@
     color: var(--text);
 }
 
+.account-creation-details {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-2);
+}
+
+.account-creation-detail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 6px 12px;
+    font-family: var(--body);
+    font-size: 14px;
+}
+
+.account-creation-detail + .account-creation-detail {
+    border-top: 1px solid var(--line);
+}
+
+.account-creation-detail-label {
+    flex: none;
+    width: 76px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.account-creation-detail-value {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+#account-creation-signing-proxy {
+    margin: 0 0 10px;
+}
+
+#account-creation-details-note {
+    margin: 0 0 8px;
+}
+
+#account-creation-password {
+    font-family: monospace;
+}
+
+#account-creation-code.is-code {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+#account-creation-code:not(.is-code) {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+#account-creation-made .account-creation-note {
+    margin: 0 0 8px;
+}
+
 .account-creation-signing-buttons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin-top: 14px;
