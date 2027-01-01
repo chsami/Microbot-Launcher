@@ -36,6 +36,9 @@ contextBridge.exposeInMainWorld('electron', {
         state: () => ipcRenderer.invoke('account-creation:state'),
         create: (request) => ipcRenderer.invoke('account-creation:create', request),
         cancel: (id) => ipcRenderer.invoke('account-creation:cancel', id),
+        details: () => ipcRenderer.invoke('account-creation:details'),
+        name: () => ipcRenderer.invoke('account-creation:name'),
+        code: (request) => ipcRenderer.invoke('account-creation:code', request),
         signUp: (proxy) => ipcRenderer.invoke('start-sign-up', proxy),
         signIn: () => ipcRenderer.invoke('sign-in-after-sign-up')
     },
