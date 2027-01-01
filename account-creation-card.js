@@ -31,7 +31,7 @@
         openReached: (limit) => `You already have ${plural(limit)} in the making, the most at once. Wait until one is done.`,
         proxyPick: 'With your own SOCKS5 proxy, the account is made through it and stays linked to it. You can also pick No proxy.',
         proxySaved: 'The account is made through this proxy and stays linked to it.',
-        proxyNone: 'We make the account on our own connection and it arrives without a proxy. If you want one, pick it in the Launcher before you play.',
+        proxyNone: 'With No proxy, we make the account on our own connection and it arrives without one. You can still pick one in the Launcher before you play.',
         tutorialSelf: 'The account starts on Tutorial Island.',
         tutorialUs: 'This takes about 30 minutes more for each account.',
         tutorialNotYet: "We can't finish Tutorial Island on your own proxy yet, so you do it yourself.",
@@ -325,7 +325,7 @@
     const isOpen = () => !$('modal').classList.contains('auth-hidden');
 
     const draw = () => {
-        const keep = Boolean(signing) || made.length > 0;
+        const keep = Boolean(signing) || mine().length > 0;
         $('open').hidden = !keep && (!state || (!state.allowed && state.accounts.length === 0));
         $('hint').textContent = signing ? TEXT.selfHint : hintText(state?.accounts || []);
         window.microbotCharacterSelect?.refresh();
@@ -338,23 +338,23 @@
     };
 
     const belongTo = (email) => {
-        if (owner && email !== owner) {
-            made = [];
-            void leaveSignUp('stop');
-        }
+        if (!email || email === owner) return;
         owner = email;
+        if (signing && signing.owner !== owner) void leaveSignUp('stop');
     };
 
     const ask = async () => {
         const answer = await window.electron.accountCreation.state();
+        belongTo(answer?.email);
         if (answer?.available === false) state = null;
         else if (answer?.state) {
             state = answer.state;
-            belongTo(answer.email);
             if (answer.arrived) say(TEXT.requested(answer.arrived), true);
         } else if (answer?.error && isOpen() && !signing) say(answer.error);
         return state;
     };
+
+    const mine = () => made.filter((entry) => entry.owner === owner);
 
     const addFinished = async () => {
         const waiting = state.accounts.filter(isUndelivered);
@@ -450,7 +450,8 @@
             });
             return;
         }
-        const { queue, at, details, phase } = signing;
+        const { queue, at, phase } = signing;
+        const details = signing.owner === owner ? signing.details : null;
         const ready = Boolean(details);
         const failed = phase === 'failed';
         $('signing-title').textContent = (failed ? TEXT.selfFailed : TEXT.selfTitle)(at + 1, queue.length);
@@ -458,21 +459,19 @@
         $('signing-keep').hidden = failed;
         $('details').hidden = failed && !ready;
         $('signing-proxy').textContent = TEXT.selfProxy(proxyLabel(queue[at]));
-        $('email').textContent = !ready ? TEXT.preparing : details.email || (details.inboxFailed ? TEXT.noInbox : TEXT.ownEmail);
+        $('email').textContent = !ready ? (signing.wanted ? TEXT.selfStopping : TEXT.preparing) : details.email || (details.inboxFailed ? TEXT.noInbox : TEXT.ownEmail);
         $('copy-email').hidden = !ready || !details.email;
         $('code-row').hidden = !ready || !details.inbox || failed;
         $('name-row').hidden = !ready;
         $('password-row').hidden = !ready;
         $('birth-row').hidden = !ready || !details.birthDate;
         $('details-note').textContent = ready ? TEXT.detailsNote : '';
-        if (ready) {
-            $('code').textContent = codeText(signing, Date.now());
-            $('code').classList.toggle('is-code', Boolean(signing.code));
-            $('copy-code').hidden = !signing.code;
-            $('name').textContent = details.name;
-            $('password').textContent = details.password;
-            $('birth').textContent = details.birthDate;
-        }
+        $('code').textContent = ready ? codeText(signing, Date.now()) : '';
+        $('code').classList.toggle('is-code', ready && Boolean(signing.code));
+        $('copy-code').hidden = !signing.code;
+        $('name').textContent = details?.name || '';
+        $('password').textContent = details?.password || '';
+        $('birth').textContent = details?.birthDate || '';
         $('signed').textContent = failed ? TEXT.selfAgain : TEXT.selfSigned;
         $('signed').disabled = (!ready && !failed) || Boolean(signing.wanted);
         $('skip').hidden = at + 1 >= queue.length;
@@ -483,7 +482,7 @@
     };
 
     const drawMade = () => {
-        const shown = made.filter(({ details }) => details !== signing?.details);
+        const shown = mine().filter(({ details }) => details !== signing?.details);
         $('made').hidden = shown.length === 0;
         const key = JSON.stringify(shown.map(({ details, added }) => [details.name, added]));
         if ($('made-list').dataset.shown === key) return;
@@ -531,9 +530,9 @@
             draw();
             if (!isOpen()) open();
             const details = await window.electron.accountCreation.details();
-            if (run.wanted) return { cancelled: true };
+            if (run.wanted || !state) return { cancelled: true };
             run.details = details;
-            made.push({ details, proxy, added: false });
+            made.push({ owner: run.owner, details, proxy, added: false });
         }
         Object.assign(run, { phase: 'open', since: Date.now() });
         draw();
@@ -560,7 +559,7 @@
             refuse(error, wrong);
             return;
         }
-        const run = { queue, at: 0, details: null, wanted: '', error: '' };
+        const run = { owner, queue, at: 0, details: null, wanted: '', error: '' };
         signing = run;
         say('');
         let added = 0;
@@ -569,6 +568,10 @@
         while (run.at < queue.length) {
             if (!state) {
                 problem = TEXT.selfSignedOut;
+                break;
+            }
+            if (run.owner !== owner) {
+                stopped = true;
                 break;
             }
             let result;
@@ -602,7 +605,8 @@
         signing = null;
         draw();
         if (!isOpen()) open();
-        if (problem) say(problem);
+        if (run.owner !== owner) say('');
+        else if (problem) say(problem);
         else if (added) say(TEXT.selfAdded(added), true);
         else if (stopped) say(TEXT.selfStopped);
     };
@@ -648,7 +652,7 @@
     };
 
     const open = () => {
-        say(signing?.error || '');
+        say(signing?.owner === owner ? signing.error : '');
         draw();
         $('modal').classList.remove('auth-hidden');
         document.addEventListener('keydown', closeOnEscape);
@@ -658,7 +662,7 @@
 
     const setProxies = (next) => {
         proxies = next;
-        if (state || signing || made.length) draw();
+        if (state || signing || mine().length) draw();
     };
 
     if (!$('modal') || !window.electron?.accountCreation) return;

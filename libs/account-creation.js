@@ -102,9 +102,9 @@ module.exports = function setupAccountCreation({ ipcMain, log, fs, auth, stateFi
         } catch (error) {
             if ([401, 403, 404].includes(error?.response?.status)) {
                 inboxOwner = '';
-                return { available: false };
+                return { available: false, email };
             }
-            return { error: describe(error) };
+            return { email, error: describe(error) };
         }
     });
 

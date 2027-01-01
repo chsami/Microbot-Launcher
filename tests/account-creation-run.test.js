@@ -163,6 +163,22 @@ describe('signing up yourself', () => {
         expect($('password').textContent).toBe('');
     });
 
+    test('the next person sees nothing of a sign-up that is still saving, and the first one gets it back', async () => {
+        await start(2);
+        cancels = () => {};
+        await click('skip');
+        await refresh({ email: 'other@example.com', error: 'No answer.' });
+        expect($('password').textContent).toBe('');
+        expect($('email').textContent).toBe(TEXT.selfStopping);
+        expect(textOf($('made-list'))).not.toContain('Name1');
+        await end({ added: 1 });
+        expect(signUps.length).toBe(1);
+        expect($('made').hidden).toBe(true);
+        await refresh({ available: true, email: 'me@example.com', state: STATE });
+        expect(textOf($('made-list'))).toContain('a1@inbox.test');
+        expect(textOf($('made-list'))).toContain(TEXT.madeAdded);
+    });
+
     test('details that can not be made are asked again', async () => {
         const works = details;
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});

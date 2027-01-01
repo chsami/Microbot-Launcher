@@ -48,7 +48,7 @@ describe('account-creation', () => {
         email = 'me@example.com';
         for (const status of [401, 403, 404]) {
             request.mockRejectedValue(refused(status));
-            expect(await handlers.state()).toEqual({ available: false });
+            expect(await handlers.state()).toEqual({ available: false, email });
         }
     });
 
