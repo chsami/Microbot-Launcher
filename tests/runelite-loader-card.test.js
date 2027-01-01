@@ -174,7 +174,7 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
     let findResult;
 
     function loadCard(states) {
-        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later', 'runelite-play', 'runelite-play-label', 'runelite-play-icon', 'runelite-play-error'];
+        const ids = ['launcher-mode', 'runelite-view', 'runelite-loader', 'runelite-loader-hint', 'runelite-loader-note', 'runelite-loader-starts', 'runelite-loader-starts-label', 'runelite-loader-change', 'runelite-loader-open', 'runelite-loader-error', 'runelite-loader-action', 'runelite-loader-remove', 'session-recorder-recordings', 'session-recorder-back', 'website', 'runelite-stage', 'runelite-stage-intro', 'runelite-loader-later', 'runelite-play', 'runelite-play-label', 'runelite-play-icon', 'runelite-play-error'];
         const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
         const options = [fakeElement({ dataset: { mode: 'client' } }), fakeElement({ dataset: { mode: 'runelite' } })];
         const sidebar = fakeElement();
@@ -313,21 +313,22 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         expect(card.elements['runelite-loader-later'].hidden).toBe(true);
     });
 
-    test('Your recordings uncovers the website; the same button or the tab brings the stage back', async () => {
+    test('Your recordings uncovers the website; Back to Microbot++ or the tab brings the stage back', async () => {
         const card = loadCard([{ visible: true, state: 'added', mode: 'runelite' }]);
         await flush();
         const stage = card.elements['runelite-stage'];
         const link = card.elements['session-recorder-recordings'];
+        const back = card.elements['session-recorder-back'];
+        expect(back.hidden).toBe(true);
 
         link.click();
         await flush();
         expect(stage.hidden).toBe(true);
-        expect(link.textContent).toBe('Back to Microbot++');
+        expect(back.hidden).toBe(false);
 
-        link.click();
-        await flush();
+        back.click();
         expect(stage.hidden).toBe(false);
-        expect(link.textContent).toBe('Your recordings');
+        expect(back.hidden).toBe(true);
 
         link.click();
         await flush();

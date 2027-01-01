@@ -71,6 +71,14 @@ describe('account card', () => {
         expect(elements['signin-btn'].classList.has('hidden')).toBe(false);
     });
 
+    test('signed in, what belongs to the account is in the menu of its email', () => {
+        const $ = cheerio.load(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+        expect($('#session-menu-btn #session-email').length).toBe(1);
+        expect($('#session-menu-btn').attr('popovertarget')).toBe('account-menu');
+        expect($('#account-menu[popover]').find('#account-menu-info, #change-password-btn, #signout-btn').length).toBe(3);
+        expect($('#account-menu #signin-btn').length).toBe(0);
+    });
+
     test('sits in the logo header, with the dashboard start switch outside it', () => {
         const $ = cheerio.load(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
         expect($('.game-logo #user-session #signout-btn').length).toBe(1);

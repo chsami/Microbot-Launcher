@@ -354,6 +354,8 @@ function updateSessionEmail(email) {
     toggleClass(sessionContainer, 'signed-in', signedIn);
     emailLabel.textContent = signedIn ? currentSessionEmail : 'Microbot account (optional)';
     emailLabel.title = signedIn ? currentSessionEmail : 'Sign in or create a free account';
+    const menuButton = $('session-menu-btn');
+    if (menuButton) menuButton.disabled = !signedIn;
     toggleClass($('signin-btn'), 'hidden', signedIn);
     toggleClass($('signout-btn'), 'hidden', !signedIn);
     toggleClass($('change-password-btn'), 'hidden', !signedIn || !mockAuthEnabled);
@@ -575,6 +577,7 @@ function setupAuthUI() {
     $('signin-btn')?.addEventListener('click', showAuthModal);
     $('auth-dismiss')?.addEventListener('click', hideAuthModal);
     $('account-info-btn')?.addEventListener('click', showAccountInfo);
+    $('account-menu-info')?.addEventListener('click', showAccountInfo);
     $('auth-account-info')?.addEventListener('click', showAccountInfo);
     $('account-info-close')?.addEventListener('click', hideAccountInfo);
     $('account-info-create')?.addEventListener('click', showCreateAccountFromInfo);

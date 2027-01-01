@@ -39,6 +39,19 @@
         return (account && view.proxies.find(({ id }) => id === account.proxyId)) || null;
     };
 
+    /** The proxies the chosen account can use, as the sidebar offers them. */
+    const choicesOf = (view, chosen) => {
+        const account = view.accounts.find(({ id }) => id === chosen);
+        if (!account) return { value: view.summary, gem: '', choices: [] };
+        const used = proxyOf(view, account.id);
+        const own = { id: '', name: TEXT.ownIp, gem: '' };
+        return {
+            value: used ? used.name : TEXT.ownIp,
+            gem: used ? used.gem : '',
+            choices: view.proxies.length ? [own, ...view.proxies].map(({ id, name, gem }) => ({ id, name, gem, selected: id === account.proxyId })) : []
+        };
+    };
+
     const startSentence = (data) => {
         const view = linksView(data);
         const account = view.accounts.find(({ id }) => id === data?.chosen);
@@ -54,7 +67,7 @@
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, GEMS, linksView, proxyOf, startSentence, clamp, curve };
+        module.exports = { TEXT, GEMS, linksView, proxyOf, choicesOf, startSentence, clamp, curve };
         return;
     }
 
@@ -69,6 +82,8 @@
     let dragEnded = false;
     let message = '';
     let drawn = '';
+    let chosen = null;
+    let drawnChoices = '';
 
     const element = (name, className, text = '') => {
         const node = document.createElement(name);
@@ -232,12 +247,53 @@
         $('proxy-links-open').focus();
     };
 
+    const chooseProxy = async (proxyId) => {
+        const error = link && !disabled ? await link(chosen, proxyId) : '';
+        $('account-proxy-error').textContent = error || '';
+    };
+
+    const named = (node, { name, gem }) => {
+        const label = element('span', 'proxy-choice-name', name);
+        node.title = name;
+        if (!gem) return node.replaceChildren(label);
+        const stone = element('i', 'link-gem');
+        stone.style.setProperty('--gem', gem);
+        node.replaceChildren(stone, label);
+    };
+
+    /** The proxy of the chosen account, on its card in the sidebar. */
+    const drawChoices = () => {
+        const { value, gem, choices } = choicesOf(view, chosen);
+        const key = JSON.stringify([chosen, value, gem, choices, disabled]);
+        if (key === drawnChoices) return;
+        if (JSON.parse(drawnChoices || '[]')[0] !== chosen) $('account-proxy-error').textContent = '';
+        drawnChoices = key;
+        named($('account-proxy-value'), { name: value, gem });
+        const box = $('account-proxy-choices');
+        const held = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+        box.hidden = !choices.length;
+        box.replaceChildren(
+            ...choices.map((choice) => {
+                const node = element('button', 'proxy-choice');
+                node.type = 'button';
+                node.dataset.id = choice.id;
+                node.disabled = disabled;
+                node.setAttribute('aria-pressed', String(choice.selected));
+                named(node, choice);
+                node.addEventListener('click', () => !choice.selected && chooseProxy(choice.id));
+                return node;
+            })
+        );
+        if (held !== null) [...box.children].find((node) => node.dataset.id === held)?.focus();
+    };
+
     const show = (next) => {
         view = linksView(next.data);
         link = next.link;
         disabled = Boolean(next.disabled);
-        $('proxy-links-open').hidden = !next.shown;
-        $('proxy-links-hint').textContent = view.summary;
+        chosen = next.data?.chosen || null;
+        $('account-proxy').hidden = !next.shown;
+        drawChoices();
         if (!next.shown) $('proxy-links').hidden = true;
         draw();
     };

@@ -5,7 +5,7 @@
 
     const TEXT = {
         rowIdle: 'Record how you move, click and type',
-        rowStyles: (names) => `${names.length === 1 ? names[0] : `${names.length} styles`}. Record or manage`,
+        rowStyles: (names) => (names.length === 1 ? `Mouse style: ${names[0]}` : `${names.length} mouse styles`),
         rowRecording: (time) => `Recording, ${time}`,
         rowReview: 'A recording is waiting to be saved.',
         record: 'Record',

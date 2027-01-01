@@ -4,6 +4,7 @@
     const TEXT = {
         pickMode: 'Game mode',
         pickBuild: 'Build',
+        notSet: 'Not set',
         next: 'For the next Jagex account you add.',
         unset: 'Pick what this account should become.',
         saved: 'Saved in its memory file.',
@@ -42,6 +43,7 @@
             modeSet: Boolean(modeName),
             buildSet: Boolean(buildName),
             names: [modeName, buildName].filter(Boolean),
+            value: [modeName, buildName].filter(Boolean).join(', ') || TEXT.notSet,
             levels,
             about,
             note,
@@ -240,8 +242,10 @@
         label($('account-mode-button'), view.modeLabel, view.modeSet, view.modeIcon);
         label($('account-build-button'), view.buildLabel, view.buildSet, null);
         ['mode', 'build'].forEach((kind) => ($(`account-${kind}-button`).disabled = target.disabled));
+        $('account-type-value').textContent = view.value;
+        $('account-type-value').title = view.value;
         $('account-type-note').textContent = view.note;
-        $('account-type-error').textContent = view.error;
+        $('account-type-error').textContent = box.hidden ? '' : view.error;
         $('account-memory-open').hidden = !view.canOpenFile;
         renderForge(view);
     };

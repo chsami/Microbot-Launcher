@@ -5,7 +5,7 @@ const plan = (extra) => ({ modes: types.MODES, builds: types.BUILDS, mode: '', b
 
 describe('account type on the Microbot++ tab', () => {
     test('nothing picked yet', () => {
-        expect(typeView(plan(), { name: 'Emberfen' })).toMatchObject({ modeLabel: 'Game mode', buildLabel: 'Build', names: [], levels: [], note: TEXT.unset, canOpenFile: true, memoryTitle: 'Memory of Emberfen' });
+        expect(typeView(plan(), { name: 'Emberfen' })).toMatchObject({ modeLabel: 'Game mode', buildLabel: 'Build', names: [], value: 'Not set', levels: [], note: TEXT.unset, canOpenFile: true, memoryTitle: 'Memory of Emberfen' });
     });
 
     test('without a character the pick is for the next account, which has no file yet', () => {
@@ -20,7 +20,7 @@ describe('account type on the Microbot++ tab', () => {
     });
 
     test('names and levels from the edited file show as written', () => {
-        expect(typeView(plan({ mode: 'regular', ownBuild: 'Karambwan pure', levels: { Attack: 20 }, combat: 80 }))).toMatchObject({ buildLabel: 'Karambwan pure', buildSet: true, note: TEXT.saved });
+        expect(typeView(plan({ mode: 'regular', ownBuild: 'Karambwan pure', levels: { Attack: 20 }, combat: 80 }))).toMatchObject({ buildLabel: 'Karambwan pure', value: 'Regular, Karambwan pure', buildSet: true, note: TEXT.saved });
         expect(typeView(plan({ build: 'main', levels: {}, combat: 126, edited: true })).about).toBe('Combat level up to 126, with your own levels');
     });
 
