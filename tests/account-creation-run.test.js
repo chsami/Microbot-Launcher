@@ -179,6 +179,16 @@ describe('signing up yourself', () => {
         expect(textOf($('made-list'))).toContain(TEXT.madeAdded);
     });
 
+    test('nothing stays in the closed screen for somebody else who may not create accounts', async () => {
+        await start(1);
+        await end({ error: 'The window was closed.' });
+        expect($('password').textContent).not.toBe('');
+        await refresh({ available: false, email: 'other@example.com' });
+        ['email', 'code', 'name', 'password', 'birth'].forEach((id) => expect($(id).textContent).toBe(''));
+        expect($('made-list').children.length).toBe(0);
+        expect($('open').hidden).toBe(true);
+    });
+
     test('details that can not be made are asked again', async () => {
         const works = details;
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});

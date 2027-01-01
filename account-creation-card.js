@@ -329,12 +329,9 @@
         $('open').hidden = !keep && (!state || (!state.allowed && state.accounts.length === 0));
         $('hint').textContent = signing ? TEXT.selfHint : hintText(state?.accounts || []);
         window.microbotCharacterSelect?.refresh();
-        if (!state && !keep) {
-            if (isOpen()) close();
-            return;
-        }
         drawForm();
         drawList();
+        if (!state && !keep && isOpen()) close();
     };
 
     const belongTo = (email) => {
