@@ -1257,7 +1257,6 @@ webview#website {
     z-index: 100;
 }
 
-/* A Microbot client update means nothing to someone playing through RuneLite. */
 body:has(.sidebar.mode-runelite) .featured {
     display: none;
 }
