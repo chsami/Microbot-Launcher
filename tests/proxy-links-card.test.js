@@ -1,4 +1,4 @@
-const { TEXT, GEMS, linksView, proxyOf, startSentence, clamp, curve } = require('../proxy-links-card.js');
+const { TEXT, GEMS, linksView, proxyOf, choicesOf, startSentence, clamp, curve } = require('../proxy-links-card.js');
 
 const DATA = {
     characters: [
@@ -28,6 +28,19 @@ test('accounts and proxies carry what the board shows', () => {
 test('a link to a proxy that is not listed shows as no link', () => {
     expect(linksView({ ...DATA, proxies: [] }).accounts.every(({ proxyId }) => proxyId === '')).toBe(true);
     expect(linksView(null).summary).toBe(TEXT.noAccounts);
+});
+
+test('the sidebar offers the proxies of the chosen account, and its own IP', () => {
+    const view = linksView(DATA);
+    const { value, gem, choices } = choicesOf(view, 'a');
+    expect([value, gem]).toEqual(['Frankfurt', GEMS[0]]);
+    expect(choices.map(({ id, name, selected }) => [id, name, selected])).toEqual([['', TEXT.ownIp, false], ['p1', 'Frankfurt', true], ['p2', '192.0.2.1:1080', false]]);
+    expect(choicesOf(view, 'c')).toMatchObject({ value: TEXT.ownIp, gem: '', choices: [{ selected: true }, { selected: false }, { selected: false }] });
+});
+
+test('without a chosen account or a saved proxy there is nothing to choose', () => {
+    expect(choicesOf(linksView(DATA), null)).toEqual({ value: '2 of 3 accounts linked', gem: '', choices: [] });
+    expect(choicesOf(linksView({ ...DATA, proxies: [] }), 'a')).toEqual({ value: TEXT.ownIp, gem: '', choices: [] });
 });
 
 test('the stage says which account starts and through what', () => {

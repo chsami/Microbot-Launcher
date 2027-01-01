@@ -32,8 +32,8 @@ test('the sidebar keeps saying that it records', () => {
 
 test('the button names the style there is, or counts them', () => {
     expect(recorderView({ phase: 'idle', styles: [] }).row).toBe('Record how you move, click and type');
-    expect(recorderView({ phase: 'idle', styles: [desk] }).row).toBe('Desk. Record or manage');
-    expect(recorderView({ phase: 'idle', styles: [desk, emulator] }).row).toBe('2 styles. Record or manage');
+    expect(recorderView({ phase: 'idle', styles: [desk] }).row).toBe('Mouse style: Desk');
+    expect(recorderView({ phase: 'idle', styles: [desk, emulator] }).row).toBe('2 mouse styles');
 });
 
 test('a hidden overlay can be asked back while it records', () => {

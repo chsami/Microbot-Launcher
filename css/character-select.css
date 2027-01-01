@@ -2,11 +2,36 @@
 .select-slab {
     gap: 16px;
     width: min(1120px, 100%);
-    height: min(780px, calc(100cqh - 44px));
+    height: auto;
+    min-height: 0;
 }
 
+/* The accounts, and under them the build of the chosen one. */
 .select-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
     padding: 22px;
+    background: linear-gradient(transparent, rgba(9, 5, 4, .6));
+}
+
+.select-panel[hidden],
+.memory-close[hidden] {
+    display: none;
+}
+
+.select-panel .forge {
+    flex: none;
+}
+
+.select-panel .forge-about {
+    color: #f3e3cf;
+    text-shadow: 0 1px 3px #000;
+}
+
+.select-panel .forge-name {
+    text-shadow: 0 1px 4px #000;
 }
 
 /* While it is open the wall's own title and button step back, and it steps back for the screens that lie over it. */
@@ -15,7 +40,6 @@
     visibility: hidden;
 }
 
-.select-head,
 .select-foot {
     display: flex;
     align-items: center;
@@ -23,18 +47,21 @@
     gap: 14px;
 }
 
-.select-head .memory-title {
+.select-foot[hidden] {
+    display: none;
+}
+
+.select-slab .memory-title {
     font-size: 26px;
     font-weight: 800;
 }
 
-.select-head .memory-about {
+.select-slab .memory-about {
     margin-top: 4px;
     font-size: 14px;
 }
 
 .select-cards {
-    flex: 1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
     grid-auto-rows: minmax(224px, 262px);
@@ -115,11 +142,51 @@
     content: '';
     position: absolute;
     top: 10px;
-    right: 10px;
+    left: 10px;
     width: 22px;
     height: 22px;
     background: #ffb13b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1714' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/16px no-repeat;
     border-radius: 50%;
+}
+
+.char-more {
+    position: absolute;
+    z-index: 1;
+    top: 6px;
+    right: 6px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: #cbb99f;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.char-more:hover:not(:disabled) {
+    background: #35200f;
+    color: #ffe2a6;
+}
+
+.char-more:focus-visible {
+    outline: 2px solid #ffe2a6;
+}
+
+.char-menu {
+    position-area: bottom span-left;
+    background: #1d130d;
+    border-color: #6d411f;
+}
+
+.char-menu button.danger {
+    color: #ff9d92;
+}
+
+.char-menu button:is(:hover, :focus-visible) {
+    background: #35200f;
 }
 
 .char.new {
@@ -290,10 +357,6 @@
     animation: char-wait 1s linear infinite;
 }
 
-.select-foot {
-    min-height: 54px;
-}
-
 .select-status {
     flex: 1;
     min-width: 0;
@@ -316,16 +379,38 @@
 
 /* The chosen account in the sidebar. */
 .select-tile {
-    margin-bottom: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 16px;
+    background: none;
+    border: none;
+    border-radius: 9px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    text-align: left;
+    cursor: pointer;
+}
+
+.select-tile[hidden] {
+    display: none;
+}
+
+.select-tile:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
 }
 
 .select-tile .crest {
-    width: 46px;
-    height: 46px;
+    width: 54px;
+    height: 54px;
 }
 
 .select-tile .style-button-title {
     overflow: hidden;
+    font-size: 17px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -340,19 +425,77 @@
     color: var(--gold-soft);
 }
 
-/* "Close" only while the screen is really in view. */
-.select-tile-action.close,
-body:has(.molten-stage:not([hidden]) .select-panel:not([hidden])):not(:has(.memory-panel:not([hidden], .select-panel))) .select-tile-action.change {
-    display: none;
+.loader-card-character > :is(.loader-card-warning, .loader-card-character-message):not(:empty) {
+    padding: 0 16px 12px;
 }
 
-body:has(.molten-stage:not([hidden]) .select-panel:not([hidden])):not(:has(.memory-panel:not([hidden], .select-panel))) .select-tile-action.close {
-    display: block;
+/* The open screen already says these, and the accounts to change to are in view. */
+body:has(.molten-stage:not([hidden]) .select-panel:not([hidden])):not(:has(.memory-panel:not([hidden], .select-panel))) .select-tile {
+    cursor: default;
 }
 
-/* The open screen already says these. */
+body:has(.molten-stage:not([hidden]) .select-panel:not([hidden])):not(:has(.memory-panel:not([hidden], .select-panel))) .select-tile-action,
 body:has(.molten-stage:not([hidden]) .select-panel:not([hidden])) :is(#runelite-loader-character-warning, #runelite-loader-character-message) {
     display: none;
+}
+
+/* Add an account: log in to one, or make a new one. */
+.add-slab {
+    height: auto;
+    gap: 18px;
+}
+
+.add-ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px;
+}
+
+.add-way {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 22px;
+    background: #150d09;
+    border: 1px solid #6d411f;
+    border-radius: 10px;
+    color: #d8c7af;
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.add-way[hidden],
+.add-way-hint:empty {
+    display: none;
+}
+
+.add-way:hover {
+    border-color: #ffb13b;
+}
+
+.add-way:focus-visible {
+    outline: 2px solid #ffe2a6;
+    outline-offset: 1px;
+}
+
+.add-way svg {
+    margin-bottom: 4px;
+    color: #ffb13b;
+}
+
+.add-way-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #ffe2a6;
+}
+
+.add-way-hint {
+    font-weight: 600;
+    color: #ffb13b;
 }
 
 @keyframes char-wait {

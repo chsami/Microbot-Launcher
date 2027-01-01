@@ -1702,23 +1702,322 @@ webview#website {
 }
 
 .runelite-view {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     width: 100%;
+}
+
+/* A card in the sidebar: what belongs together, as rows. */
+.side-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+}
+
+.side-card:not(:has(> :not([hidden], .hidden))) {
+    display: none;
+}
+
+.side-row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 16px;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--line);
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.side-row:is([hidden], .hidden) {
+    display: none;
+}
+
+.recordings-card > :nth-child(1 of .side-row:not([hidden], .hidden)) {
+    border-top: none;
+}
+
+.side-row:hover {
+    background: var(--surface-3);
+}
+
+.recordings-card > .side-row {
+    border-radius: 9px;
+}
+
+.side-row:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+}
+
+.side-row-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+}
+
+.side-row-title .style-button-hint {
+    display: block;
+    margin-top: 2px;
+    font-weight: 400;
+}
+
+.side-row-title .style-button-hint:empty {
+    display: none;
+}
+
+.side-row-value {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 62%;
+    font-weight: 500;
+    color: var(--gold-soft);
+}
+
+#account-type-value,
+.proxy-choice-name {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+summary.side-row {
+    list-style: none;
+}
+
+summary.side-row::after {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -4px 3px 0;
+    border: solid var(--gold);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+[open] > summary.side-row::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+}
+
+.side-setting[hidden] {
+    display: none;
+}
+
+.side-setting-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 16px 14px;
+}
+
+.side-setting-body .loader-card-link {
+    align-self: flex-start;
+    margin-left: 0;
+}
+
+.proxy-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 188px;
+    overflow-y: auto;
+}
+
+.proxy-choices[hidden] {
+    display: none;
+}
+
+.proxy-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 12px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.proxy-choice:hover:not(:disabled),
+.proxy-choice[aria-pressed="true"] {
+    border-color: var(--gold);
+}
+
+.proxy-choice[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--tint) 18%, var(--surface));
+}
+
+.proxy-choice:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+}
+
+.proxy-choice:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+/* Until an account can be chosen, the card is only the button. */
+.account-card:has(#runelite-loader-character:not([hidden])) {
+    border-color: var(--gold);
+}
+
+.account-card:not(:has(#runelite-loader-character:not([hidden]))) {
+    background: none;
+    border: none;
+}
+
+.runelite-view-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.runelite-starts {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.runelite-starts[hidden] {
+    display: none;
+}
+
+.runelite-starts-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.runelite-view-foot .loader-card-link {
+    flex: none;
+    align-self: flex-start;
+    margin-left: 0;
+}
+
+/* A small menu in the top layer, under the button that opens it. */
+.popup-menu {
+    inset: auto;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-inline;
+    min-width: 180px;
+    margin: 6px 0;
+    padding: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .55);
+}
+
+.popup-menu button {
+    display: block;
+    width: 100%;
+    min-height: 38px;
+    padding: 0 12px;
+    background: none;
+    border: none;
+    border-radius: 5px;
+    color: var(--text-strong);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.popup-menu button.hidden {
+    display: none;
+}
+
+.popup-menu button:hover,
+.popup-menu button:focus-visible {
+    outline: none;
+    background: var(--surface-3);
+}
+
+.popup-menu button.danger {
+    color: var(--red-text);
+}
+
+.account-menu-button {
+    anchor-name: --account-menu;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 2px 0;
+    background: none;
+    border: none;
+    font-family: var(--body);
+}
+
+.account-menu-button:enabled {
+    cursor: pointer;
+}
+
+.account-menu-button:enabled::after {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: -3px 3px 0 0;
+    border: solid var(--gold);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.account-menu-button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.account-menu {
+    position-anchor: --account-menu;
+}
+
+/* signed in, the menu has it */
+.account-bar.signed-in .account-info-button {
+    display: none;
 }
 
 #runelite-loader-hint:empty {
     display: none;
 }
 
-.mode-option[data-mode="runelite"][aria-pressed="true"] {
-    background: var(--gold);
-    color: var(--on-gold);
-}
-
 .loader-card {
     display: flex;
     flex-direction: column;
     width: 100%;
-    margin: 0 0 12px;
+}
+
+.loader-card[hidden] {
+    display: none;
 }
 
 .runelite-view .runelite-play {
@@ -1726,10 +2025,16 @@ webview#website {
     align-items: center;
     justify-content: center;
     gap: 10px;
+    width: 100%;
     min-height: 50px;
-    margin-bottom: 16px;
+    margin: 0;
     font-size: 17px;
     font-weight: 800;
+}
+
+.account-card:has(#runelite-loader-character:not([hidden])) .runelite-play {
+    width: calc(100% - 28px);
+    margin: 14px;
 }
 
 .runelite-view .runelite-play[hidden],
@@ -1740,7 +2045,7 @@ webview#website {
 /* The stage and the character select screen show the error themselves; the other screens cover it. */
 .runelite-play-error {
     display: none;
-    margin: -6px 0 14px;
+    margin: 12px 16px 0;
     font-size: 12px;
     line-height: 1.45;
     color: var(--red-text);
@@ -1752,7 +2057,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 }
 
 .loader-card-later {
-    margin: 0;
+    margin: 0 0 14px;
     font-size: 13px;
     line-height: 1.5;
     color: var(--muted);
@@ -1762,16 +2067,9 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     display: none;
 }
 
-.loader-card-heading {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--text-strong);
-}
-
 .loader-card-character {
     display: flex;
     flex-direction: column;
-    gap: 6px;
     min-width: 0;
 }
 
@@ -1783,19 +2081,6 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
 
 .loader-card-links .loader-card-link {
     margin-left: 0;
-}
-
-.runelite-view #session-recorder-row {
-    box-sizing: border-box;
-    padding: 12px 14px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-}
-
-.runelite-view-remove {
-    display: block;
-    margin-top: 12px;
 }
 
 .runelite-view-remove[hidden] {
@@ -1997,45 +2282,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     filter: saturate(.6) brightness(.75);
 }
 
-.molten-starts {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    max-width: 100%;
-    font-size: 12px;
-    color: #cdbda8;
-}
-
-.molten-starts[hidden] {
-    display: none;
-}
-
-.molten-starts-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.molten-starts .loader-card-link {
-    flex: none;
-    margin-left: 0;
-    color: #f3e3cf;
-}
-
 /* Account type: a game mode and a build, joined by the plus of Microbot++. */
-.account-type {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    margin-top: 8px;
-}
-
-.account-type[hidden] {
-    display: none;
-}
-
 #account-memory-open {
     flex: none;
     align-self: flex-start;
@@ -2323,23 +2570,9 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     color: #cdbda8;
 }
 
-/* the wall moves up, so the title doesn't cover the two pluses */
-.molten-wall,
-.molten-glow {
-    translate: 0 0;
-    transition: filter 1.4s ease, translate .7s cubic-bezier(.2, .8, .2, 1);
-}
-
-@container (min-height: 561px) {
-    :is(.molten-wall, .molten-glow):has(~ .molten-content .forge:not([hidden])) {
-        translate: 0 -9%;
-    }
-}
-
-/* a short window keeps the title and the buttons */
-@container (max-height: 560px) {
-    .forge-levels,
-    .forge-about {
+/* a short window keeps the room for the accounts */
+@container (max-height: 600px) {
+    .forge {
         display: none;
     }
 }
@@ -2483,47 +2716,6 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     box-shadow: none;
 }
 
-.style-button {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    width: 100%;
-    margin-bottom: 18px;
-    padding: 10px 14px 10px 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--gold);
-    border-radius: 8px;
-    color: var(--text-strong);
-    font-family: var(--body);
-    text-align: left;
-    cursor: pointer;
-}
-
-.style-button[hidden] {
-    display: none;
-}
-
-.style-button:hover {
-    background: var(--surface-3);
-}
-
-.style-button:focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 2px;
-}
-
-.style-button-icon {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    border-radius: 6px;
-    background: var(--gold);
-    color: var(--on-gold);
-}
-
 .style-button-text {
     flex: 1;
     min-width: 0;
@@ -2548,16 +2740,7 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     color: var(--gold);
 }
 
-.style-button.recording {
-    border-color: var(--red-text);
-}
-
-.style-button.recording .style-button-icon {
-    background: var(--red);
-    color: #fff4e6;
-}
-
-.style-button.recording .style-button-hint {
+#mouse-recorder-open.recording .style-button-hint {
     color: var(--red-text);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -2745,6 +2928,30 @@ body:has(.molten-stage .memory-panel:not([hidden], #character-select)) .runelite
     font-size: 14px;
     font-weight: 700;
     color: #ffe2a6;
+}
+
+.memory-slab.recorder-slab {
+    height: min(660px, 100%);
+}
+
+.recorder-sessions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.recorder-sessions[hidden] {
+    display: none;
+}
+
+.recorder-sessions .recorder-heading {
+    margin-bottom: 0;
+}
+
+.recorder-sessions .loader-card-link {
+    margin-left: 0;
+    color: #ffd9a0;
 }
 
 .recorder-styles {

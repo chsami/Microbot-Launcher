@@ -17,8 +17,6 @@
         turnOn: 'Turn Microbot++ on',
         find: 'Find RuneLite…',
         working: 'Working...',
-        recordings: 'Your recordings',
-        back: 'Back to Microbot++',
         failed: 'Something went wrong. Try again in a minute.',
         ownIp: 'Through your own IP',
         missingHint: 'That character is no longer in the launcher. Add its Jagex account again, or pick another one.',
@@ -194,7 +192,6 @@
             data: characterData,
             expired,
             links: links && links.view,
-            sentence: links ? links.sentence : '',
             addNote: view.addNote,
             adding,
             disabled: Boolean(busy || adding || removing),
@@ -240,7 +237,7 @@
         const onStage = hint.textContent === TEXT.added ? sentence : '';
         hint.hidden = Boolean(onStage);
         $('runelite-loader-route').textContent = onStage;
-        return supported ? { view: links.linksView(characterData), sentence } : null;
+        return supported ? { view: links.linksView(characterData) } : null;
     };
 
     const applyLayout = () => {
@@ -263,8 +260,8 @@
             stage.hidden = shown.hidden;
             stage.dataset.heat = shown.heat;
         }
-        const recordings = $('session-recorder-recordings');
-        if (recordings) recordings.textContent = websiteShown ? TEXT.back : TEXT.recordings;
+        const back = $('session-recorder-back');
+        if (back) back.hidden = !websiteShown;
     };
 
     const showWebsite = (on) => {
@@ -341,6 +338,7 @@
         const row = $('session-recorder-row');
         if (!row) return;
         row.classList.toggle('hidden', !recorder.visible);
+        $('session-recorder-runs').hidden = !recorder.visible;
         $('session-recorder-switch').checked = recorder.on === true;
         $('session-recorder-hint').textContent = recorder.message || '';
     };
@@ -355,7 +353,6 @@
     };
 
     const openRecordings = async () => {
-        if (websiteShown) return showWebsite(false);
         const webview = $('website');
         const result = await window.electron?.dashboard?.open();
         if (!webview || !result?.url) return;
@@ -550,6 +547,7 @@
         });
         $('session-recorder-switch')?.addEventListener('change', (event) => toggleRecorder(event.target.checked));
         $('session-recorder-recordings')?.addEventListener('click', () => openRecordings().catch(() => {}));
+        $('session-recorder-back')?.addEventListener('click', () => showWebsite(false));
         recorderApi()?.onStatus?.((view) => renderRecorder(view));
         api()?.onLaunchStatus?.((data) => {
             if (busy && data?.text) render({ ...latest, flash: data.text });

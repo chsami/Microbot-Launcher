@@ -4,6 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 
 test.each([
+    ['add-account', 'add-account-close'],
     ['account-memory', 'account-memory-close'],
     ['mouse-recorder', 'recorder-close'],
     ['proxy-links', 'proxy-links-close']
