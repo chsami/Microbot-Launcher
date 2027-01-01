@@ -30,7 +30,7 @@ test('the form says who keeps the sign-in details before the button that creates
 test('creating accounts is offered on the Microbot++ tab only', () => {
     const $ = cheerio.load(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
     expect($('#account-creation-open').length).toBe(1);
-    expect($('#runelite-view > #account-creation-open').attr('hidden')).toBeDefined();
+    expect($('#runelite-stage #add-account > .memory-slab #account-creation-open').attr('hidden')).toBeDefined();
 });
 
 test('an account that arrives shows up in the Microbot++ account list', async () => {

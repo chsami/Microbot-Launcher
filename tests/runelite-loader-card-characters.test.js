@@ -495,6 +495,13 @@ describe('character picker markup and wiring', () => {
         expect($('#runelite-loader-character #runelite-loader-character-message').length).toBe(1);
     });
 
+    test('one card holds the account with its type, its proxy and the only Play button', () => {
+        expect($('.account-card').find('#character-select-open, #account-type, #account-proxy, #runelite-play').length).toBe(4);
+        expect($('#account-type, #account-proxy').map((_, node) => $(node).attr('name')).get()).toEqual(['account-setting', 'account-setting']);
+        expect($('.recordings-card').find('#mouse-recorder-open, #session-recorder-switch').length).toBe(2);
+        expect($('#mouse-recorder #session-recorder-recordings').length).toBe(1);
+    });
+
     test('the preload exposes the character calls', () => {
         const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
         expect(preload).toContain("characters: () => ipcRenderer.invoke('runelite-loader:characters')");

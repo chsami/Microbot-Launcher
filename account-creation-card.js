@@ -274,11 +274,12 @@
 
     const draw = () => {
         $('open').hidden = !state || (!state.allowed && state.accounts.length === 0);
+        $('hint').textContent = signing ? TEXT.selfHint : hintText(state?.accounts || []);
+        window.microbotCharacterSelect?.refresh();
         if (!state) {
             if (isOpen()) close();
             return;
         }
-        $('hint').textContent = signing ? TEXT.selfHint : hintText(state.accounts);
         drawForm();
         drawList();
     };
@@ -407,7 +408,7 @@
     const close = () => {
         $('modal').classList.add('auth-hidden');
         document.removeEventListener('keydown', closeOnEscape);
-        $('open').focus();
+        window.microbotCharacterSelect?.focusAdd();
     };
 
     const open = () => {

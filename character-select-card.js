@@ -9,13 +9,12 @@
         missing: 'Account no longer in the launcher',
         noType: 'No account type yet',
         ownIp: 'Your own IP',
-        pick: ['Who are you playing?', 'Pick an account, then open RuneLite.'],
+        pick: ['Who are you playing?', 'Pick the account to play.'],
         first: ['Add your Jagex account', 'Microbot++ needs one to start RuneLite.'],
-        remove: ['Remove accounts', 'Choose which accounts this launcher should forget.'],
-        startRemove: 'Remove accounts…',
-        done: 'Done',
-        add: 'Add a Jagex account',
-        addHint: 'Log in once to add all its characters',
+        add: 'Add an account',
+        addHint: 'Log in, or make a new one',
+        loginHint: 'Log in once to add all its characters',
+        more: (name) => `More for ${name}`,
         waiting: 'Waiting for your login',
         waitingHint: 'Finish it in the Jagex window',
         cancel: 'Cancel',
@@ -23,11 +22,10 @@
         relogin: 'Log in again',
         reloginTitle: (name) => `Log in to the Jagex account that has ${name}.`,
         removeOne: 'Remove',
-        removeOneLabel: (name) => `Remove ${name}`,
         askOne: (name) => `Remove ${name}?`,
         askOneHint: 'You can add it again later',
-        removeAll: (count) => (count === 1 ? 'Remove the only account' : `Remove all ${count} accounts`),
-        askAll: (count) => (count === 1 ? 'Remove the only account from this launcher?' : `Remove all ${count} accounts from this launcher?`),
+        removeAll: (count) => `Remove all ${count} accounts`,
+        askAll: (count) => `Remove all ${count} accounts from this launcher?`,
         safe: 'Only the logins saved on this PC are deleted. Your characters are safe.',
         keep: 'Keep',
         starts: (name) => `Starts as ${name}.`,
@@ -94,8 +92,7 @@
     const $ = (id) => document.getElementById(id);
     let state = { shown: false, data: null, actions: {} };
     let view = selectView(null);
-    let opened = null; // what the member chose; until then the screen opens with the tab when RuneLite is ready to start
-    let removing = false;
+    let opened = false; // asked for while the wall shows something else, such as the button that turns Microbot++ on
     let asking = null;
     let drawn = '';
     let placed = false; // the chosen card is scrolled into view once each time the screen opens
@@ -128,7 +125,7 @@
     const ask = (what) => {
         asking = what;
         draw();
-        focusKey(what === null ? 'done' : 'keep');
+        focusKey(what === null ? 'add' : 'keep');
     };
 
     const confirmButtons = (remove) => {
@@ -136,9 +133,8 @@
         const go = async () => {
             asking = null;
             await remove();
-            if (!view.accounts.length) removing = false;
             draw();
-            focusKey(removing ? 'done' : 'add');
+            focusKey('add');
         };
         box.append(button('keep', 'char-button', TEXT.keep, () => ask(null)), button('confirm', 'char-button danger-solid', TEXT.removeOne, go));
         return box;
@@ -160,6 +156,25 @@
         return node;
     };
 
+    /** The actions on one card that are needed now and then. */
+    const moreMenu = (account) => {
+        const menu = element('div', 'popup-menu char-menu');
+        menu.popover = 'auto';
+        const item = (text, what) => {
+            const node = button(`${what}-item`, 'danger', text, () => ask(what));
+            menu.append(node);
+        };
+        item(TEXT.removeOne, account.id);
+        if (view.accounts.length > 1) item(TEXT.removeAll(view.accounts.length), 'all');
+        const open = button(`more-${account.id}`, 'char-more', '⋯', () => {});
+        open.setAttribute('aria-label', TEXT.more(account.name));
+        open.popoverTargetElement = menu;
+        const anchor = `--more-${view.accounts.indexOf(account)}`;
+        open.style.setProperty('anchor-name', anchor);
+        menu.style.setProperty('position-anchor', anchor);
+        return [open, menu];
+    };
+
     const pickCard = (account) => {
         const press = () => state.actions.pick(account.id);
         const pick = button(`pick-${account.id}`, 'char-pick', '', press);
@@ -167,7 +182,7 @@
         pick.title = account.name;
         pick.append(crest(account.crest), element('span', 'char-name', account.name), element('span', account.expired ? 'char-line warn' : 'char-line', account.expired ? TEXT.expired : account.type));
         if (!account.expired && view.showIp) pick.append(proxyLine(account));
-        const node = card(account.selected ? 'selected' : '', pick);
+        const node = card(account.selected ? 'selected' : '', pick, ...moreMenu(account));
         if (!account.expired) return node;
         const waiting = state.adding === account.id;
         const login = waiting
@@ -182,48 +197,38 @@
         if (state.adding === true) {
             return card('new', element('i', 'char-plus waiting'), element('span', 'char-name', TEXT.waiting), element('span', 'char-line', TEXT.waitingHint), button('add', 'char-button', TEXT.cancel, () => state.actions.cancel(), false));
         }
-        const add = button('add', 'char-pick', '', () => state.actions.add(null));
-        add.append(element('i', 'char-plus'), element('span', 'char-name', TEXT.add), element('span', 'char-line', TEXT.addHint));
+        const making = makesAccounts();
+        const add = button('add', 'char-pick', '', () => (makesAccounts() ? openAdd() : state.actions.add(null)));
+        add.append(element('i', 'char-plus'), element('span', 'char-name', TEXT.add), element('span', 'char-line', making ? makingHint() || TEXT.addHint : TEXT.loginHint));
         if (state.addNote) add.append(element('span', 'char-line', state.addNote));
         return card('new', add);
     };
 
-    const removeCard = (account) => {
-        if (asking === account.id) {
-            return card('asking', element('span', 'char-name', TEXT.askOne(account.name)), element('span', 'char-line', TEXT.askOneHint), confirmButtons(() => state.actions.remove(account.id)));
-        }
-        const remove = button(`remove-${account.id}`, 'char-button danger', TEXT.removeOne, () => ask(account.id));
-        remove.setAttribute('aria-label', TEXT.removeOneLabel(account.name));
-        return card('', crest(account.crest), element('span', 'char-name', account.name), remove);
-    };
+    const askCard = (account) =>
+        card('asking', element('span', 'char-name', TEXT.askOne(account.name)), element('span', 'char-line', TEXT.askOneHint), confirmButtons(() => state.actions.remove(account.id)));
 
     const drawCards = () => {
-        const [title, about] = removing ? TEXT.remove : view.accounts.length ? TEXT.pick : TEXT.first;
+        const [title, about] = view.accounts.length ? TEXT.pick : TEXT.first;
         $('character-select-title').textContent = title;
         $('character-select-about').textContent = about;
-        const edit = $('character-select-edit');
-        edit.dataset.key = 'done';
-        edit.hidden = !view.accounts.length;
-        edit.textContent = removing ? TEXT.done : TEXT.startRemove;
-        edit.classList.toggle('solid', removing);
-        edit.disabled = Boolean(state.disabled);
-        $('character-select-cards').replaceChildren(...(removing ? view.accounts.map(removeCard) : [...view.accounts.map(pickCard), addCard()]));
+        $('character-select-cards').replaceChildren(...view.accounts.map((account) => (asking === account.id ? askCard(account) : pickCard(account))), addCard());
         const all = $('character-select-all');
-        all.hidden = !removing;
-        const count = view.accounts.length;
-        all.replaceChildren(...(asking === 'all' ? [confirmButtons(() => state.actions.removeAll())] : [button('all', 'char-button danger', TEXT.removeAll(count), () => ask('all'))]));
+        all.hidden = asking !== 'all';
+        all.replaceChildren(...(asking === 'all' ? [confirmButtons(() => state.actions.removeAll())] : []));
     };
 
     const drawFoot = () => {
         const status = $('character-select-status');
         const { error, message } = state.status || {};
-        const count = view.accounts.length;
-        status.textContent = error || (removing ? [asking === 'all' ? TEXT.askAll(count) : '', TEXT.safe].filter(Boolean).join(' ') : message || state.sentence || view.sentence);
+        const safe = [asking === 'all' ? TEXT.askAll(view.accounts.length) : '', TEXT.safe].filter(Boolean).join(' ');
+        status.textContent = error || (asking !== null ? safe : message || (view.ready ? '' : view.sentence));
         status.classList.toggle('bad', Boolean(error));
+        // Play in the sidebar opens RuneLite, except while it offers to turn Microbot++ on
         const open = $('character-select-start');
-        open.hidden = removing || !state.opener;
+        open.hidden = asking !== null || state.welcome || !state.opener;
         open.textContent = state.opener?.text || '';
         open.disabled = Boolean(state.disabled || state.starting || (!view.ready && state.opener?.action !== 'find'));
+        $('character-select-foot').hidden = !status.textContent && open.hidden;
     };
 
     const focusKey = (key) => {
@@ -231,7 +236,25 @@
         node?.focus();
     };
 
-    const isOpen = () => state.shown && (opened ?? state.welcome);
+    // Making a new account is offered to members who may, so the question is skipped for the others.
+    const makesAccounts = () => !$('account-creation-open').hidden;
+    const makingHint = () => $('account-creation-hint').textContent;
+
+    const openAdd = () => {
+        $('add-account').hidden = false;
+        $('add-account-login').focus();
+    };
+
+    const closeAdd = () => {
+        $('add-account').hidden = true;
+    };
+
+    const leaveAdd = () => {
+        closeAdd();
+        focusKey('add');
+    };
+
+    const isOpen = () => Boolean(state.shown && (opened || state.welcome));
 
     const drawTile = () => {
         const tile = $('character-select-open');
@@ -250,13 +273,15 @@
         const panel = $('character-select');
         if (!panel) return;
         panel.hidden = !isOpen();
+        if (panel.hidden || state.adding) closeAdd();
+        $('character-select-close').hidden = Boolean(state.welcome);
         drawTile();
         if (panel.hidden) {
             placed = false;
             return;
         }
         const cards = $('character-select-cards');
-        const key = JSON.stringify([view, removing, asking, state.adding, state.addNote, state.disabled]);
+        const key = JSON.stringify([view, asking, state.adding, state.addNote, state.disabled, makesAccounts(), makingHint()]);
         if (key !== drawn) {
             const held = document.activeElement?.closest?.('#character-select [data-key]')?.dataset.key;
             const top = cards.scrollTop;
@@ -273,27 +298,18 @@
     const show = (next) => {
         state = next;
         view = selectView(next.data, { expired: next.expired, links: next.links });
-        if (!view.accounts.length) removing = false;
-        if (asking !== null && asking !== 'all' && !view.accounts.some(({ id }) => id === asking)) asking = null;
-        if (!removing) asking = null;
-        draw();
-    };
-
-    const setRemoving = (on) => {
-        removing = on;
-        asking = null;
+        if (asking === 'all' ? view.accounts.length < 2 : !view.accounts.some(({ id }) => id === asking)) asking = null;
         draw();
     };
 
     // The other screens on the wall lie over this one. Each closes itself, or stays to ask about unsaved text.
     const covers = () => [...document.querySelectorAll('.molten-stage .memory-panel:not([hidden])')].filter((panel) => panel.id !== 'character-select');
-    const CLOSE = { 'account-memory': 'account-memory-close', 'mouse-recorder': 'recorder-close', 'proxy-links': 'proxy-links-close' };
+    const CLOSE = { 'add-account': 'add-account-close', 'account-memory': 'account-memory-close', 'mouse-recorder': 'recorder-close', 'proxy-links': 'proxy-links-close' };
 
     const open = () => {
         window.showMicrobotStage?.();
         covers().forEach((panel) => $(CLOSE[panel.id])?.click());
         opened = true;
-        removing = false;
         asking = null;
         draw();
         const first = view.accounts.find(({ selected }) => selected) || view.accounts[0];
@@ -302,7 +318,6 @@
 
     const close = () => {
         opened = false;
-        removing = false;
         asking = null;
         draw();
         $('character-select-open').focus();
@@ -310,21 +325,23 @@
 
     const init = () => {
         if (!$('character-select')) return;
-        $('character-select-open').addEventListener('click', () => {
-            const visible = isOpen() && !covers().length && !$('runelite-stage').hidden;
-            if (visible) close();
-            else open();
-        });
-        $('character-select-edit').addEventListener('click', () => setRemoving(!removing));
+        $('character-select-open').addEventListener('click', open);
+        $('character-select-close').addEventListener('click', close);
         $('character-select-start').addEventListener('click', () => state.actions.open?.());
         $('character-select').addEventListener('keydown', (event) => {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.target.closest('.char:has(.char-menu:popover-open)')) return;
             if (asking !== null) ask(null);
-            else if (removing) setRemoving(false);
-            else close();
+            else if (!state.welcome) close();
         });
+        $('add-account-close').addEventListener('click', leaveAdd);
+        $('add-account').addEventListener('keydown', (event) => event.key === 'Escape' && leaveAdd());
+        $('add-account-login').addEventListener('click', () => {
+            closeAdd();
+            state.actions.add(null);
+        });
+        $('account-creation-open').addEventListener('click', closeAdd);
     };
 
-    window.microbotCharacterSelect = { show, open };
+    window.microbotCharacterSelect = { show, open, refresh: draw, focusAdd: () => focusKey('add') };
     init();
 })();
