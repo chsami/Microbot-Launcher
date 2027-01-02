@@ -1257,6 +1257,10 @@ webview#website {
     z-index: 100;
 }
 
+body:has(.sidebar.mode-runelite) .featured {
+    display: none;
+}
+
 .auth-modal {
     position: fixed;
     inset: 0;

@@ -536,11 +536,11 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
         const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
         const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
         const hiddenSelectors = () =>
-            [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+            [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]
                 .filter(([, , body]) => /display:\s*none/.test(body))
                 .flatMap(([, selectors]) => selectors.split(','))
                 .map((selector) => selector.trim())
-                .filter((selector) => selector.startsWith('.sidebar.mode-runelite'));
+                .filter((selector) => /^(body:has\()?\.sidebar\.mode-runelite/.test(selector));
 
         const hiddenIn = (sidebarClass) => {
             const $ = cheerio.load(html);
@@ -570,6 +570,11 @@ describe('Microbot client / Microbot in RuneLite switch', () => {
             expect(hiddenIn('mode-runelite')('remote-start-row')).toBe(true);
             expect(hiddenIn('mode-runelite')('remote-start-switch')).toBe(true);
             expect(hiddenIn(null)('remote-start-row')).toBe(false);
+        });
+
+        test('the client update banner only shows in the Microbot client view', () => {
+            expect(hiddenIn('mode-runelite')('update-available')).toBe(true);
+            expect(hiddenIn(null)('update-available')).toBe(false);
         });
 
         test('an empty card description takes no space', () => {
