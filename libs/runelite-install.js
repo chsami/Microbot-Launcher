@@ -131,7 +131,7 @@ module.exports = function makeRuneliteInstaller({ fs, log, spawn, axios, platfor
         const target = path.join(folder, 'RuneLite.app');
         const partial = path.join(folder, `.RuneLite-${crypto.randomBytes(4).toString('hex')}.app`);
         try {
-            await run('ditto', [source, partial]);
+            await run('ditto', ['--noqtn', source, partial]);
             fs.renameSync(partial, target);
         } finally {
             fs.rmSync(partial, { recursive: true, force: true });
@@ -145,6 +145,8 @@ module.exports = function makeRuneliteInstaller({ fs, log, spawn, axios, platfor
         await run('hdiutil', ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount, image]);
         try {
             const source = path.join(mount, 'RuneLite.app');
+            await run('codesign', ['--verify', '--deep', '--strict', source]);
+            await run('spctl', ['--assess', '--type', 'execute', source]);
             try {
                 return await copyApp(source, '/Applications');
             } catch (error) {

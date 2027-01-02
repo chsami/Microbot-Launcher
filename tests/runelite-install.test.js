@@ -106,8 +106,9 @@ describe('runelite-install', () => {
         release = releaseOf('RuneLite-aarch64.dmg');
         onCommand = (command, args) => {
             if (command !== 'ditto') return { code: 0 };
-            if (!args[1].startsWith(path.join(dir, 'home'))) return { code: 1 };
-            fs.mkdirSync(args[1], { recursive: true });
+            const target = args[2];
+            if (!target.startsWith(path.join(dir, 'home'))) return { code: 1 };
+            fs.mkdirSync(target, { recursive: true });
             return { code: 0 };
         };
 
@@ -115,7 +116,24 @@ describe('runelite-install', () => {
 
         expect(await installer.install()).toBe(path.join(dir, 'home', 'Applications', 'RuneLite.app'));
         expect(fs.readdirSync(path.join(dir, 'home', 'Applications'))).toEqual(['RuneLite.app']);
-        expect(commands.map(([command, verb]) => (command === 'hdiutil' ? verb : command))).toEqual(['attach', 'ditto', 'ditto', 'detach']);
+        expect(commands.map(([command, verb]) => (command === 'hdiutil' ? verb : command))).toEqual([
+            'attach',
+            'codesign',
+            'spctl',
+            'ditto',
+            'ditto',
+            'detach'
+        ]);
+        expect(commands.find(([command]) => command === 'ditto')[1]).toBe('--noqtn');
+    });
+
+    test.each(['codesign', 'spctl'])('macOS copies nothing when %s rejects the app', async (check) => {
+        release = releaseOf('RuneLite-aarch64.dmg');
+        onCommand = (command) => ({ code: command === check ? 3 : 0 });
+
+        await expect(make('darwin', 'arm64').install()).rejects.toThrow(`${check} exited with code 3`);
+        expect(commands.map(([command]) => command)).not.toContain('ditto');
+        expect(commands.at(-1)).toEqual(expect.arrayContaining(['hdiutil', 'detach']));
     });
 
     test('a damaged download is never installed', async () => {

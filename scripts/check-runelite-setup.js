@@ -46,7 +46,7 @@ async function main() {
     const deadline = Date.now() + START_TIMEOUT_MS;
     while (Date.now() < deadline) {
         const kept = read(path.join(logs, 'launcher.log')).includes(MARK);
-        const client = /net\.runelite\.client\.RuneLite - RuneLite \S+ .*starting up/.test(read(path.join(logs, 'client.log')));
+        const client = /net\.runelite\.client\.RuneLite - RuneLite.{1,3}\d\S* .*starting up/.test(read(path.join(logs, 'client.log')));
         if (kept && client) {
             console.log('RuneLite started for the first time with the settings in place.');
             return;
