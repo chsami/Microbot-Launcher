@@ -19,6 +19,7 @@
         waitingHint: 'Finish it in the Jagex window',
         cancel: 'Cancel',
         expired: 'Login expired',
+        noPicture: (name) => `${name}. Its own picture appears here after you play it with Microbot++.`,
         relogin: 'Log in again',
         reloginTitle: (name) => `Log in to the Jagex account that has ${name}.`,
         removeOne: 'Remove',
@@ -26,29 +27,13 @@
         askOneHint: 'You can add it again later',
         removeAll: (count) => `Remove all ${count} accounts`,
         askAll: (count) => `Remove all ${count} accounts from this launcher?`,
-        safe: 'Only the logins saved on this PC are deleted. Your characters are safe.',
+        safe: 'Only the logins and pictures saved on this PC are deleted. Your characters are safe.',
         keep: 'Keep',
         starts: (name) => `Starts as ${name}.`,
         toPlay: (count) => (count ? 'Pick an account to play.' : 'Add a Jagex account to play.')
     };
 
-    const BUILD_CRESTS = {
-        skiller: 'pickaxe',
-        'prayer-skiller': 'pickaxe',
-        'berserker-pure': 'axe',
-        'obsidian-mauler': 'axe',
-        'defence-pure': 'shield',
-        'f2p-tank': 'shield',
-        'range-tank': 'shield'
-    };
-    const MODE_CRESTS = { regular: '', 'hardcore-worlds': 'skull' };
-
-    /** The picture of an account: an Ironman's helm first, else what the build is known for. */
-    const crestOf = (type) => {
-        if (!type?.modeName && !type?.buildName) return 'person';
-        const mode = type.mode ? (MODE_CRESTS[type.mode] ?? 'helm') : '';
-        return mode || BUILD_CRESTS[type.build] || 'sword';
-    };
+    const DEFAULT_HEAD = 'images/microbot-plus-plus/default-head.png';
 
     const typeText = (type) => [type?.modeName, type?.buildName].filter(Boolean).join(', ') || TEXT.noType;
 
@@ -61,11 +46,11 @@
             return proxy ? { name: proxy.name, gem: proxy.gem } : null;
         };
         const missing = Boolean(data?.missing);
-        const accounts = characters.map(({ accountId, displayName, type }) => ({
+        const accounts = characters.map(({ accountId, displayName, type, head }) => ({
             id: accountId,
             name: displayName,
             type: typeText(type),
-            crest: crestOf(type),
+            head: head || DEFAULT_HEAD,
             proxy: proxyOf(accountId),
             selected: !missing && accountId === data.chosen,
             expired: expired.includes(accountId)
@@ -78,14 +63,14 @@
             tile: {
                 caption: !chosen && !missing ? TEXT.account : chosen && data.picked === false ? TEXT.lastUsed : TEXT.playing,
                 name: missing ? TEXT.missing : chosen ? chosen.name : accounts.length ? TEXT.pickOne : TEXT.add,
-                crest: chosen ? chosen.crest : 'person'
+                head: chosen ? chosen.head : ''
             },
             sentence: missing ? '' : chosen ? TEXT.starts(chosen.name) : TEXT.toPlay(accounts.length)
         };
     };
 
     if (typeof document === 'undefined') {
-        module.exports = { TEXT, crestOf, typeText, selectView };
+        module.exports = { TEXT, DEFAULT_HEAD, typeText, selectView };
         return;
     }
 
@@ -104,11 +89,16 @@
         return node;
     };
 
-    const crest = (icon) => {
-        const node = element('span', 'crest');
-        node.dataset.crest = icon;
+    const crest = (head) => {
+        const node = element('span', head ? 'crest' : 'crest empty');
         node.setAttribute('aria-hidden', 'true');
-        node.append(element('i', ''));
+        const picture = element(head ? 'img' : 'i', '');
+        if (head) {
+            picture.alt = '';
+            picture.draggable = false;
+            picture.src = head;
+        }
+        node.append(picture);
         return node;
     };
 
@@ -175,12 +165,15 @@
         return [open, menu];
     };
 
+    const pictureTitle = ({ name, head }) => (head === DEFAULT_HEAD ? TEXT.noPicture(name) : name);
+
     const pickCard = (account) => {
         const press = () => state.actions.pick(account.id);
         const pick = button(`pick-${account.id}`, 'char-pick', '', press);
         pick.setAttribute('aria-pressed', String(account.selected));
-        pick.title = account.name;
-        pick.append(crest(account.crest), element('span', 'char-name', account.name), element('span', account.expired ? 'char-line warn' : 'char-line', account.expired ? TEXT.expired : account.type));
+        pick.title = pictureTitle(account);
+        pick.append(crest(account.head), element('span', 'char-name', account.name), element('span', 'char-line', account.type));
+        if (account.expired) pick.append(element('span', 'char-line warn', TEXT.expired));
         if (!account.expired && view.showIp) pick.append(proxyLine(account));
         const node = card(account.selected ? 'selected' : '', pick, ...moreMenu(account));
         if (!account.expired) return node;
@@ -256,16 +249,34 @@
 
     const isOpen = () => Boolean(state.shown && (opened || state.welcome));
 
+    const withoutHeads = (name, value) => (name === 'head' ? Boolean(value) : value);
+
+    const showHead = (node, head) => {
+        const picture = node?.querySelector('.crest img');
+        if (picture && picture.getAttribute('src') !== head) picture.src = head;
+    };
+
+    const drawHeads = () => {
+        const picks = [...$('character-select-cards').querySelectorAll('.char-pick')];
+        for (const account of view.accounts) {
+            const pick = picks.find((node) => node.dataset.key === `pick-${account.id}`);
+            if (!pick) continue;
+            showHead(pick, account.head);
+            pick.title = pictureTitle(account);
+        }
+    };
+
     const drawTile = () => {
         const tile = $('character-select-open');
         tile.hidden = !state.shown;
-        const key = JSON.stringify(view.tile);
+        const key = JSON.stringify(view.tile, withoutHeads);
         if (tile.dataset.shown !== key) {
             tile.dataset.shown = key;
-            $('character-select-crest').replaceChildren(crest(view.tile.crest));
+            $('character-select-crest').replaceChildren(crest(view.tile.head));
             $('character-select-caption').textContent = view.tile.caption;
             $('character-select-name').textContent = view.tile.name;
         }
+        showHead(tile, view.tile.head);
         tile.setAttribute('aria-expanded', String(isOpen()));
     };
 
@@ -281,7 +292,7 @@
             return;
         }
         const cards = $('character-select-cards');
-        const key = JSON.stringify([view, asking, state.adding, state.addNote, state.disabled, makesAccounts(), makingHint()]);
+        const key = JSON.stringify([view, asking, state.adding, state.addNote, state.disabled, makesAccounts(), makingHint()], withoutHeads);
         if (key !== drawn) {
             const held = document.activeElement?.closest?.('#character-select [data-key]')?.dataset.key;
             const top = cards.scrollTop;
@@ -290,6 +301,7 @@
             drawn = key;
             if (held) focusKey(held);
         }
+        drawHeads();
         drawFoot();
         if (!placed) cards.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
         placed = true;

@@ -150,7 +150,8 @@ describe('character picker on the card', () => {
             ['characters', 'setCharacter', 'login', 'onLaunchStatus'].forEach((name) => delete runeliteLoader[name]);
         }
         const select = { show: jest.fn(), open: jest.fn() };
-        const window = { microbotCharacterSelect: select, electron: { runeliteLoader, logError: jest.fn(), cancelAuthFlow: jest.fn(async () => true), ipcRenderer: { receive: () => {} } } };
+        const focus = [];
+        const window = { addEventListener: (type, fn) => type === 'focus' && focus.push(fn), microbotCharacterSelect: select, electron: { runeliteLoader, logError: jest.fn(), cancelAuthFlow: jest.fn(async () => true), ipcRenderer: { receive: () => {} } } };
         const context = vm.createContext({
             setTimeout: (...args) => setTimeout(...args),
             clearTimeout: (...args) => clearTimeout(...args),
@@ -168,6 +169,7 @@ describe('character picker on the card', () => {
             elements,
             runeliteLoader,
             window,
+            focus: () => focus.forEach((fn) => fn()),
             select,
             hints,
             setData: (next) => (data = next),
@@ -250,6 +252,17 @@ describe('character picker on the card', () => {
         card.press('pick', 'char-old');
         await flush();
         expect(card.runeliteLoader.setCharacter).toHaveBeenCalledTimes(1);
+    });
+
+    test('coming back to the launcher shows the new look of a character', async () => {
+        const card = loadCard({ mode: 'runelite' });
+        await flush();
+        const seen = { ...CHARACTERS, characters: CHARACTERS.characters.map((character) => ({ ...character, head: 'data:image/png;base64,aaaa' })) };
+        card.runeliteLoader.characters.mockResolvedValueOnce(seen);
+
+        card.focus();
+        await flush();
+        expect(card.shown().data).toEqual(seen);
     });
 
     test('a start refused because no account is chosen opens the character select screen', async () => {

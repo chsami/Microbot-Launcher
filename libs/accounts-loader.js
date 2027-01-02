@@ -1,4 +1,5 @@
 const setupProxyChoices = require('./proxy-choices.js');
+const setupCharacterHeads = require('./character-heads.js');
 const { isProxyRef, parseProxyEndpoint } = setupProxyChoices;
 const { DIRECT_PROXY, isRamSetting } = require('./start-options.js');
 
@@ -34,6 +35,15 @@ module.exports = async function (deps) {
 
     const filePath = path.resolve(microbotDir, 'accounts.json');
     const proxyChoices = setupProxyChoices({ fs, path, microbotDir });
+    const heads = setupCharacterHeads({ fs, log, microbotDir });
+    const savedAccountIds = () => {
+        try {
+            const accounts = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            return accounts.map((account) => String(account?.accountId));
+        } catch (error) {
+            return [];
+        }
+    };
     const readLauncherProperties = () => {
         try {
             const file = path.resolve(microbotDir, 'resource_versions.json');
@@ -70,7 +80,9 @@ module.exports = async function (deps) {
     ipcMain.handle('remove-accounts', async () => {
         try {
             if (fs.existsSync(filePath)) {
+                const accountIds = savedAccountIds();
                 fs.unlinkSync(filePath);
+                heads.remove(accountIds);
             }
         } catch (error) {
             log.error(error.message);
@@ -107,6 +119,7 @@ module.exports = async function (deps) {
             }
 
             fs.writeFileSync(filePath, JSON.stringify(updatedAccounts, null, 2));
+            heads.remove([String(accountId)]);
             return { success: true };
         } catch (error) {
             log.error(error.message);
