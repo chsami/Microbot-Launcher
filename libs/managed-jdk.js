@@ -64,8 +64,8 @@ async function fetchAsset(axios, platform, arch) {
     };
 }
 
-async function downloadVerified(axios, asset, target, onProgress) {
-    const response = await axios.get(asset.url, { responseType: 'stream', timeout: 60000 });
+async function downloadVerified(axios, asset, target, onProgress, signal) {
+    const response = await axios.get(asset.url, { responseType: 'stream', timeout: 60000, ...(signal && { signal }) });
     const total = Number(response.headers['content-length']) || asset.size;
     const hash = crypto.createHash('sha256');
     let received = 0;
@@ -75,7 +75,7 @@ async function downloadVerified(axios, asset, target, onProgress) {
         hash.update(chunk);
         received += chunk.length;
         if (received > limit) {
-            response.data.destroy(new Error('The Java download is larger than expected.'));
+            response.data.destroy(new Error(`The download of ${asset.name} is larger than expected.`));
             return;
         }
         if (!total) return;
@@ -84,10 +84,10 @@ async function downloadVerified(axios, asset, target, onProgress) {
         reportedPercent = percent;
         onProgress(received / total);
     });
-    await pipeline(response.data, fs.createWriteStream(target));
+    await pipeline(response.data, fs.createWriteStream(target), ...(signal ? [{ signal }] : []));
     if (hash.digest('hex') !== asset.checksum) {
         fs.rmSync(target, { force: true });
-        throw new Error('The downloaded Java package failed its checksum check.');
+        throw new Error(`The downloaded ${asset.name} failed its checksum check.`);
     }
 }
 
@@ -134,6 +134,7 @@ module.exports = {
     install,
     javaPath,
     fetchAsset,
+    downloadVerified,
     findJavaHome,
     findExtractedHome,
     installDir
