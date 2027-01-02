@@ -2,8 +2,8 @@
     'use strict';
 
     // Where the pluses start and end in the height of the overlay, in percent.
-    const LAVA_TOP = 24;
-    const LAVA_BOTTOM = 32;
+    const LAVA_TOP = 23;
+    const LAVA_BOTTOM = 30;
 
     const pad = (value) => String(value).padStart(2, '0');
     const { styleProgress, drawProgress } = typeof document === 'undefined' ? require('./mouse-style-progress') : window.mouseStyleProgress;
@@ -31,7 +31,7 @@
         $('percent').textContent = view.percent;
         $('hint').textContent = view.hint;
         const level = view.percent === 100 ? 110 : LAVA_BOTTOM + (view.percent / 100) * (100 - LAVA_BOTTOM - LAVA_TOP);
-        $('lava').style.setProperty('--level', `${level}%`);
+        $('moulds').style.setProperty('--level', `${level}%`);
         drawProgress($('track'), $('parts'), view);
         if (reached !== null && view.reached > reached) {
             bar.classList.remove('reached');

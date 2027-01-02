@@ -44,7 +44,7 @@
 
         #bar.dragging { cursor: grabbing; }
 
-        /* The wall of the Microbot++ tab. Its two pluses are cold stone that fills with lava as the style gets complete. */
+        /* The wall of the Microbot++ tab. Its two pluses are empty moulds that fill with lava as the style gets complete. */
         .rock, .pluses {
             position: absolute;
             inset: 0;
@@ -70,19 +70,22 @@
             width: 170px;
             background-size: 236px auto;
             background-position: -55px -14px;
-            -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent 88%);
-            mask-image: linear-gradient(90deg, #000 62%, transparent 88%);
+            -webkit-mask-image: linear-gradient(90deg, #000 71%, transparent 90%);
+            mask-image: linear-gradient(90deg, #000 71%, transparent 90%);
+            animation: breathe 2.4s ease-in-out infinite;
         }
 
-        .pluses.cold { filter: grayscale(.75) brightness(.3); }
-
-        #lava {
-            -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent 88%), linear-gradient(0deg, #000 calc(var(--level) - 5%), transparent calc(var(--level) + 5%));
-            mask-image: linear-gradient(90deg, #000 62%, transparent 88%), linear-gradient(0deg, #000 calc(var(--level) - 5%), transparent calc(var(--level) + 5%));
-            -webkit-mask-composite: source-in;
-            mask-composite: intersect;
+        #moulds {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 130px;
+            height: 122px;
+            pointer-events: none;
+            fill: url(#mould);
+            stroke: #7c3b0c;
+            clip-path: inset(0 0 var(--level) 0);
             transition: --level .8s ease;
-            animation: breathe 2.4s ease-in-out infinite;
         }
 
         .top { position: relative; display: flex; align-items: center; gap: 12px; }
@@ -171,14 +174,18 @@
 
         @keyframes pulse { 50% { opacity: .35; } }
 
-        @media (prefers-reduced-motion: reduce) { .dot, #lava, #bar.reached::after { animation: none; opacity: 1; } #bar.reached::after { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .dot, .pluses, #bar.reached::after { animation: none; opacity: 1; } #bar.reached::after { display: none; } }
     </style>
 </head>
 <body>
     <div id="bar" title="Drag to move">
         <span class="rock" aria-hidden="true"></span>
-        <span class="pluses cold" aria-hidden="true"></span>
-        <span id="lava" class="pluses" aria-hidden="true"></span>
+        <span class="pluses" aria-hidden="true"></span>
+        <svg id="moulds" aria-hidden="true" viewBox="0 0 130 122">
+            <linearGradient id="mould" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0603"></stop><stop offset="1" stop-color="#2b1207"></stop></linearGradient>
+            <path d="M22 29.5h19.5v17.5h17v19h-17v18h-19.5v-18h-17v-19h17z"></path>
+            <path d="M85 29.5h19v17.5h17.5v19h-17.5v18h-19v-18h-17.5v-19h17.5z"></path>
+        </svg>
         <div class="top">
             <div class="percent"><span id="percent">0</span><small>%</small></div>
             <div class="text">
