@@ -245,6 +245,36 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
     });
 
+    describe('removing accounts on the Microbot client tab', () => {
+        const heads = () => fs.readdirSync(path.join(microbotDir, 'heads')).sort();
+        let ipcMain;
+
+        beforeEach(async () => {
+            fs.mkdirSync(path.join(microbotDir, 'heads'));
+            ['char-old', 'char-new'].forEach((id) => fs.writeFileSync(path.join(microbotDir, 'heads', `${id}.png`), 'picture'));
+            ipcMain = new FakeIpcMain();
+            await accountsLoader({ fs, path, microbotDir, ipcMain, log });
+        });
+
+        test('one account takes its picture with it', async () => {
+            expect(await ipcMain.invoke('delete-account', 'char-gone')).toEqual({ error: 'Account not found' });
+            expect(heads()).toEqual(['char-new.png', 'char-old.png']);
+            expect(await ipcMain.invoke('delete-account', 'char-new')).toEqual({ success: true });
+            expect(heads()).toEqual(['char-old.png']);
+        });
+
+        test('all accounts take their pictures with them', async () => {
+            expect(await ipcMain.invoke('remove-accounts')).toBeUndefined();
+            expect(heads()).toEqual([]);
+        });
+
+        test('a file that cannot be read is still removed', async () => {
+            fs.writeFileSync(path.join(microbotDir, 'accounts.json'), '{ broken');
+            expect(await ipcMain.invoke('remove-accounts')).toBeUndefined();
+            expect(fs.existsSync(path.join(microbotDir, 'accounts.json'))).toBe(false);
+        });
+    });
+
     describe('removing one character', () => {
         const remove = (ipcMain, id) => ipcMain.invoke('runelite-loader:remove-character', id);
 

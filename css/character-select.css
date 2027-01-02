@@ -228,6 +228,13 @@
     height: 11px;
 }
 
+.char-line:has(+ .warn) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .char-line.warn {
     font-weight: 600;
     color: #ffb86b;
@@ -291,7 +298,6 @@
     opacity: .55;
 }
 
-/* The character's head, which sticks out above its ring. */
 .crest {
     --ring: 88px;
     position: relative;

@@ -2,6 +2,7 @@ const { TEXT, DEFAULT_HEAD, typeText, selectView } = require('../character-selec
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const HEAD = 'data:image/png;base64,aaaa';
 const TYPE = (mode, modeName, build, buildName) => ({ mode, modeName, build, buildName });
@@ -66,4 +67,83 @@ test('an account that left the launcher selects no card', () => {
     expect(view.ready).toBe(false);
     expect(view.accounts.some(({ selected }) => selected)).toBe(false);
     expect(view.tile.name).toBe(TEXT.missing);
+});
+
+describe('the cards on the screen', () => {
+    class Node {
+        constructor(tag) {
+            Object.assign(this, { tag, className: '', textContent: '', dataset: {}, children: [], attributes: {}, style: { setProperty: () => {} } });
+            this.classList = { toggle: () => {} };
+        }
+        append(...nodes) {
+            this.children.push(...nodes);
+        }
+        prepend(...nodes) {
+            this.children.unshift(...nodes);
+        }
+        replaceChildren(...nodes) {
+            this.children = nodes;
+        }
+        setAttribute(name, value) {
+            this.attributes[name] = value;
+        }
+        getAttribute(name) {
+            return name === 'src' ? this.src : this.attributes[name];
+        }
+        addEventListener() {}
+        focus() {}
+        scrollIntoView() {}
+        all() {
+            return this.children.flatMap((node) => [node, ...node.all()]);
+        }
+        querySelectorAll(selector) {
+            const last = selector.split(' ').pop();
+            return this.all().filter((node) => (last === '[data-key]' ? node.dataset.key : last[0] === '.' ? node.className.split(' ').includes(last.slice(1)) : node.tag === last));
+        }
+        querySelector(selector) {
+            return this.querySelectorAll(selector)[0] || null;
+        }
+    }
+
+    const open = () => {
+        const elements = {};
+        const document = {
+            getElementById: (id) => (elements[id] ||= new Node('div')),
+            createElement: (tag) => new Node(tag),
+            querySelectorAll: () => [],
+            activeElement: null
+        };
+        const tile = document.getElementById('character-select-open');
+        tile.append(document.getElementById('character-select-crest'));
+        const window = {};
+        vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'character-select-card.js'), 'utf8'), { document, window });
+        const show = (data, more) => window.microbotCharacterSelect.show({ shown: true, welcome: true, data, actions: {}, ...more });
+        const picks = () => elements['character-select-cards'].querySelectorAll('.char-pick').filter((node) => node.dataset.key !== 'add');
+        return { show, picks, tile };
+    };
+    const withHead = (id, head) => ({ ...DATA, characters: DATA.characters.map((character) => (character.accountId === id ? { ...character, head } : character)) });
+    const sources = (nodes) => nodes.map((node) => node.querySelector('.crest img').src);
+
+    test('a new picture changes in place, so a click that is under way still counts', () => {
+        const { show, picks, tile } = open();
+        show(DATA);
+        const before = picks();
+        const crest = tile.querySelector('.crest');
+        expect(before.map((node) => node.title)).toEqual(['Iron', TEXT.noPicture('Skiller'), TEXT.noPicture('New')]);
+
+        show(withHead('b', 'data:image/png;base64,bbbb'));
+        expect(picks().every((node, i) => node === before[i])).toBe(true);
+        expect(sources(picks())).toEqual([HEAD, 'data:image/png;base64,bbbb', DEFAULT_HEAD]);
+        expect(picks()[1].title).toBe('Skiller');
+
+        show(withHead('a', 'data:image/png;base64,cccc'));
+        expect(tile.querySelector('.crest')).toBe(crest);
+        expect(sources([tile])).toEqual(['data:image/png;base64,cccc']);
+    });
+
+    test('an expired login keeps the account type in view', () => {
+        const { show, picks } = open();
+        show(DATA, { expired: ['b'] });
+        expect(picks()[1].querySelectorAll('.char-line').map((node) => node.textContent)).toEqual(['Regular, Skiller', TEXT.expired]);
+    });
 });
