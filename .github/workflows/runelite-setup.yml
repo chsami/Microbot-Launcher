@@ -1,0 +1,38 @@
+name: RuneLite setup
+
+on:
+    pull_request:
+        paths:
+            - 'libs/runelite-install.js'
+            - 'libs/runelite-launch.js'
+            - 'scripts/check-runelite-setup.js'
+            - '.github/workflows/runelite-setup.yml'
+    workflow_dispatch:
+
+concurrency:
+    group: runelite-setup-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    setup:
+        name: First run (${{ matrix.os }})
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest, ubuntu-latest]
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v4
+            - uses: ./.github/actions/test-modules
+            - name: Install and start RuneLite on a machine that never had it
+              shell: bash
+              run: |
+                  if [ "$RUNNER_OS" = Linux ]; then
+                      xvfb-run -a node scripts/check-runelite-setup.js
+                  else
+                      node scripts/check-runelite-setup.js
+                  fi

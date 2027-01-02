@@ -42,6 +42,7 @@ describe('runelite-loader', () => {
     let spawn;
     let children;
     let managedJdk;
+    let installer;
     let settingsFile;
 
     const logged = () => [...log.info.mock.calls, ...log.warn.mock.calls, ...log.error.mock.calls].map((args) => args.join(' ')).join('\n');
@@ -64,7 +65,8 @@ describe('runelite-loader', () => {
             agentJar,
             settingsFile,
             managedJdk,
-            finder: { find: () => null, fromPath: () => null },
+            installer,
+            finder: { find: () => null, fromPath: (file) => (file ? { command: file, args: [], source: 'chosen', label: file } : null) },
             env: { PATH: '/usr/bin', HOME: dir },
             home: dir,
             platform: 'linux',
@@ -118,6 +120,7 @@ describe('runelite-loader', () => {
             remove: { code: 0, stdout: 'Microbot was removed from RuneLite.\n' }
         };
         children = [];
+        installer = { registered: jest.fn(async () => null), install: jest.fn(async () => path.join(dir, 'Applications', 'RuneLite.AppImage')) };
         managedJdk = { javaPath: () => path.join(dir, 'jdk', 'bin', 'java'), install: jest.fn() };
         spawn = jest.fn((command, args, options) => {
             const child = new EventEmitter();
@@ -275,6 +278,71 @@ describe('runelite-loader', () => {
             expect(parseStatus('not json')).toBeNull();
             expect(parseStatus('[1,2]')).toBeNull();
             expect(parseStatus('')).toBeNull();
+        });
+    });
+
+    describe('a PC without RuneLite', () => {
+        const windowsSpec = (folder) => ({ command: path.win32.join(folder, 'RuneLite.exe'), args: [], source: 'chosen', label: 'RuneLite.exe' });
+        const windowsSetup = (folder, overrides = {}) => {
+            const jar = path.win32.join(folder, 'RuneLite.jar');
+            return setup({
+                platform: 'win32',
+                fs: { ...fs, existsSync: (file) => file === jar || fs.existsSync(file) },
+                finder: { find: () => null, fromPath: () => windowsSpec(folder) },
+                ...overrides
+            });
+        };
+
+        test('gets RuneLite installed before Microbot++ is added', async () => {
+            installer.install.mockImplementation(async (onProgress) => {
+                expect(runsOf('--install')).toHaveLength(0);
+                onProgress('Installing RuneLite...');
+                return path.join(dir, 'RuneLite.AppImage');
+            });
+            const { loader, webContents } = setup();
+
+            expect(await loader.install()).toMatchObject({ state: 'added' });
+            expect(installer.install).toHaveBeenCalledTimes(1);
+            expect(runsOf('--install')).toHaveLength(1);
+            expect(webContents.send).toHaveBeenCalledWith('runelite-loader:progress', { text: 'Installing RuneLite...' });
+            expect(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).runelitePath).toBe(path.join(dir, 'RuneLite.AppImage'));
+        });
+
+        test("hands the agent the settings file beside the new RuneLite, so RuneLite doesn't have to run first", async () => {
+            const folder = 'C:\\Users\\p\\AppData\\Local\\RuneLite';
+            installer.install.mockResolvedValue(`${folder}\\RuneLite.exe`);
+
+            await windowsSetup(folder).loader.install();
+
+            expect(runsOf('--install')[0].args.slice(2)).toEqual(['--install', '--token-stdin', '--settings', `${folder}\\settings.json`]);
+        });
+
+        test('uses a RuneLite that Windows knows in another folder instead of installing a second one', async () => {
+            installer.registered.mockResolvedValue('D:\\Games\\RuneLite\\RuneLite.exe');
+
+            await windowsSetup('D:\\Games\\RuneLite').loader.install();
+
+            expect(installer.install).not.toHaveBeenCalled();
+            expect(runsOf('--install')[0].args).toContain('D:\\Games\\RuneLite\\settings.json');
+        });
+
+        test('a RuneLite that is already there is left alone', async () => {
+            await windowsSetup('D:\\RL', { finder: { find: () => windowsSpec('D:\\RL'), fromPath: () => null } }).loader.install();
+
+            expect(installer.registered).not.toHaveBeenCalled();
+            expect(installer.install).not.toHaveBeenCalled();
+            expect(runsOf('--install')[0].args).toContain('D:\\RL\\settings.json');
+        });
+
+        test('a failed RuneLite install says so and adds nothing', async () => {
+            installer.install.mockRejectedValue(new Error('RuneLiteSetup.exe exited with code 5'));
+            cli.status.stdout = JSON.stringify({ installed: false });
+            const { loader } = setup();
+
+            expect(await loader.install()).toMatchObject({ state: 'not-added', error: MESSAGES.runelite });
+            expect(runsOf('--install')).toHaveLength(0);
+            expect(alerts.tokenForLoader).not.toHaveBeenCalled();
+            expect(log.warn).toHaveBeenCalledWith('Could not install RuneLite: RuneLiteSetup.exe exited with code 5');
         });
     });
 

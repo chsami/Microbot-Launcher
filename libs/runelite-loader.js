@@ -6,6 +6,8 @@ const setupAccountMemory = require('./account-memory.js');
 const { agentSupportsProxy, writeLaunchProxy } = require('./launch-proxy.js');
 const setupLoaderAccount = require('./loader-account.js');
 const setupStartWatch = require('./start-watch.js');
+const makeRuneliteInstaller = require('./runelite-install.js');
+const { settingsPathFor } = makeRuneliteInstaller;
 
 const ACCESS_PATH = '/api/loader/access';
 const AGENT_PATH = '/api/loader/agent';
@@ -40,6 +42,7 @@ const MESSAGES = {
     download: 'Microbot++ could not be downloaded. Try again in a minute.',
     damaged: 'The Microbot++ download was damaged. Try again in a minute.',
     java: 'Java 17 could not be set up on this PC. Try again in a minute.',
+    runelite: 'RuneLite could not be installed on this PC. Check your connection and try again, or install it from runelite.net first.',
     link: 'Your Microbot account could not be linked to RuneLite. Try again in a minute.',
     install: 'Microbot++ could not be added to RuneLite. Try again in a minute.',
     remove: 'Microbot++ could not be removed from RuneLite. Try again in a minute.',
@@ -71,6 +74,7 @@ module.exports = function setupRuneliteLoader(deps) {
     const home = deps.home || require('os').homedir();
     const dialog = deps.dialog || null;
     const finder = deps.finder || makeFinder({ fs, platform, env, home });
+    const installer = deps.installer || makeRuneliteInstaller({ fs, log, spawn, axios, platform, arch, env, home, microbotDir });
     const launchQueue = deps.launchQueue || null;
     const holdMs = deps.credentialsHoldMs ?? CREDENTIALS_HOLD_MS;
 
@@ -385,6 +389,32 @@ module.exports = function setupRuneliteLoader(deps) {
         throw failure(MESSAGES.java);
     };
 
+    const rememberRuneLite = (file) => {
+        try {
+            writeSetting(RUNELITE_PATH_KEY, file);
+        } catch (error) {
+            log.warn(`Could not remember where RuneLite is: ${error?.message || error}`);
+        }
+    };
+
+    const ensureRuneLite = async () => {
+        const found = findRuneLite();
+        if (found) return found;
+        let file = await installer.registered();
+        if (!file) {
+            try {
+                file = await installer.install(sendProgress);
+            } catch (error) {
+                log.warn(`Could not install RuneLite: ${error?.message || error}`);
+                throw failure(MESSAGES.runelite);
+            }
+        }
+        const spec = finder.fromPath(file);
+        if (!spec) throw failure(MESSAGES.runelite);
+        rememberRuneLite(file);
+        return spec;
+    };
+
     const runAgent = (java, jar, args, { timeoutMs, input = null, secrets = [] }) =>
         new Promise((resolve) => {
             let stdout = '';
@@ -566,12 +596,14 @@ module.exports = function setupRuneliteLoader(deps) {
         const jar = await downloadAgent(access.agent);
         sendProgress('Checking Java...');
         const java = await findJava({ install: true });
+        sendProgress('Checking RuneLite...');
+        const runeliteSettings = settingsPathFor(await ensureRuneLite(), platform, fs);
         sendProgress('Linking your Microbot account...');
         const email = loaderAccount.email();
         const token = await obtainToken();
         sendProgress('Adding Microbot++ to RuneLite...');
         ensureUnchanged(jar, access.agent);
-        const result = await runAgent(java, jar, ['--install', '--token-stdin'], {
+        const result = await runAgent(java, jar, ['--install', '--token-stdin', ...(runeliteSettings ? ['--settings', runeliteSettings] : [])], {
             timeoutMs: INSTALL_TIMEOUT_MS,
             input: token,
             secrets: [token]
@@ -738,11 +770,7 @@ module.exports = function setupRuneliteLoader(deps) {
             if (canceled || !Array.isArray(filePaths) || !filePaths.length) return { cancelled: true };
             const spec = finder.fromPath(filePaths[0]);
             if (!spec) return { ok: false, opener: 'find', error: MESSAGES.notRuneLite };
-            try {
-                writeSetting(RUNELITE_PATH_KEY, filePaths[0]);
-            } catch (error) {
-                log.warn(`Could not remember where RuneLite is: ${error?.message || error}`);
-            }
+            rememberRuneLite(filePaths[0]);
             const started = await startWithCharacter((login) => startRuneLite(spec, login.name));
             return { ...started, opener: 'open', starts: describeSpec(spec, home) };
         });
