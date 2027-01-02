@@ -408,7 +408,6 @@
     // the member may have edited the file in another program
     window.addEventListener('focus', () => {
         refresh();
-        if (target.shown) window.refreshRuneliteCharacters?.();
         if (memory && !dirty()) loadMemory();
     });
 

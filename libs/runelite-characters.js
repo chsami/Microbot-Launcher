@@ -5,6 +5,7 @@ const { parseProxyEndpoint } = setupProxyChoices;
 const { rentalKey } = require('./rented-proxies.js');
 const { refreshSession, peekSession, sessionExpired } = require('./jagex-session.js');
 const credentials = require('./overwrite-credential-properties.js');
+const setupCharacterHeads = require('./character-heads.js');
 
 const CHARACTER_KEY = 'runeliteCharacter';
 // One proxy for whichever character was chosen: replaced by LINKS_KEY, still read once from older settings.
@@ -69,6 +70,7 @@ module.exports = function setupRuneliteCharacters(deps) {
     const focusWindow = deps.focusWindow || (() => {});
     const onAdded = deps.onAdded || (() => '');
     const typeOf = deps.typeOf || (() => null);
+    const heads = setupCharacterHeads({ fs, log, microbotDir });
     let loginRunning = false;
     let preparing = 0;
 
@@ -219,6 +221,7 @@ module.exports = function setupRuneliteCharacters(deps) {
                 accountId: String(account.accountId),
                 displayName: String(account.displayName),
                 type: typeOf(String(account.accountId)),
+                head: heads.headOf(String(account.accountId)),
                 proxy: proxyHost(addresses.get(account)),
                 proxyId: idOf(account)
             })),
@@ -395,6 +398,7 @@ module.exports = function setupRuneliteCharacters(deps) {
             log.warn(`Could not remove a Jagex account: ${error?.code || 'unknown error'}`);
             return { ...list(), error: MESSAGES.notRemoved };
         }
+        heads.remove([id]);
         if (loggedIn) clearLauncherLogin(settings);
         try {
             if (links.delete(id)) saveLinks(links);
@@ -417,6 +421,7 @@ module.exports = function setupRuneliteCharacters(deps) {
             log.warn(`Could not remove the Jagex accounts: ${error?.code || error?.message || error}`);
             return { ...list(), error: MESSAGES.notRemoved };
         }
+        heads.remove(accounts.map((account) => String(account.accountId)));
         const settings = readSettings() || {};
         clearLauncherLogin(settings);
         try {

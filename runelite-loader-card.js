@@ -562,6 +562,9 @@
             if (busy && data?.text) render({ visible: true, state: 'working', progress: data.text, mode });
         });
         window.electron?.ipcRenderer?.receive('auth:changed', () => refresh());
+        window.addEventListener?.('focus', () => {
+            if (mode === 'runelite' && !choosing) refreshCharacters();
+        });
         refresh();
     };
 
