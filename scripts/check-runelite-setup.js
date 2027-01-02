@@ -7,7 +7,7 @@ const makeRuneliteInstaller = require('../libs/runelite-install.js');
 const { makeFinder, launch } = require('../libs/runelite-launch.js');
 
 const MARK = '-Dmicrobot.setup.check=kept';
-const START_TIMEOUT_MS = 4 * 60 * 1000;
+const START_TIMEOUT_MS = 75 * 1000;
 const { platform, arch, env } = process;
 const home = os.homedir();
 const logs = path.join(home, '.runelite', 'logs');
@@ -53,7 +53,7 @@ async function main() {
         }
         await new Promise((resolve) => setTimeout(resolve, 1000));
     }
-    console.log(read(path.join(logs, 'launcher.log')).slice(-6000));
+    ['launcher.log', 'client.log'].forEach((name) => console.log(`--- ${name}\n${read(path.join(logs, name)).slice(0, 6000)}`));
     throw new Error('RuneLite did not start with the settings in place');
 }
 

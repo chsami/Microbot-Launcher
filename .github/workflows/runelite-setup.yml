@@ -36,3 +36,31 @@ jobs:
                   else
                       node scripts/check-runelite-setup.js
                   fi
+            - name: Diagnose
+              if: failure()
+              shell: bash
+              run: |
+                  ls -la ~/.runelite ~/.runelite/logs || true
+                  if [ "$RUNNER_OS" = macOS ]; then
+                      ps aux | grep -i runelite | grep -v grep || true
+                      codesign --verify --deep --strict --verbose=2 /Applications/RuneLite.app 2>&1 || true
+                      spctl --assess --type execute -vv /Applications/RuneLite.app 2>&1 || true
+                      xattr -lr /Applications/RuneLite.app | head -5 || true
+                      screencapture -x shot.png || true
+                      log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "runelite"' 2>/dev/null | cut -c1-260 | head -60 || true
+                      ls -t ~/Library/Logs/DiagnosticReports | head || true
+                      mv /Applications/RuneLite.app/Contents/Resources/settings.json /tmp/ && open -a /Applications/RuneLite.app; echo "open without settings: $?"; sleep 15
+                      tail -5 ~/.runelite/logs/launcher.log || true
+                  elif [ "$RUNNER_OS" = Windows ]; then
+                      powershell -c "Get-Process | Where-Object { \$_.MainWindowTitle -or \$_.Name -match 'RuneLite|java' } | Format-Table Id,Name,MainWindowTitle,StartTime -Auto | Out-String -Width 200"
+                      powershell -c "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'RuneLite|java' } | ForEach-Object { \$_.CommandLine }"
+                      powershell -File .github/shot.ps1 || true
+                  else
+                      ps aux | grep -i runelite | grep -v grep | cut -c1-400 || true
+                  fi
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: shot-${{ matrix.os }}
+                  path: shot.png
+                  if-no-files-found: ignore
