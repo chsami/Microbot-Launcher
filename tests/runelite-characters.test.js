@@ -205,6 +205,46 @@ describe('characters on the Microbot in RuneLite card', () => {
         });
     });
 
+    describe('the head of a character', () => {
+        const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+        const headFile = (id) => path.join(microbotDir, 'heads', `${id}.png`);
+        const headsOf = ({ characters }) => Object.fromEntries(characters.map(({ accountId, head }) => [accountId, head]));
+        const save = (id, bytes) => {
+            fs.mkdirSync(path.dirname(headFile(id)), { recursive: true });
+            fs.writeFileSync(headFile(id), bytes);
+        };
+
+        test('is the picture the game saved, and nothing for a character it never saw', async () => {
+            save('char-old', PNG);
+            const { ipcMain } = setupLoader();
+            const heads = headsOf(await ipcMain.invoke('runelite-loader:characters'));
+            expect(heads['char-old']).toBe(`data:image/png;base64,${PNG.toString('base64')}`);
+            expect(heads['char-new']).toBeNull();
+
+            const other = Buffer.concat([PNG, Buffer.from([4])]);
+            save('char-old', other);
+            expect(headsOf(await ipcMain.invoke('runelite-loader:characters'))['char-old']).toBe(`data:image/png;base64,${other.toString('base64')}`);
+            expect(log.warn).not.toHaveBeenCalled();
+        });
+
+        test('is left out when the file is not a picture, or too big', async () => {
+            save('char-old', 'text');
+            save('char-new', Buffer.concat([PNG, Buffer.alloc(300 * 1024)]));
+            fs.mkdirSync(headFile('char-alpha'));
+            const { ipcMain } = setupLoader();
+            expect(Object.values(headsOf(await ipcMain.invoke('runelite-loader:characters'))).filter(Boolean)).toEqual([]);
+        });
+
+        test('goes with the character', async () => {
+            ['char-old', 'char-new', 'char-alpha'].forEach((id) => save(id, PNG));
+            const { ipcMain } = setupLoader();
+            await ipcMain.invoke('runelite-loader:remove-character', 'char-new');
+            expect(fs.readdirSync(path.join(microbotDir, 'heads')).sort()).toEqual(['char-alpha.png', 'char-old.png']);
+            await ipcMain.invoke('runelite-loader:remove-characters');
+            expect(fs.readdirSync(path.join(microbotDir, 'heads'))).toEqual([]);
+        });
+    });
+
     describe('removing one character', () => {
         const remove = (ipcMain, id) => ipcMain.invoke('runelite-loader:remove-character', id);
 
