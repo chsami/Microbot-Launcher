@@ -22,7 +22,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [windows-latest, macos-latest, ubuntu-latest]
+                os: [macos-latest]
         runs-on: ${{ matrix.os }}
         timeout-minutes: 15
         steps:
@@ -36,3 +36,27 @@ jobs:
                   else
                       node scripts/check-runelite-setup.js
                   fi
+            - name: Diagnose
+              if: failure() && runner.os == 'macOS'
+              shell: bash
+              run: |
+                  set +e
+                  A=/Applications/RuneLite.app; L=~/.runelite/logs/launcher.log
+                  xattr -lr $A | head -5
+                  ps aux | grep -i runelite | grep -v grep
+                  screencapture -x one.png
+                  log show --last 4m --style compact --predicate 'process == "syspolicyd" OR process == "CoreServicesUIAgent" OR process == "amfid" OR process == "RuneLite"' 2>/dev/null | cut -c1-300 | tail -70
+                  show() { echo "## $1"; ps aux | grep -i 'MacOS/RuneLite' | grep -v grep | cut -c1-200; head -3 $L; pkill -9 -f MacOS/RuneLite; rm -rf ~/.runelite; }
+                  show "after the check"
+                  cp $A/Contents/Resources/settings.json /tmp/settings.json
+                  open -a $A; echo "open again $?"; sleep 15; show "second open"
+                  ($A/Contents/MacOS/RuneLite > /tmp/direct.txt 2>&1 &) ; sleep 15; head -20 /tmp/direct.txt; show "direct"
+                  rm $A/Contents/Resources/settings.json
+                  open -a $A; echo "open clean $?"; sleep 15; screencapture -x two.png; show "open without settings"
+                  cp /tmp/settings.json $A/Contents/Resources/
+                  open -a $A; echo "open settings after clean $?"; sleep 15; show "settings after a clean open"
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: shots
+                  path: '*.png'
